@@ -310,9 +310,15 @@ public class MostrarPublicidad implements Publicidad {
     }
 
     /**
-     * Calcula el tamaño óptimo de banner adaptativo anclado según el ancho de pantalla.
+     * Calcula el tamaño del banner adaptativo de ancho completo y 50 dp de alto.
+     *
+     * <p>Se usa el tamaño inline adaptive con altura máxima de 50 dp en lugar
+     * del anchored adaptive de Wortise: este último se traduce internamente en
+     * el "large anchored adaptive" de Google (90-113 dp), que no es el banner
+     * de 50 dp que mostraba AdMob antes de la mediación. El inline adaptive sí
+     * rellena el {@code googleAdSize} interno, por lo que el adaptador de AdMob
+     * pide un banner de 360x50 y el creativo ocupa todo el ancho.
      */
-    @SuppressWarnings("deprecation")
     private AdSize getAdaptiveBannerAdSize(Activity activity) {
         if (activity == null) {
             return AdSize.HEIGHT_50;
@@ -328,9 +334,9 @@ public class MostrarPublicidad implements Publicidad {
             }
             float density = displayMetrics.density;
             int adWidth = (int) (adWidthPixels / density);
-            return AdSize.getAnchoredAdaptiveBannerAdSize(activity, adWidth);
+            return AdSize.getInlineAdaptiveBannerAdSize(activity, adWidth, 50);
         } catch (Exception e) {
-            Log.e(TAG, "Error calculando banner adaptativo, fallback a 320x50", e);
+            Log.e(TAG, "Error calculando banner adaptativo, fallback a 50 dp", e);
             return AdSize.HEIGHT_50;
         }
     }
