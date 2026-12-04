@@ -1,14 +1,10 @@
 package com.diamon.curso.ads;
 
-import com.diamon.curso.BuildConfig;
-
 /**
- * Identificadores de Wortise para Flash SPI Tool.
+ * Identificadores de Wortise para Flash SPI Tool en producción.
  *
- * <p>En compilaciones debug se usan los bloques de prueba oficiales para poder
- * hacer clic sin generar tráfico inválido. En release se usan los bloques
- * reales del dashboard. El modo de prueba del SDK también se activa solo en
- * debug desde {@code FlashApplication}.
+ * <p>La app usa exclusivamente los bloques reales del dashboard y el SDK se
+ * inicializa sin modo de prueba en {@code FlashApplication}.
  *
  * <p>Bloque extra del dashboard sin uso actualmente:
  * {@code 9b7a4602-5815-4961-be5c-ec04a74ff6ca}.
@@ -27,14 +23,10 @@ public final class WortiseAdUnits {
     private static final String NATIVE_PRODUCTION =
             "9fd3d6e3-f002-4fb7-a4d3-11b1f5628fe7";
 
-    public static final String BANNER =
-            BuildConfig.DEBUG ? "test-banner" : BANNER_PRODUCTION;
-    public static final String INTERSTITIAL =
-            BuildConfig.DEBUG ? "test-interstitial" : INTERSTITIAL_PRODUCTION;
-    public static final String REWARDED =
-            BuildConfig.DEBUG ? "test-rewarded" : REWARDED_PRODUCTION;
-    public static final String NATIVE =
-            BuildConfig.DEBUG ? "test-native" : NATIVE_PRODUCTION;
+    public static final String BANNER = BANNER_PRODUCTION;
+    public static final String INTERSTITIAL = INTERSTITIAL_PRODUCTION;
+    public static final String REWARDED = REWARDED_PRODUCTION;
+    public static final String NATIVE = NATIVE_PRODUCTION;
 
     private WortiseAdUnits() {
     }
