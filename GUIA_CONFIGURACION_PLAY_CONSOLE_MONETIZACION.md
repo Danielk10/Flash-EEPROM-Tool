@@ -1,7 +1,7 @@
 # Guía de Configuración de Monetización y Google Play Console 🚀
 ## Flash SPI Tool — Suite Pro & Pase Libre de 15 Minutos
 
-Esta guía documenta en detalle el modelo de monetización híbrido ético para **Flash SPI Tool** (`com.diamon.curso`), explicando paso a paso cómo dar de alta o modificar el producto in-app en **Google Play Console**, cómo configurar las licencias de prueba y cómo enlazar los bloques de anuncios en **Google AdMob**.
+Esta guía documenta en detalle el modelo de monetización híbrido ético para **Flash SPI Tool** (`com.diamon.curso`), explicando paso a paso cómo dar de alta o modificar el producto in-app en **Google Play Console**, cómo configurar las licencias de prueba y cómo gestionar los bloques de anuncios con **Wortise** como mediación de **Google AdMob**.
 
 ---
 
@@ -142,28 +142,24 @@ Para probar la compra in-app en tu teléfono sin gastar dinero real y con entreg
 
 ---
 
-## 📢 4. Configuración del Bloque Recompensado en Google AdMob
+## 📢 4. Configuración de Anuncios (Wortise + Google AdMob)
 
-La aplicación utiliza anuncios bonificados (**Rewarded Ads**) para otorgar el **Pase Pro de 15 Minutos**:
+La aplicación usa **Wortise** como capa de mediación de **Google AdMob** para banner, intersticial, nativo y video recompensado. Los bloques se gestionan en el panel de Wortise y se declaran en `WortiseAdUnits.java`:
 
-### Bloques de Anuncios Oficiales (App ID: `ca-app-pub-5141499161332805~8263601193`):
-* **Adaptive Banner:** `ca-app-pub-5141499161332805/1518371626`
-* **Interstitial Ad:** `ca-app-pub-5141499161332805/8275351662`
-* **Rewarded Video Ad (Pase Pro 15 Minutos):** `ca-app-pub-5141499161332805/9025351389`
-* **Native Ad (tarjeta nativa):** `ca-app-pub-5141499161332805/6748236478`
+- **Google AdMob App ID:** `ca-app-pub-4537341636281998~3266450175`
+- **Wortise App Key:** `e6d7e129-2243-48aa-ba56-27ce7880bfaf`
+- **Modo:** producción, sin bloques `test-*`.
+- **Recompensa:** el video bonificado otorga el **Pase Pro de 15 Minutos** (`ProPassManager.DURACION_PASE_MS = 15 * 60 * 1000L`).
 
-### En Google AdMob:
-1. Inicia sesión en [Google AdMob](https://apps.admob.com/).
-2. Ve a **Aplicaciones** ➔ Selecciona **Flash SPI Tool** (`com.diamon.curso`).
-3. Ve a **Bloques de anuncios** ➔ **Añadir bloque de anuncios**.
-4. Selecciona **Bonificado (Rewarded)**.
-5. Nombre del bloque: `Pase Pro 15 Minutos Flash SPI Tool`.
-6. Configuración de recompensa:
-   - **Cantidad de recompensa:** `1`
-   - **Elemento de recompensa:** `Pase Pro 15 Minutos`
-7. Haz clic en **Crear bloque de anuncios** y copia el ID generado (`ca-app-pub-5141499161332805/9025351389`).
+### En Wortise:
 
-> **Nota:** si el bloque conserva un nombre antiguo de 12 horas en AdMob, no es necesario recrearlo: el identificador `9025351389` es el que usa la app y la duración real la define el código (`ProPassManager.DURACION_PASE_MS = 15 * 60 * 1000L`).
+1. Inicia sesión en el panel de [Wortise](https://wortise.com/).
+2. Selecciona la app **Flash SPI Tool** (`com.diamon.curso`).
+3. Crea o revisa los bloques de **banner**, **intersticial**, **nativo** y **recompensado**.
+4. Copia los identificadores de cada bloque en `WortiseAdUnits.java`.
+5. Configura la recompensa del bloque bonificado con cantidad `1` y elemento `Pase Pro 15 Minutos`.
+
+> **Nota:** desde v1.9.29 la app no solicita bloques directos de AdMob; el SDK de Wortise se encarga de la mediación y del resto de redes integradas.
 
 ### 4.1 Consentimiento UMP y opciones de privacidad
 
