@@ -15,7 +15,7 @@
 [![CMake](https://img.shields.io/badge/CMake-4.1.2-orange?logo=cmake&logoColor=white)](https://cmake.org/)
 [![Play Billing](https://img.shields.io/badge/Play%20Billing-8.3.0-4285F4?logo=googleplay&logoColor=white)](https://developer.android.com/google/play/billing)
 [![AdMob](https://img.shields.io/badge/AdMob-25.5.0-EA4335?logo=googleadmob&logoColor=white)](https://admob.google.com/)
-[![Firebase](https://img.shields.io/badge/Firebase%20BoM-35.2.0-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
+[![Firebase](https://img.shields.io/badge/Firebase%20BoM-35.3.0-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
 [![Flashrom](https://img.shields.io/badge/flashrom-integrado%20(Custom%20Engine)-orange)](https://github.com/flashrom/flashrom)
 [![Build](https://img.shields.io/badge/Build-Passing-success?logo=githubactions&logoColor=white)](#)
 [![Licencia](https://img.shields.io/badge/Licencia-GPLv3-blue.svg)](./LICENSE.txt)
@@ -339,14 +339,14 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 | **Wortise SDK (mediación AdMob)** | `1.8.0` | `com.wortise:android-sdk` | Banner adaptativo, nativo, intersticial y rewarded; incluye Google Mobile Ads y las redes integradas |
 | **User Messaging Platform (UMP)** | `4.0.0` | `com.google.android.ump:user-messaging-platform` | Gestión de consentimiento RGPD y normativas de privacidad en EE. UU. |
 | **Google Play HSDP Shim** | `2.2.0` | `com.google.android.play:hsdp` | Resuelve crash por `targetPackageName is null` en `HsdpShimActivity` |
-| **Firebase BoM** | `35.2.0` | `com.google.firebase:firebase-bom` | BoM unificado (Firestore, Crashlytics 21.1.0, Crashlytics NDK y Analytics) |
+| **Firebase BoM** | `35.3.0` | `com.google.firebase:firebase-bom` | BoM unificado (Firestore, Crashlytics 21.1.1, Crashlytics NDK y Analytics) |
 | **USB Serial for Android** | `3.12.0` | `com.github.mik3y:usb-serial-for-android` | Comunicación con dispositivos serie USB (FTDI, CH34x, CP210x, CDC) |
 | **AndroidX AppCompat** | `1.8.0` | `androidx.appcompat:appcompat` | Soporte de UI retrocompatible |
 | **Google Material Design** | `1.14.0` | `com.google.android.material:material` | Componentes visuales Material Design |
 | **AndroidX ConstraintLayout** | `2.2.2` | `androidx.constraintlayout:constraintlayout` | Disposición de vistas reactiva |
 | **AndroidX DocumentFile** | `1.1.0` | `androidx.documentfile:documentfile` | Soporte para Android Storage Access Framework (SAF) |
 | **Microsoft AppCenter** | `5.0.6` | `com.microsoft.appcenter:appcenter-*` | Telemetría y diagnóstico |
-| **Testing** | `JUnit 4.13.2`, `Mockito 5.24.0`, `Espresso 3.7.0`, `Ext JUnit 1.3.0` | `libs.*` | Suite de pruebas unitarias e instrumentadas |
+| **Testing** | `JUnit 4.13.2`, `Mockito 5.25.0`, `Espresso 3.7.0`, `Ext JUnit 1.3.0` | `libs.*` | Suite de pruebas unitarias e instrumentadas |
 
 ### Proyectos y Bibliotecas Nativas de Terceros
 - **[flashrom](https://github.com/flashrom/flashrom)** — Licencia GPL-2.0+
@@ -358,6 +358,7 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 - **[OpenSSL](https://www.openssl.org/)** — Licencia Apache 2.0
 
 ### Colaboradores y Agradecimientos Especiales
+- **Jesse Li-Yates ([jegly](https://github.com/jegly))** — Autor del fork [flashrom for Android](https://github.com/jegly/flashrom-android), cuyas correcciones del diálogo de chips ambiguos, window insets, comparador HEX de 64 MB, verificador SHA-256 y `allowBackup=false` se integraron en la v1.9.31.
 - **fsvip** — Pruebas de hardware y especificaciones para el soporte de CH347F / CH347.
 - **mingming987** — Pruebas de hardware FT232H (FT2232) y reportes de ambigüedad de chips ([issue #101](https://github.com/Danielk10/Flash-EEPROM-Tool/issues/101)).
 

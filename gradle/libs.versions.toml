@@ -17,11 +17,11 @@ wortiseSdk = "1.8.0"
 # (NoSuchMethodError). 8.3.0 es la última 8.x soportada por Play hasta 2027.
 playBilling = "8.3.0"
 hsdp = "2.2.0"
-mockitoCore = "5.24.0"
+mockitoCore = "5.25.0"
 googleServices = "4.6.0"
 crashlyticsPlugin = "3.0.8"
-firebaseBom = "35.2.0"
-firebaseCrashlytics = "21.1.0"
+firebaseBom = "35.3.0"
+firebaseCrashlytics = "21.1.1"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
