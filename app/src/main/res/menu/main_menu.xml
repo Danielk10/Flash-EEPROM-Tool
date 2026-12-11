@@ -39,6 +39,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_sha256"
+        android:title="@string/str_sha256_menu"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_programmer_settings"
         android:title="@string/str_configuracin_de"
         app:showAsAction="never" />

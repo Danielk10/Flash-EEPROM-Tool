@@ -2,6 +2,7 @@ package com.diamon.curso.ui.activities;
 
 import com.diamon.curso.R;
 import com.diamon.curso.core.SpiSpeed;
+import com.diamon.curso.utils.WindowInsetsHelper;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -45,6 +46,8 @@ public class ProgrammerSettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_programmer_settings);
+
+        WindowInsetsHelper.apply(this, findViewById(R.id.programmerSettingsRoot), 16);
 
         setTitle(R.string.str_configuracin_de);
 

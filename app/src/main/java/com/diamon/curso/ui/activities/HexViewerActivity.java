@@ -8,6 +8,7 @@ import com.diamon.curso.binary.MsdmExtractor;
 import com.diamon.curso.binary.PatchTransaction;
 import com.diamon.curso.managers.ProAccessDialog;
 import com.diamon.curso.managers.ProPassManager;
+import com.diamon.curso.utils.WindowInsetsHelper;
 
 import android.app.AlertDialog;
 import android.content.ClipData;
@@ -154,6 +155,8 @@ public class HexViewerActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_hex_viewer);
+
+        WindowInsetsHelper.apply(this, findViewById(R.id.hexViewerRoot), 8);
 
         if (getSupportActionBar() != null) {
             getSupportActionBar().setTitle(R.string.str_visor_hexadecim);

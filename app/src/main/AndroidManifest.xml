@@ -18,7 +18,7 @@
 
     <application
         android:name=".FlashApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:largeHeap="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -75,6 +75,11 @@
             android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
             android:label="Comparar HEX" />
+
+        <activity android:name=".ui.activities.Sha256Activity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:label="@string/str_sha256_screen_title" />
 
         <!-- Fix Issue #95: Evita el crash fatal NPE de DataTransport cuando se invoca AlarmManagerSchedulerBroadcastReceiver sin datos URI -->
         <receiver

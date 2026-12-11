@@ -116,9 +116,15 @@ public class ProPassManagerTest {
         long tiempo = (11 * 3600 + 45 * 60 + 10) * 1000L;
         proPassManager.setExpireTime(ahora + tiempo);
 
+        // El reloj real avanza entre setExpireTime() y la lectura, así que se
+        // acepta cualquier segundo restante de 0 a 10 sin perder la validación
+        // del formato h:mm:ss.
         String formateado = proPassManager.getTiempoRestanteFormateado();
-        assertEquals("11:45:10", formateado);
-        assertEquals("11:45:10", proPassManager.formatearTiempoRestante());
+        assertTrue("Formato inesperado: " + formateado,
+                formateado.matches("11:45:0[0-9]|11:45:10"));
+        String alias = proPassManager.formatearTiempoRestante();
+        assertTrue("Formato inesperado: " + alias,
+                alias.matches("11:45:0[0-9]|11:45:10"));
     }
 
     @Test
@@ -129,7 +135,8 @@ public class ProPassManagerTest {
         proPassManager.setExpireTime(ahora + tiempo);
 
         String formateado = proPassManager.getTiempoRestanteFormateado();
-        assertEquals("45:10", formateado);
+        assertTrue("Formato inesperado: " + formateado,
+                formateado.matches("45:0[0-9]|45:10"));
     }
 
     @Test

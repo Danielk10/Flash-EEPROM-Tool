@@ -97,6 +97,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_EXPORT_URI = "export_uri";
     private static final String KEY_BIOS_SOURCE = "bios_source";
     private static final String KEY_LAST_READ_FILE = "last_read_file";
+    private static final String KEY_HAS_UNEXPORTED_READ = "has_unexported_read";
     private static final String KEY_LAST_VERSION = "last_version_code";
     private static final String KEY_DUMMY_CHIP_INDEX = "dummy_chip_index";
     private static final String KEY_SELECTED_CHIP = "selected_chip";
@@ -185,6 +186,7 @@ public class MainActivity extends AppCompatActivity {
     private ExecutorService executor = Executors.newSingleThreadExecutor();
     private String selectedProgrammer = "ch341a_spi";
     private volatile boolean hasReadData = false; // true cuando hay datos LEÍDOS del chip
+    private volatile boolean hasUnexportedRead = false; // true si hay un dump leído sin exportar
     private volatile String lastReadFile = "bios.bin"; // archivo del último read exitoso
     private MostrarPublicidad mostrarPublicidad;
     private View nativeAdCard;
@@ -255,7 +257,7 @@ public class MainActivity extends AppCompatActivity {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                     Uri uri = result.getData().getData();
                     if (uri != null) {
-                        importRomFile(uri);
+                        runAfterConfirmUnexportedRead(() -> importRomFile(uri));
                     }
                 }
             });
@@ -393,6 +395,11 @@ public class MainActivity extends AppCompatActivity {
         File lastFile = new File(getFilesDir(), lastReadFile);
         if (lastFile.exists() && lastFile.length() > 0) {
             hasReadData = true;
+            hasUnexportedRead = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getBoolean(KEY_HAS_UNEXPORTED_READ, false);
+        } else {
+            hasReadData = false;
+            hasUnexportedRead = false;
         }
 
         usbController = new UsbController(this, new UsbController.Callback() {
@@ -502,29 +509,21 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 if (exitCode == 0) {
-                    boolean wasImportantOp = false;
+                    // El intersticial de operaciones de la pantalla principal
+                    // se retiró: solo queda el del visor hexadecimal.
                     for (int i = 0; i < args.length; i++) {
                         if ("-r".equals(args[i]) && i + 1 < args.length) {
                             String readFile = args[i + 1];
                             hasReadData = true;
+                            hasUnexportedRead = true;
                             lastReadFile = readFile;
                             SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
                             editor.putString(KEY_BIOS_SOURCE, "Leído del chip (" + selectedProgrammer + ")");
                             editor.putString(KEY_LAST_READ_FILE, readFile);
+                            editor.putBoolean(KEY_HAS_UNEXPORTED_READ, true);
                             editor.apply();
-                            wasImportantOp = true;
                             break;
-                        } else if ("-w".equals(args[i]) || "-E".equals(args[i]) || "--erase".equals(args[i]) || "-v".equals(args[i])) {
-                            wasImportantOp = true;
                         }
-                    }
-
-                    if (wasImportantOp) {
-                        MainActivity.this.runOnUiThread(() -> {
-                            if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed() && mostrarPublicidad != null) {
-                                mostrarPublicidad.mostrarInterstitialConCooldown();
-                            }
-                        });
                     }
                 } else {
                     if (UsbController.needsPtyBridge(selectedProgrammer) && usbController.getPtyBridge() != null) {
@@ -557,9 +556,12 @@ public class MainActivity extends AppCompatActivity {
                     options.add(getString(R.string.str_custom_chip_option));
 
                     String[] items = options.toArray(new String[0]);
+                    // AlertController solo adjunta la lista cuando no hay mensaje:
+                    // llamar a setMessage() y setItems() a la vez descarta la lista.
+                    // La explicación queda en el terminal y el diálogo mantiene el selector.
+                    log(getString(R.string.str_ambiguity_msg));
                     new android.app.AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle(R.string.str_ambiguity_title)
-                        .setMessage(R.string.str_ambiguity_msg)
                         .setItems(items, (dialog, which) -> {
                             if (which == items.length - 1 && items[which].equals(getString(R.string.str_custom_chip_option))) {
                                 showCustomChipInputDialog(args);
@@ -757,13 +759,13 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }));
         btnRead.setOnClickListener(
-                v -> ensureProgrammerThenRun(() -> {
+                v -> ensureProgrammerThenRun(() -> runAfterConfirmUnexportedRead(() -> {
                     if (isDummyProgrammer()) {
                         executeMainDummyCommand("-r");
                     } else {
                         executeFlashromTask("-p", selectedProgrammer, "-r", "bios.bin");
                     }
-                }));
+                })));
         btnWrite.setOnClickListener(
                 v -> ensureProgrammerThenRun(() -> {
                     if (proPassManager != null && proPassManager.isProActive(billingManager)) {
@@ -933,9 +935,38 @@ public class MainActivity extends AppCompatActivity {
                 out.write(buffer, 0, read);
             }
             log(getString(R.string.str_log_backup_success, lastReadFile));
+            hasUnexportedRead = false;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_HAS_UNEXPORTED_READ, false)
+                    .apply();
         } catch (Exception e) {
             log(getString(R.string.str_log_backup_error, e.getMessage()));
         }
+    }
+
+    /**
+     * Evita que una lectura nueva o una ROM importada borren en silencio un
+     * dump que el usuario todavía no ha exportado con SAVE ROM.
+     */
+    private void runAfterConfirmUnexportedRead(Runnable action) {
+        File biosFile = new File(getFilesDir(), "bios.bin");
+        boolean unexported = hasReadData && hasUnexportedRead
+                && "bios.bin".equals(lastReadFile)
+                && biosFile.exists() && biosFile.length() > 0;
+        if (!unexported) {
+            action.run();
+            return;
+        }
+
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.str_unexported_read_title)
+                .setMessage(R.string.str_unexported_read_msg)
+                .setPositiveButton(R.string.str_unexported_read_continue,
+                        (dialog, which) -> action.run())
+                .setNeutralButton(R.string.str_unexported_read_save_first,
+                        (dialog, which) -> btnExport.performClick())
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
     }
 
     private void importRomFile(Uri uri) {
@@ -1100,10 +1131,12 @@ public class MainActivity extends AppCompatActivity {
         }
 
         hasReadData = false;
+        hasUnexportedRead = false;
         lastReadFile = "bios.bin";
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .remove(KEY_BIOS_SOURCE)
                 .remove(KEY_LAST_READ_FILE)
+                .putBoolean(KEY_HAS_UNEXPORTED_READ, false)
                 .apply();
 
         if (notifyUser) {
@@ -1718,6 +1751,10 @@ public class MainActivity extends AppCompatActivity {
             return true;
         } else if (id == R.id.action_hex_diff) {
             startActivity(new Intent(this, HexDiffActivity.class));
+            return true;
+        } else if (id == R.id.action_sha256) {
+            handleProFeature(getString(R.string.str_sha256_menu),
+                    () -> startActivity(new Intent(this, Sha256Activity.class)));
             return true;
         } else if (id == R.id.action_pinouts) {
             showPinoutsDialog();

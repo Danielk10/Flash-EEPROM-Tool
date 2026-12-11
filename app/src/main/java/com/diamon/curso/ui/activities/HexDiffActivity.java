@@ -21,12 +21,16 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.diamon.curso.binary.IntegrityManager;
 import com.diamon.curso.diff.DiffHeatmapView;
 import com.diamon.curso.diff.MappedDiffDataSource;
+import com.diamon.curso.utils.WindowInsetsHelper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 
 public class HexDiffActivity extends AppCompatActivity {
+
+    /** Los chips de 32 MB son habituales, así que 16 MB se quedaba corto. */
+    private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
 
     private TextView tvDiffSummary, tvDiffStats;
     private RecyclerView recyclerDiff;
@@ -79,6 +83,8 @@ public class HexDiffActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_hex_diff);
+
+        WindowInsetsHelper.apply(this, findViewById(R.id.hexDiffRoot), 8);
 
         nameA = getString(R.string.str_archivo_a);
         nameB = getString(R.string.str_archivo_b);
@@ -228,7 +234,7 @@ public class HexDiffActivity extends AppCompatActivity {
                 int sizeIdx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);
                 if (sizeIdx >= 0) {
                     long size = cursor.getLong(sizeIdx);
-                    if (size > 16 * 1024 * 1024) {
+                    if (size > MAX_FILE_BYTES) {
                         cursor.close();
                         throw new IllegalArgumentException(getString(R.string.str_err_file_too_large_diff));
                     }
@@ -242,7 +248,7 @@ public class HexDiffActivity extends AppCompatActivity {
             long totalRead = 0;
             while ((nRead = is.read(buf)) != -1) {
                 totalRead += nRead;
-                if (totalRead > 16 * 1024 * 1024) {
+                if (totalRead > MAX_FILE_BYTES) {
                     throw new IllegalArgumentException(getString(R.string.str_err_file_too_large_diff));
                 }
                 buffer.write(buf, 0, nRead);
