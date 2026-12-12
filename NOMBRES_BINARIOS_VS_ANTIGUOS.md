@@ -38,36 +38,40 @@ El ejecutable `flashrom` necesita además `libpci.so.3`, que se empaqueta como `
 
 ---
 
-## 3. Árbol de compilación: rutas por ABI
+## 3. Árbol de compilación
 
-Solo `build_flashrom_custom.sh` se parametrizó por arquitectura. Acepta la variable `ABI` y genera el árbol correspondiente:
+Los scripts actuales instalan todos los componentes en un único árbol, `$HOME/fake_root` por defecto:
 
 ```bash
-ABI=64 ./build_flashrom_custom.sh   # por defecto
-ABI=32 ./build_flashrom_custom.sh
+./build_libusb_custom.sh
+./build_libftdi_custom.sh
+./build_libjaylink_custom.sh
+./build_pciutils_custom.sh
+./build_flashrom_custom.sh
 ```
 
-Los otros cuatro scripts (`build_libusb_custom.sh`, `build_libftdi_custom.sh`, `build_libjaylink_custom.sh`, `build_pciutils_custom.sh`) **no se modificaron** y siguen usando `DESTDIR="$HOME/fake_root"`.
-
-| Ruta nueva | Contenido | Ruta antigua eliminada |
-|---|---|---|
-| `fake_root_64_bit/` | Árbol de instalación ARM64 (`usr/bin`, `usr/sbin`, `usr/lib`, `usr/include`, `usr/share`) | `fake_root/` |
-| `fake_root_32_bit/` | El mismo árbol para ARMv7 | — |
-| `libs_64/` | Librerías de Termux ARM64 (`libcrypto.so.3`, `libconfuse.so`, `libc++_shared.so`, `libz.so.1`) | `libs/` |
-| `libs_32/` | Las mismas librerías para ARMv7 (`libz.so.1` es un symlink a `libz.so.1.4`) | — |
-| `app/src/main/jniLibs/arm64-v8a/` | 24 archivos `lib*.so` ARM64 | (sin cambio) |
-| `app/src/main/jniLibs/armeabi-v7a/` | Los mismos 24 nombres en ARMv7 | — |
-
-Dentro de cada `fake_root_<abi>` las rutas internas siguen el prefijo de la app:
+La variable `DESTDIR` permite cambiar la raíz. Las rutas internas conservan el prefijo de la app:
 
 ```
-fake_root_64_bit/data/data/com.diamon.curso/files/usr/{bin,sbin,lib,include,share}
-fake_root_32_bit/data/data/com.diamon.curso/files/usr/{bin,sbin,lib,include,share}
+fake_root/data/data/com.diamon.curso/files/usr/{bin,sbin,lib,include,share}
 ```
 
-Ese prefijo es intencionadamente idéntico en ambas arquitecturas: es la ruta canónica que esperan los binarios y que `AssetHelper` reproduce en tiempo de ejecución (`/data/user/0/com.diamon.curso/files/usr`).
+Ese prefijo es la ruta canónica que esperan los binarios y que `AssetHelper` reproduce en tiempo de ejecución (`/data/user/0/com.diamon.curso/files/usr`).
 
-### Origen de cada archivo en `jniLibs/armeabi-v7a/`
+> **ARMv7:** en Termux aarch64 solo se compila `arm64-v8a` con el clang nativo. `ABI=32` aborta con un mensaje claro para no generar un binario de 64 bits con nombre de 32. Para `armeabi-v7a` hace falta un toolchain NDK ARMv7 o compilar en una PC x86_64. Los archivos `armeabi-v7a` ya presentes en el repositorio provienen del build cruzado anterior y no se regeneran con estos scripts.
+
+### Rutas del build anterior (referencia histórica)
+
+| Ruta antigua | Contenido |
+|---|---|
+| `fake_root_64_bit/` | Árbol de instalación ARM64 (`usr/bin`, `usr/sbin`, `usr/lib`, `usr/include`, `usr/share`) |
+| `fake_root_32_bit/` | El mismo árbol para ARMv7 |
+| `libs_64/` | Librerías de Termux ARM64 (`libcrypto.so.3`, `libconfuse.so`, `libc++_shared.so`, `libz.so.1`) |
+| `libs_32/` | Las mismas librerías para ARMv7 (`libz.so.1` es un symlink a `libz.so.1.4`) |
+| `app/src/main/jniLibs/arm64-v8a/` | 24 archivos `lib*.so` ARM64 |
+| `app/src/main/jniLibs/armeabi-v7a/` | Los mismos 24 nombres en ARMv7 |
+
+### Origen histórico de cada archivo en `jniLibs/armeabi-v7a/`
 
 | Archivo en `jniLibs/armeabi-v7a/` | Origen |
 |---|---|

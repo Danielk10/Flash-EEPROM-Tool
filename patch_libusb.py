@@ -1,5 +1,10 @@
 import os
 
+# Este parche funciona con libusb v1.0.30 y con versiones master posteriores
+# a agosto de 2026. En v1.0.30 el contexto se obtiene con DEVICE_CTX(dev);
+# en master renombraron la función a usbi_device_ctx() pero mantuvieron
+# DEVICE_CTX como alias, así que DEVICE_CTX(dev) es el punto común.
+
 def run_patch():
     # ----------------------------------------
     # A) PARCHE PARA CORE.C (Gestión de la conexión)
@@ -90,6 +95,7 @@ def run_patch():
                             '\t\tif (!has_cached_desc) {\n',
                             '\t\t\tfprintf(stderr, "[LIBUSB-HACK] Obteniendo Descriptor por ioctl (FD %d)... ", fd);\n',
                             '\t\t\tstruct usbdevfs_ctrltransfer ctrl;\n',
+                            '\t\t\tmemset(&ctrl, 0, sizeof(ctrl));\n',
                             '\t\t\tctrl.bRequestType = 0x80;\n',
                             '\t\t\tctrl.bRequest = 0x06;\n',
                             '\t\t\tctrl.wValue = 0x0100;\n',
@@ -97,7 +103,7 @@ def run_patch():
                             '\t\t\tctrl.wLength = 18;\n',
                             '\t\t\tctrl.timeout = 1000;\n',
                             '\t\t\tctrl.data = buf;\n',
-                            '\t\t\tint res = ioctl(fd, 0xC0185500, &ctrl); // USBDEVFS_CONTROL\n',
+                            '\t\t\tint res = ioctl(fd, USBDEVFS_CONTROL, &ctrl);\n',
                             '\t\t\tif (res == 18) {\n',
                             '\t\t\t\tmemcpy(cached_desc, buf, 18);\n',
                             '\t\t\t\thas_cached_desc = 1;\n',
@@ -151,13 +157,13 @@ def run_patch():
                             '\t\t\tctrl.wLength = 9;\n',
                             '\t\t\tctrl.timeout = 1000;\n',
                             '\t\t\tctrl.data = header;\n',
-                            '\t\t\tint res = ioctl(fd, 0xC0185500, &ctrl); // USBDEVFS_CONTROL\n',
+                            '\t\t\tint res = ioctl(fd, USBDEVFS_CONTROL, &ctrl);\n',
                             '\t\t\tif (res >= 4) {\n',
                             '\t\t\t\tuint16_t total_len = (uint16_t)(header[2] | (header[3] << 8));\n',
                             '\t\t\t\tif (total_len > sizeof(cached_config)) total_len = sizeof(cached_config);\n',
                             '\t\t\t\tctrl.wLength = total_len;\n',
                             '\t\t\t\tctrl.data = cached_config;\n',
-                            '\t\t\t\tres = ioctl(fd, 0xC0185500, &ctrl);\n',
+                            '\t\t\t\tres = ioctl(fd, USBDEVFS_CONTROL, &ctrl);\n',
                             '\t\t\t\tif (res >= 9) {\n',
                             '\t\t\t\t\tcached_config_len = res;\n',
                             '\t\t\t\t\tfprintf(stderr, "EXITO! (%d bytes)\\n", res);\n',
@@ -171,7 +177,7 @@ def run_patch():
                             '\t\t\t}\n',
                             '\t\t}\n',
                             '\t\tfprintf(stderr, "[LIBUSB-HACK] Config Descriptor entregado (%d bytes)\\n", cached_config_len);\n',
-                            '\t\treturn raw_desc_to_config(usbi_device_ctx(dev), cached_config, cached_config_len, config);\n',
+                            '\t\treturn raw_desc_to_config(DEVICE_CTX(dev), cached_config, cached_config_len, config);\n',
                             '\t}\n'
                         ]
                         break

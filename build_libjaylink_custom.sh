@@ -1,69 +1,100 @@
-#!/bin/bash
+#!/bin/sh
+# Termux no tiene /bin/bash ni /usr/bin/env; reejecutamos con bash.
+if [ -z "${BASH_VERSION:-}" ]; then
+    if [ -x /data/data/com.termux/files/usr/bin/bash ]; then
+        exec /data/data/com.termux/files/usr/bin/bash "$0" "$@"
+    fi
+    exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 # ==========================================
-# 0. INSTALACIÓN DE DEPENDENCIAS
+# 0. RUTAS, VERSIONES Y VALORES POR DEFECTO
 # ==========================================
-echo "Instalando dependencias necesarias en Termux para libjaylink..."
-pkg install -y git autoconf automake libtool pkg-config clang make
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ==========================================
-# 1. CARGA DE VARIABLES DE ENTORNO CRÍTICAS
-# ==========================================
-cd "$HOME" || exit 1
+APP_PREFIX="${APP_PREFIX:-/data/data/com.diamon.curso/files/usr}"
+DESTDIR="${DESTDIR:-$HOME/fake_root}"
+FAKE_USR="$DESTDIR$APP_PREFIX"
+TMX_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 
-export APP_PREFIX=/data/data/com.diamon.curso/files/usr
-export DESTDIR="$HOME/fake_root"
-export FAKE_USR="$DESTDIR$APP_PREFIX"
-export TMX_PREFIX=/data/data/com.termux/files/usr
+LIBJAYLINK_VERSION="${LIBJAYLINK_VERSION:-0.5.0}"
+TARGET_HOST="${TARGET_HOST:-aarch64-linux-android}"
+JOBS="${JOBS:-$(nproc)}"
 
-export CC=clang
-export CXX=clang++
-
-# Banderas globales: -fPIC para librerías. Evitamos -fPIE/-pie global para no romper .so
-export CFLAGS="-fPIC -Oz -fstack-protector-strong -I$FAKE_USR/include -I$FAKE_USR/include/libusb-1.0 -I$TMX_PREFIX/include"
-export CPPFLAGS="$CFLAGS"
-export LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now -L$FAKE_USR/lib -L$TMX_PREFIX/lib"
-
-# Búsqueda de dependencias (.pc) primero en fake_root, luego en Termux
-export PKG_CONFIG_PATH="$FAKE_USR/lib/pkgconfig:$TMX_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export APP_PREFIX DESTDIR FAKE_USR
+export CC="${CC:-clang}"
+export CXX="${CXX:-clang++}"
 
 # ==========================================
-# 2. PREPARACIÓN DEL CÓDIGO FUENTE
+# 1. DEPENDENCIAS
 # ==========================================
-echo "Descargando código fuente de libjaylink..."
+echo "Instalando dependencias de compilación de libjaylink..."
+if command -v pkg >/dev/null 2>&1; then
+    pkg install -y clang make git autoconf automake libtool pkg-config
+fi
+
+for tool in "$CC" make git autoconf automake libtool pkg-config; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "Error: falta la herramienta '$tool'." >&2
+        exit 1
+    fi
+done
+
+# ==========================================
+# 2. DEPENDENCIA: LIBUSB
+# ==========================================
+if [ ! -e "$FAKE_USR/lib/libusb-1.0.so" ]; then
+    echo "libusb no está instalado en $DESTDIR; compilándolo primero..."
+    "$SCRIPT_DIR/build_libusb_custom.sh"
+fi
+
+# ==========================================
+# 3. CÓDIGO FUENTE
+# ==========================================
+echo "Descargando libjaylink $LIBJAYLINK_VERSION..."
 rm -rf "$HOME/libjaylink"
-git clone --depth 1 https://gitlab.zapb.de/libjaylink/libjaylink.git "$HOME/libjaylink"
+git clone --depth 1 --branch "$LIBJAYLINK_VERSION" \
+    https://gitlab.zapb.de/libjaylink/libjaylink.git "$HOME/libjaylink"
 
-cd "$HOME/libjaylink" || exit 1
+cd "$HOME/libjaylink"
 
-# Generar el script configure
-echo "Ejecutando autogen.sh..."
+echo "Generando el script configure..."
 ./autogen.sh
 
 # ==========================================
-# 3. CONFIGURACIÓN
+# 4. CONFIGURACIÓN
 # ==========================================
 echo "Configurando libjaylink..."
+
+COMMON_CFLAGS="-fPIC -Oz -flto -fstack-protector-strong -D_FORTIFY_SOURCE=2 -ffile-prefix-map=$DESTDIR= -I$FAKE_USR/include -I$FAKE_USR/include/libusb-1.0 -I$TMX_PREFIX/include"
+COMMON_LDFLAGS="-flto -Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now -L$FAKE_USR/lib -L$TMX_PREFIX/lib"
+
+export CFLAGS="$COMMON_CFLAGS"
+export CPPFLAGS="$COMMON_CFLAGS"
+export LDFLAGS="$COMMON_LDFLAGS"
+export PKG_CONFIG_PATH="$FAKE_USR/lib/pkgconfig:$TMX_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
 ./configure \
-  --prefix="$APP_PREFIX" \
-  --enable-shared \
-  --enable-static
+    --prefix="$APP_PREFIX" \
+    --host="$TARGET_HOST" \
+    --enable-shared \
+    --enable-static
 
 # ==========================================
-# 4. COMPILACIÓN E INSTALACIÓN
+# 5. COMPILACIÓN E INSTALACIÓN
 # ==========================================
 echo "Compilando libjaylink..."
-make -j"$(nproc)"
+make -j"$JOBS"
 
-echo "Instalando en fake_root..."
+echo "Instalando en $DESTDIR..."
 make install DESTDIR="$DESTDIR"
 
 # ==========================================
-# 5. VERIFICACIÓN FINAL
+# 6. VERIFICACIÓN FINAL
 # ==========================================
 echo
-echo "=== Compilación de libjaylink Exitosa ==="
+echo "=== Compilación de libjaylink $LIBJAYLINK_VERSION Exitosa ==="
 ls -lh "$FAKE_USR/lib"/libjaylink* || true
 
 echo

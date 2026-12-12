@@ -151,7 +151,7 @@ def run_patch():
                             '\t\t};\n',
                             '\t\tconst unsigned char *cfg_buf = (dev && dev->device_descriptor.idVendor == 0x0403) ? ftdi_raw_config : ch341a_raw_config;\n',
                             '\t\tfprintf(stderr, "[LIBUSB-HACK] libusb_get_config_descriptor interceptado para VID=%04x\\n", dev ? dev->device_descriptor.idVendor : 0);\n',
-                            '\t\treturn raw_desc_to_config(usbi_device_ctx(dev), cfg_buf, 32, config);\n',
+                            '\t\treturn raw_desc_to_config(DEVICE_CTX(dev), cfg_buf, 32, config);\n',
                             '\t}\n'
                         ]
                         break

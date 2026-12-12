@@ -1,4 +1,11 @@
-#!/usr/bin/env bash
+#!/bin/sh
+# Termux no tiene /bin/bash ni /usr/bin/env; reejecutamos con bash.
+if [ -z "${BASH_VERSION:-}" ]; then
+    if [ -x /data/data/com.termux/files/usr/bin/bash ]; then
+        exec /data/data/com.termux/files/usr/bin/bash "$0" "$@"
+    fi
+    exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

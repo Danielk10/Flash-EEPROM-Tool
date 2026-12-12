@@ -54,26 +54,18 @@ micro = 30
 nano  = 12037  (0x2F05)
 ```
 
-`12037` es el valor de `LIBUSB_NANO` en la etiqueta `v1.0.30` de libusb. Es decir,
-**la app ya está en la última versión estable de libusb**.
+`12037` es el valor de `LIBUSB_NANO` en la etiqueta `v1.0.30` de libusb. La app
+reporta 1.0.30, pero el binario se compiló desde **master**, no desde la etiqueta:
+el script antiguo hacía `git clone` sin fijar versión. En master (agosto de 2026)
+renombraron `DEVICE_CTX` a `usbi_device_ctx`, y por eso el parche compilaba.
 
-Sin embargo, el `patch_libusb.py` del repositorio **no compila contra libusb
-1.0.30** tal como está. El error concreto es:
+El `patch_libusb.py` actual ya usa `DEVICE_CTX(dev)`, que existe tanto en
+`v1.0.30` como en master (allí queda como alias de `usbi_device_ctx`). Con ese
+cambio el parche compila contra la etiqueta estable y contra master. Además, los
+scripts ahora fijan `LIBUSB_VERSION=v1.0.30`.
 
-```text
-descriptor.c: error: call to undeclared function 'usbi_device_ctx'
-```
-
-En libusb 1.0.30 esa función ya no existe. La referencia correcta es el macro
-interno:
-
-```c
-DEVICE_CTX(dev)
-```
-
-Por tanto, el parche no está "obsoleto" en su lógica: sigue siendo válido, pero
-necesita una actualización puntual para volver a compilar contra 1.0.30. Esa
-corrección es independiente del soporte multi-dispositivo y debe hacerse primero.
+Por tanto, la corrección de compatibilidad ya está aplicada; el soporte
+multi-dispositivo sigue siendo el trabajo futuro de esta guía.
 
 ---
 

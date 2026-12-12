@@ -1,55 +1,70 @@
-#!/bin/bash
+#!/bin/sh
+# Termux no tiene /bin/bash ni /usr/bin/env; reejecutamos con bash.
+if [ -z "${BASH_VERSION:-}" ]; then
+    if [ -x /data/data/com.termux/files/usr/bin/bash ]; then
+        exec /data/data/com.termux/files/usr/bin/bash "$0" "$@"
+    fi
+    exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 # ==========================================
-# 0. INSTALACIÓN DE DEPENDENCIAS
+# 0. RUTAS, VERSIONES Y VALORES POR DEFECTO
 # ==========================================
-echo "Instalando dependencias necesarias en Termux para pciutils..."
-pkg install -y zlib-static
+APP_PREFIX="${APP_PREFIX:-/data/data/com.diamon.curso/files/usr}"
+DESTDIR="${DESTDIR:-$HOME/fake_root}"
+FAKE_USR="$DESTDIR$APP_PREFIX"
 
-# ==========================================
-# 1. CARGA DE VARIABLES DE ENTORNO CRÍTICAS
-# ==========================================
-cd "$HOME" || exit 1
+PCIUTILS_VERSION="${PCIUTILS_VERSION:-v3.15.0}"
+JOBS="${JOBS:-$(nproc)}"
 
-export APP_PREFIX=/data/data/com.diamon.curso/files/usr
-export DESTDIR="$HOME/fake_root"
-export FAKE_USR="$DESTDIR$APP_PREFIX"
-
-export CC=clang
-
-# Alineación de 16KB, LTO, Hardening de seguridad y limpieza de rutas
-# Se omite -fPIE porque interfiere con la creación de libpci.so
-export COMMON_CFLAGS="-fPIC -Oz -flto -fstack-protector-strong -D_FORTIFY_SOURCE=2 -ffile-prefix-map=$DESTDIR="
-
-# Se omite -pie (el compilador de Android lo hace automático para ejecutables)
-# Se omite -lz (el Makefile lo maneja gracias a ZLIB=yes)
-export COMMON_LDFLAGS="-flto -Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now"
+export APP_PREFIX DESTDIR FAKE_USR
+export CC="${CC:-clang}"
 
 # ==========================================
-# 2. PREPARACIÓN DEL CÓDIGO FUENTE
+# 1. DEPENDENCIAS
 # ==========================================
-echo "Limpiando y descargando código fuente de pciutils..."
+echo "Instalando dependencias de compilación de pciutils..."
+if command -v pkg >/dev/null 2>&1; then
+    pkg install -y clang make git zlib-static
+fi
+
+for tool in "$CC" make git; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "Error: falta la herramienta '$tool'." >&2
+        exit 1
+    fi
+done
+
+# ==========================================
+# 2. CÓDIGO FUENTE
+# ==========================================
+echo "Descargando pciutils $PCIUTILS_VERSION..."
 rm -rf "$HOME/pciutils"
-git clone https://github.com/pciutils/pciutils.git --depth 1
+git clone --depth 1 --branch "$PCIUTILS_VERSION" \
+    https://github.com/pciutils/pciutils.git "$HOME/pciutils"
 
-# ==========================================
-# 3. PARCHEANDO PARA ANDROID (BIONIC LIBC)
-# ==========================================
-echo "Aplicando parches para Android..."
-cd "$HOME/pciutils" || exit 1
+cd "$HOME/pciutils"
 
-# Bionic (la libc de Android) ya incluye la resolución DNS internamente.
+# Bionic expone res_query(), res_init() y __get_h_errno() desde libc,
+# pero no existe una libresolv separada. pciutils agrega -lresolv en Linux;
+# lo quitamos y dejamos LIBRESOLV vacío.
 sed -i 's/-lresolv//g' lib/configure
+
+# ==========================================
+# 3. COMPILACIÓN
+# ==========================================
+echo "Compilando pciutils para Android (ZLIB y DNS)..."
+
+# DNS=yes conserva la resolución de pci.ids vía DNS; los símbolos del
+# resolver se resuelven desde libc (bionic).
+# ZLIB=yes usa la zlib de Termux (también compilada para Android/arm64).
+COMMON_CFLAGS="-fPIC -Oz -flto -fstack-protector-strong -D_FORTIFY_SOURCE=2 -ffile-prefix-map=$DESTDIR="
+COMMON_LDFLAGS="-flto -Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now"
 
 make clean || true
 
-# ==========================================
-# 4. COMPILACIÓN DIRECTA MEDIANTE MAKE
-# ==========================================
-echo "Compilando pciutils (activando ZLIB, DNS y SHARED)..."
-
-make -j"$(nproc)" \
+make -j"$JOBS" \
     PREFIX="$APP_PREFIX" \
     CC="$CC" \
     CFLAGS="$COMMON_CFLAGS" \
@@ -60,9 +75,9 @@ make -j"$(nproc)" \
     SHARED=yes
 
 # ==========================================
-# 5. INSTALACIÓN Y VERIFICACIÓN
+# 4. INSTALACIÓN Y VERIFICACIÓN
 # ==========================================
-echo "Instalando binarios y librerías en fake_root..."
+echo "Instalando binarios y librerías en $DESTDIR..."
 
 make install install-lib \
     DESTDIR="$DESTDIR" \
@@ -70,7 +85,7 @@ make install install-lib \
     SHARED=yes
 
 echo
-echo "=== Compilación de pciutils Exitosa ==="
+echo "=== Compilación de pciutils $PCIUTILS_VERSION Exitosa ==="
 ls -lh "$FAKE_USR/sbin/setpci"
 ls -lh "$FAKE_USR/lib/libpci.so"
 
