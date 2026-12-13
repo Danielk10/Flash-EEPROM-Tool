@@ -18,7 +18,16 @@ DESTDIR="${DESTDIR:-$HOME/fake_root}"
 FAKE_USR="$DESTDIR$APP_PREFIX"
 TMX_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 
-LIBFTDI_VERSION="${LIBFTDI_VERSION:-v1.5}"
+# Producción usa libftdi 1.6rc1 (libftdi1.so.2.6.0). No existe una etiqueta
+# estable v1.6. El tag v1.6rc1 no incluye Ftdi::Context::set_module_detach_mode(),
+# que sí exporta la librería de producción; el commit 92d657b (un día posterior)
+# lo añade y mantiene la misma cadena de versión. Se fija el SHA para que la
+# compilación sea reproducible.
+#
+# LIBFTDI_COMMIT acepta cualquier ref de git (SHA, tag o rama). Si se cambia,
+# LIBFTDI_VERSION debe indicar la versión que imprimirá la librería.
+LIBFTDI_COMMIT="${LIBFTDI_COMMIT:-92d657bcb543a9622947d984d4a8e725fb680e8c}"
+LIBFTDI_VERSION="${LIBFTDI_VERSION:-1.6rc1}"
 JOBS="${JOBS:-$(nproc)}"
 
 export APP_PREFIX DESTDIR FAKE_USR
@@ -30,10 +39,10 @@ export CXX="${CXX:-clang++}"
 # ==========================================
 echo "Instalando dependencias de compilación de libftdi..."
 if command -v pkg >/dev/null 2>&1; then
-    pkg install -y clang make cmake git pkg-config libconfuse python swig
+    pkg install -y clang make cmake git pkg-config libconfuse python swig doxygen
 fi
 
-for tool in "$CC" "$CXX" make cmake git pkg-config python3; do
+for tool in "$CC" "$CXX" make cmake git pkg-config python3 doxygen; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "Error: falta la herramienta '$tool'." >&2
         exit 1
@@ -51,13 +60,15 @@ fi
 # ==========================================
 # 3. CÓDIGO FUENTE
 # ==========================================
-echo "Descargando libftdi $LIBFTDI_VERSION..."
+echo "Descargando libftdi $LIBFTDI_VERSION ($LIBFTDI_COMMIT)..."
 rm -rf "$HOME/libftdi"
-git clone --depth 1 --branch "$LIBFTDI_VERSION" \
-    https://github.com/mcuee/libftdi.git "$HOME/libftdi"
+git init -q "$HOME/libftdi"
+git -C "$HOME/libftdi" remote add origin https://github.com/mcuee/libftdi.git
+git -C "$HOME/libftdi" fetch -q --depth 1 origin "$LIBFTDI_COMMIT"
+git -C "$HOME/libftdi" checkout -q FETCH_HEAD
 
 # SWIG 4.5 cambió SWIG_Python_AppendOutput() para recibir un tercer argumento.
-# libftdi 1.5 usa la firma antigua en sus typemaps de Python.
+# libftdi 1.5 usa la firma antigua; v1.6rc1 ya usa SWIG_AppendOutput().
 SWIG_VERSION="$(swig -version 2>/dev/null | awk '/^SWIG Version/{print $3; exit}')"
 case "$SWIG_VERSION" in
     4.5.*|4.[6-9].*|5.*) ;;
@@ -67,8 +78,9 @@ case "$SWIG_VERSION" in
         ;;
 esac
 
-echo "Adaptando bindings de Python a SWIG $SWIG_VERSION..."
-python3 - "$HOME/libftdi/python/ftdi1.i" << 'PY'
+if grep -q 'SWIG_Python_AppendOutput' "$HOME/libftdi/python/ftdi1.i"; then
+    echo "Adaptando bindings de Python a SWIG $SWIG_VERSION..."
+    python3 - "$HOME/libftdi/python/ftdi1.i" << 'PY'
 import re
 import sys
 
@@ -91,6 +103,9 @@ with open(path, "w", encoding="utf-8") as f:
 
 print(f"  {count} llamadas adaptadas.")
 PY
+else
+    echo "Las bindings de Python de $LIBFTDI_VERSION ya son compatibles con SWIG $SWIG_VERSION."
+fi
 
 mkdir -p "$HOME/libftdi/build"
 cd "$HOME/libftdi/build"
@@ -126,7 +141,7 @@ cmake .. \
     -DBUILD_SHARED_LIBS=ON \
     -DFTDIPP=ON \
     -DPYTHON_BINDINGS=ON \
-    -DDOCUMENTATION=OFF \
+    -DDOCUMENTATION=ON \
     -DFTDI_EEPROM=ON \
     -DEXAMPLES=ON \
     -DBUILD_TESTS=OFF
@@ -136,6 +151,18 @@ cmake .. \
 # ==========================================
 echo "Compilando libftdi..."
 make -j"$JOBS"
+
+# Al cambiar de versión (por ejemplo v1.5 -> v1.6rc1), evita dejar la librería
+# anterior y symlinks apuntando a ella.
+echo "Limpiando instalación anterior de libftdi en $DESTDIR..."
+rm -f "$FAKE_USR"/lib/libftdi1.so* "$FAKE_USR"/lib/libftdipp1.so* \
+      "$FAKE_USR"/lib/libftdi1.a "$FAKE_USR"/lib/libftdipp1.a \
+      "$FAKE_USR"/lib/pkgconfig/libftdi1.pc "$FAKE_USR"/lib/pkgconfig/libftdipp1.pc \
+      "$FAKE_USR"/lib/python3.14/site-packages/*ftdi1* \
+      "$FAKE_USR"/bin/ftdi_eeprom "$FAKE_USR"/bin/libftdi1-config
+rm -rf "$FAKE_USR/include/libftdi1" "$FAKE_USR/include/libftdipp1" \
+       "$FAKE_USR/share/doc/libftdi1" "$FAKE_USR/share/doc/libftdipp1" \
+       "$FAKE_USR/lib/cmake/libftdi1"
 
 echo "Instalando en $DESTDIR..."
 make install DESTDIR="$DESTDIR"
@@ -147,8 +174,27 @@ echo
 echo "=== Compilación de libftdi $LIBFTDI_VERSION Exitosa ==="
 ls -lh "$FAKE_USR/lib/"libftdi1* || true
 ls -lh "$FAKE_USR/lib/"libftdipp1* || true
-ls -lh "$FAKE_USR/lib/"libpyftdi1* || true
+ls -lh "$FAKE_USR/lib/python3.14/site-packages/"*ftdi1* || true
 ls -lh "$FAKE_USR/bin/ftdi_eeprom" || true
+
+echo
+echo "=== Versión instalada ==="
+INSTALLED_VERSION="$(strings "$FAKE_USR/lib/libftdi1.so" | grep -E '^1\.[0-9]+(rc[0-9]+)?$' | head -1 || true)"
+echo "${INSTALLED_VERSION:-desconocida}"
+readelf -d "$FAKE_USR/lib/libftdi1.so" | grep SONAME || true
+if [ "$INSTALLED_VERSION" != "$LIBFTDI_VERSION" ]; then
+    echo "Error: se esperaba libftdi $LIBFTDI_VERSION y se instaló ${INSTALLED_VERSION:-una versión desconocida}." >&2
+    exit 1
+fi
+
+echo
+echo "=== API C++ requerida ==="
+if nm -D --defined-only "$FAKE_USR/lib/libftdipp1.so" | grep -q 'set_module_detach_mode'; then
+    echo "Ftdi::Context::set_module_detach_mode presente"
+else
+    echo "Error: libftdipp1 no exporta Ftdi::Context::set_module_detach_mode." >&2
+    exit 1
+fi
 
 echo
 echo "=== Dependencias de libftdi1.so ==="

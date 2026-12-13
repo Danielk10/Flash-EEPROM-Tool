@@ -87,7 +87,7 @@ Ese prefijo es la ruta canónica que esperan los binarios y que `AssetHelper` re
 | `libpyftdi1.so` | `fake_root_32_bit/.../usr/lib/python3.14/site-packages/_pyftdi1.so` |
 | `libcrypto_3.so`, `libconfuse.so`, `libc++_shared.so`, `libz_1.so` | `libs_32/` |
 
-La variante `arm64-v8a` de ese build histórico se obtenía con exactamente la misma correspondencia partiendo de `fake_root_64_bit/` y `libs_64/`. El árbol `fake_root_64_bit/` actual ya se regeneró con libftdi 1.5 (`libftdi1.so.2.5.0`); las copias de `jniLibs/arm64-v8a/` siguen siendo del build anterior (libftdi 2.6.0) hasta que se reempaqueten.
+La variante `arm64-v8a` se obtiene con la misma correspondencia partiendo de `fake_root_64_bit/` y `libs_64/`. El árbol actual usa libftdi 1.6rc1 (`libftdi1.so.2.6.0`, commit `92d657b`), igual que las copias de `jniLibs/arm64-v8a/`; `libs_64/libz.so.1` usa zlib 1.4.
 
 ---
 

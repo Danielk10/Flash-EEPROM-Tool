@@ -1,6 +1,6 @@
 # Reporte de análisis de dependencias — 32 y 64 bits
 
-Generado por `analizar_dependencias.py` el 2026-11-15.
+Generado por `analizar_dependencias.py` el 2026-12-13.
 
 Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nombre adaptado a Google Play y que cada dependencia `DT_NEEDED` se resuelva dentro de la misma carpeta o la provea Android.
 
@@ -331,9 +331,45 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 | `libusb_1_0.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libz_1.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
 
+## 3. Árbol de referencia ARM64 (`fake_root_64_bit` + `libs_64`)
+
+Se analizaron 12 archivos ELF de `fake_root_64_bit/data/data/com.diamon.curso/files/usr`. Las dependencias internas se resuelven dentro de `usr/lib`; las externas deben estar en `libs_64`.
+
+### Dependencias externas
+
+| Dependencia | Consumidores | Copia en el repo | Estado |
+|---|---|---|---|
+| `libc++_shared.so` | `lib/libftdipp1.so.2.6.0` | `libs_64/libc++_shared.so` | ✔ igual a Termux |
+| `libconfuse.so` | `bin/ftdi_eeprom` | `libs_64/libconfuse.so` | ✔ igual a Termux |
+| `libcrypto.so.3` | `sbin/flashrom` | `libs_64/libcrypto.so.3` | ✔ igual a Termux |
+| `libz.so.1` | `lib/libpci.so.3.15.0` | `libs_64/libz.so.1` | ✔ igual a Termux |
+
+Dependencias internas: `libftdi1.so.2`, `libjaylink.so`, `libpci.so.3`, `libusb-1.0.so`.
+
+Dependencias del sistema Android: `libc.so`, `libdl.so`, `liblog.so`, `libm.so`.
+
+## 4. Paridad con los binarios de producción
+
+Comparación con `app/src/main/jniLibs/arm64-v8a/` verificada el 2026-12-13. El build actual debe ser igual o superior en cada componente.
+
+| Componente | Producción (`jniLibs`) | Build actual (`fake_root_64_bit`) | Resultado |
+|---|---|---|---|
+| flashrom | `v2.0.0-devel`, 26 programadores | `v2.0.0-devel`, 34 programadores (`430e6387`) | ✔ Igual; 8 programadores extra |
+| libusb | `1.0.30` nano `12037` (`987c117`) | `1.0.30` nano `12037` (`2958bdb`, 29 commits adelante) | ✔ Superior; 0 commits atrás |
+| libftdi | `1.6rc1`, `libftdi1.so.2.6.0` | `1.6rc1` (`92d657b`), `libftdi1.so.2.6.0` | ✔ Igual; API C++ completa |
+| libjaylink | `0.5.0` | `0.5.0` | ✔ Igual |
+| pciutils | `3.15.0` | `3.15.0` | ✔ Igual |
+| libcrypto (OpenSSL) | `3.6.5` | `3.6.5` | ✔ Igual |
+| libconfuse | `3.4` | `3.4` | ✔ Igual |
+| libz (zlib) | `1.3.2` | `1.4` | ✔ Superior |
+| libc++_shared | LLVM 21.0.0 | LLVM 21.0.0 (mismo SHA-256) | ✔ Igual |
+
 ## Notas
 
 * `libc.so`, `libm.so`, `libdl.so` y `liblog.so` las provee Android; no se empaquetan en el APK.
 * Los nombres con versión se adaptan a Google Play y la app restaura el SONAME original con symlinks en `usr/lib/` (`libcrypto.so.3` → `libcrypto_3.so`, `libpci.so.3.15.0` → `libpci_3_15_0.so`).
 * Los ejecutables también viajan como `lib*.so` (`flashrom` → `libflashrom_bin.so`, `lspci` → `liblspci.so`, `setpci` → `libsetpci.so`, `pcilmr` → `libpcilmr.so`, `ftdi_eeprom` → `libftdi_eeprom.so`).
+* `libftdi` se fijó en `1.6rc1` (commit `92d657b`) porque producción usa esa versión y no existe una etiqueta estable `v1.6`. El tag `v1.6rc1` no exporta `Ftdi::Context::set_module_detach_mode`; el commit posterior sí, y mantiene la misma cadena de versión.
+* `libusb` se compila desde un commit 29 commits posterior al de producción, sin commits por detrás; la versión y el nano son iguales.
+* `flashrom` usa el mismo `v2.0.0-devel`; el build actual añade los cuatro programadores I2C y los cuatro PCI restaurados de v1.8.0.
 
