@@ -500,7 +500,7 @@ If the parameter completed is not NULL then \fIafter obtaining the event handlin
 .PP
 \fBReturns\fP
 .RS 4
-0 on success 
+\fBLIBUSB_SUCCESS\fP on success 
 
 .PP
 \fBLIBUSB_ERROR_INVALID_PARAM\fP if timeval is invalid 
@@ -528,7 +528,7 @@ This function is kept primarily for backwards compatibility\&. All new code shou
 .PP
 \fBReturns\fP
 .RS 4
-0 on success, or a LIBUSB_ERROR code on failure 
+LIBUSB_SUCCESS on success, or a LIBUSB_ERROR code on failure 
 .RE
 .PP
 
@@ -548,7 +548,7 @@ This function is kept primarily for backwards compatibility\&. All new code shou
 .PP
 \fBReturns\fP
 .RS 4
-0 on success, or a LIBUSB_ERROR code on failure 
+LIBUSB_SUCCESS on success, or a LIBUSB_ERROR code on failure 
 .RE
 .PP
 
@@ -570,7 +570,7 @@ See \fBlibusb_handle_events_timeout_completed()\fP for details on the completed 
 .PP
 \fBReturns\fP
 .RS 4
-0 on success, or a LIBUSB_ERROR code on failure \fBMulti-threaded applications and asynchronous I/O\fP 
+LIBUSB_SUCCESS on success, or a LIBUSB_ERROR code on failure \fBMulti-threaded applications and asynchronous I/O\fP 
 .RE
 .PP
 
@@ -592,7 +592,7 @@ This function is designed to be called under the situation where you have taken 
 .PP
 \fBReturns\fP
 .RS 4
-0 on success 
+\fBLIBUSB_SUCCESS\fP on success 
 
 .PP
 \fBLIBUSB_ERROR_INVALID_PARAM\fP if timeval is invalid 

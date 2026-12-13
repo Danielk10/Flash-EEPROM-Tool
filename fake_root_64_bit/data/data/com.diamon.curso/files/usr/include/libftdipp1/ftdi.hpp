@@ -2,7 +2,7 @@
                           ftdi.hpp  -  C++ wrapper for libftdi
                              -------------------
     begin                : Mon Oct 13 2008
-    copyright            : (C) 2008-2026 by Marek Vavruša and libftdi developers
+    copyright            : (C) 2008-2020 by Marek Vavruša and libftdi developers
     email                : opensource@intra2net.com and marek@vavrusa.com
  ***************************************************************************/
 /*
@@ -31,7 +31,7 @@ on this file might be covered by the GNU General Public License.
 
 #include <list>
 #include <string>
-#include <memory>
+#include <boost/shared_ptr.hpp>
 #include <ftdi.h>
 
 namespace Ftdi
@@ -88,7 +88,6 @@ public:
     int DEPRECATED(flush)(int mask = Input|Output);
     int tcflush(int mask = Input|Output);
     int set_interface(enum ftdi_interface interface);
-    int set_module_detach_mode(enum ftdi_module_detach_mode mode);
     void set_usb_device(struct libusb_device_handle *dev);
 
     /* Line manipulators */
@@ -146,7 +145,7 @@ protected:
 
 private:
     class Private;
-    std::shared_ptr<Private> d;
+    boost::shared_ptr<Private> d;
 };
 
 /*! \brief Device EEPROM.
@@ -169,7 +168,7 @@ public:
 
 private:
     class Private;
-    std::shared_ptr<Private> d;
+    boost::shared_ptr<Private> d;
 };
 
 /*! \brief Device list.
@@ -215,7 +214,7 @@ public:
 
 private:
     class Private;
-    std::shared_ptr<Private> d;
+    boost::shared_ptr<Private> d;
 };
 
 }

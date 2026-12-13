@@ -66,7 +66,7 @@ Ese prefijo es la ruta canónica que esperan los binarios y que `AssetHelper` re
 |---|---|
 | `fake_root_64_bit/` | Árbol de instalación ARM64 (`usr/bin`, `usr/sbin`, `usr/lib`, `usr/include`, `usr/share`) |
 | `fake_root_32_bit/` | El mismo árbol para ARMv7 |
-| `libs_64/` | Librerías de Termux ARM64 (`libcrypto.so.3`, `libconfuse.so`, `libc++_shared.so`, `libz.so.1`) |
+| `libs_64/` | Librerías de Termux ARM64 (`libcrypto.so.3`, `libconfuse.so`, `libc++_shared.so`, `libz.so.1` 1.4) |
 | `libs_32/` | Las mismas librerías para ARMv7 (`libz.so.1` es un symlink a `libz.so.1.4`) |
 | `app/src/main/jniLibs/arm64-v8a/` | 24 archivos `lib*.so` ARM64 |
 | `app/src/main/jniLibs/armeabi-v7a/` | Los mismos 24 nombres en ARMv7 |
@@ -87,7 +87,7 @@ Ese prefijo es la ruta canónica que esperan los binarios y que `AssetHelper` re
 | `libpyftdi1.so` | `fake_root_32_bit/.../usr/lib/python3.14/site-packages/_pyftdi1.so` |
 | `libcrypto_3.so`, `libconfuse.so`, `libc++_shared.so`, `libz_1.so` | `libs_32/` |
 
-La variante `arm64-v8a` se obtiene con exactamente la misma correspondencia partiendo de `fake_root_64_bit/` y `libs_64/`.
+La variante `arm64-v8a` de ese build histórico se obtenía con exactamente la misma correspondencia partiendo de `fake_root_64_bit/` y `libs_64/`. El árbol `fake_root_64_bit/` actual ya se regeneró con libftdi 1.5 (`libftdi1.so.2.5.0`); las copias de `jniLibs/arm64-v8a/` siguen siendo del build anterior (libftdi 2.6.0) hasta que se reempaqueten.
 
 ---
 

@@ -1,5 +1,5 @@
 #define PCI_CONFIG_H
-#define PCI_ARCH_ARMV8L
+#define PCI_ARCH_AARCH64
 #define PCI_OS_LINUX
 #define PCI_HAVE_PM_LINUX_SYSFS
 #define PCI_HAVE_PM_LINUX_PROC

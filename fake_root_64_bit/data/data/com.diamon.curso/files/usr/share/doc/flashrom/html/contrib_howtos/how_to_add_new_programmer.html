@@ -12,7 +12,7 @@
     <script src="../_static/documentation_options.js?v=a3c35dc3"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
-    <link rel="icon" href="../_static/flashrom_icon_color-32x32.ico"/>
+    <link rel="icon" href="../_static/flashrom_rommy_32x32.ico"/>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="How to add a unit test" href="how_to_add_unit_test.html" />
@@ -38,8 +38,28 @@
 <h1>How to add a new programmer<a class="headerlink" href="#how-to-add-a-new-programmer" title="Link to this heading">¶</a></h1>
 <p>If you plan to add a new programmer, firstly double-check that
 none of the existing programmers works for you.</p>
-<p>If in doubt, you are welcome to start a thread on the mailing list,
-or join the real-time channel <a class="reference internal" href="../contact.html"><span class="doc">Contact</span></a>.</p>
+<section id="important-which-programmers-are-not-accepted">
+<h2>Important: Which programmers are not accepted<a class="headerlink" href="#important-which-programmers-are-not-accepted" title="Link to this heading">¶</a></h2>
+<p>A new programmer will not be accepted if it is:</p>
+<ol class="arabic simple">
+<li><p>for hardware that is superseded: a newer or cheaper device that is already
+supported does the same job, so the old one is only of collector interest
+(being still available on marketplaces does not change that)</p></li>
+<li><p>for hardware that is too old: we definitely draw a hard line if it had end of life,
+or effective end of life before flashrom project started (count this from Jan 2002)</p></li>
+<li><p>dependent on closed source components such as proprietary drivers,
+libraries or firmware blobs, that users cannot build from source</p></li>
+<li><p>only partially working, for example if it cannot probe, read, erase and write
+reliably, or needs hacks to avoid breaking other programmers</p></li>
+<li><p>without an author who has the hardware to test it and who commits to maintaining it</p></li>
+</ol>
+<p>Every programmer requires a maintenance effort for many years.</p>
+<p>We would rather not add into the tree something that nobody can test or fix.</p>
+<p>If in doubt whether your hardware qualifies, ask before writing code:
+start a thread on the mailing list, or join the real-time channel <a class="reference internal" href="../contact.html"><span class="doc">Contact</span></a>.</p>
+</section>
+<section id="checklist-what-to-add">
+<h2>Checklist what to add<a class="headerlink" href="#checklist-what-to-add" title="Link to this heading">¶</a></h2>
 <p>To add a new programmer, you will need to create a commit, test it, and send it for review.</p>
 <p>If this is the first time you contribute to flashrom, please read carefully the <a class="reference internal" href="../dev_guide/development_guide.html"><span class="doc">Development Guide</span></a>,
 and set up your local dev environment.</p>
@@ -88,6 +108,7 @@ The responsibility is only your programmer, not everything that is happening on 
 </li>
 </ol>
 </section>
+</section>
 
 
           </div>
@@ -121,7 +142,11 @@ The responsibility is only your programmer, not everything that is happening on 
 <li class="toctree-l1 current"><a class="reference internal" href="index.html">Contributors howtos</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="how_to_add_new_chip.html">How to add a new chip</a></li>
 <li class="toctree-l2"><a class="reference internal" href="how_to_mark_chip_tested.html">How to mark chip as tested</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">How to add a new programmer</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">How to add a new programmer</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#important-which-programmers-are-not-accepted">Important: Which programmers are not accepted</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#checklist-what-to-add">Checklist what to add</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="how_to_add_unit_test.html">How to add a unit test</a></li>
 <li class="toctree-l2"><a class="reference internal" href="laptops_and_ec.html">Info on laptops and EC</a></li>
 <li class="toctree-l2"><a class="reference internal" href="board_enable/index.html">Board enable collection</a></li>

@@ -709,7 +709,7 @@ Submit a transfer\&. This function will fire off the USB transfer and then retur
 .PP
 \fBReturns\fP
 .RS 4
-0 on success 
+\fBLIBUSB_SUCCESS\fP on success 
 
 .PP
 \fBLIBUSB_ERROR_NO_DEVICE\fP if the device has been disconnected 
@@ -751,7 +751,7 @@ When built for macOS versions prior to 10\&.5, this function sends a \fRClearFea
 .PP
 \fBReturns\fP
 .RS 4
-0 on success 
+\fBLIBUSB_SUCCESS\fP on success 
 
 .PP
 \fBLIBUSB_ERROR_NOT_FOUND\fP if the transfer is not in progress, already complete, or already cancelled\&. 
