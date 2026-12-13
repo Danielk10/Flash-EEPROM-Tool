@@ -244,7 +244,8 @@ fi
 
 echo
 echo "=== Verificación de programadores soportados ==="
-PROG_LIST="ch341a_spi ch347_spi ft2232_spi usbblaster_spi serprog buspirate_spi spidriver dirtyjtag_spi stlinkv3_spi jlink_spi pickit2_spi dediprog digilent_spi raiden_debug_spi pony_spi nv_sma_spi asm106x atavia internal linux_mtd linux_spi mediatek_i2c_spi mstarddc_spi parade_lspcon nicintel nicintel_eeprom nicintel_spi ogp_spi realtek_mst_i2c_spi"
+# internal no aplica a ARM64: flashrom lo limita a x86/x86_64.
+PROG_LIST="ch341a_spi ch347_spi ft2232_spi usbblaster_spi serprog buspirate_spi spidriver dirtyjtag_spi stlinkv3_spi jlink_spi pickit2_spi dediprog digilent_spi raiden_debug_spi pony_spi nv_sma_spi asm106x atavia linux_mtd linux_spi mediatek_i2c_spi mstarddc_spi parade_lspcon nicintel nicintel_eeprom nicintel_spi ogp_spi realtek_mst_i2c_spi"
 
 CLI_PROGS=$(LD_LIBRARY_PATH="$FAKE_USR/lib:$TMX_PREFIX/lib" "$FLASHROM_BIN" -p __list_probe__ 2>&1 || true)
 
