@@ -174,6 +174,11 @@ with open(platform_path, "w", encoding="utf-8") as f:
 print(f"[PATCH] platform/meson.build: helper I2C habilitado para Android ({count} cambio).")
 EOF
 
+# Upstream eliminó satasii, drkaiser, gfxnvidia e it8212 después de v1.8.0.
+# Los restauramos desde la copia adaptada que vive en este repositorio.
+echo "Restaurando programadores PCI eliminados después de v1.8.0..."
+python3 "$SCRIPT_DIR/patch_flashrom_legacy.py" "$HOME/flashrom"
+
 # ==========================================
 # 5. CONFIGURACIÓN CON MESON
 # ==========================================
@@ -245,7 +250,8 @@ fi
 echo
 echo "=== Verificación de programadores soportados ==="
 # internal no aplica a ARM64: flashrom lo limita a x86/x86_64.
-PROG_LIST="ch341a_spi ch347_spi ft2232_spi usbblaster_spi serprog buspirate_spi spidriver dirtyjtag_spi stlinkv3_spi jlink_spi pickit2_spi dediprog digilent_spi raiden_debug_spi pony_spi nv_sma_spi asm106x atavia linux_mtd linux_spi mediatek_i2c_spi mstarddc_spi parade_lspcon nicintel nicintel_eeprom nicintel_spi ogp_spi realtek_mst_i2c_spi"
+# Los cuatro últimos se restauran desde v1.8.0; upstream los eliminó en master.
+PROG_LIST="ch341a_spi ch347_spi ft2232_spi usbblaster_spi serprog buspirate_spi spidriver dirtyjtag_spi stlinkv3_spi jlink_spi pickit2_spi dediprog digilent_spi raiden_debug_spi pony_spi nv_sma_spi asm106x atavia linux_mtd linux_spi mediatek_i2c_spi mstarddc_spi parade_lspcon nicintel nicintel_eeprom nicintel_spi ogp_spi realtek_mst_i2c_spi satasii drkaiser gfxnvidia it8212"
 
 CLI_PROGS=$(LD_LIBRARY_PATH="$FAKE_USR/lib:$TMX_PREFIX/lib" "$FLASHROM_BIN" -p __list_probe__ 2>&1 || true)
 
