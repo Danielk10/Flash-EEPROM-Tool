@@ -448,11 +448,12 @@ public class MainActivity extends AppCompatActivity {
             public void onDeviceDisconnected() {
                 MainActivity.this.runOnUiThread(() -> {
                     tvStatus.setText(getString(R.string.str_estado_usb_desc));
-                    btnProbe.setEnabled(false);
-                    btnVerify.setEnabled(false);
-                    btnRead.setEnabled(false);
-                    btnWrite.setEnabled(false);
-                    btnEraseChip.setEnabled(false);
+                    boolean localOrDummy = isDummyProgrammer() || isLocalProgrammer();
+                    btnProbe.setEnabled(localOrDummy);
+                    btnVerify.setEnabled(localOrDummy);
+                    btnRead.setEnabled(localOrDummy);
+                    btnWrite.setEnabled(localOrDummy);
+                    btnEraseChip.setEnabled(localOrDummy);
                     MainActivity.this.log(getString(R.string.str_log_usb_disconnected));
                 });
             }
@@ -583,8 +584,9 @@ public class MainActivity extends AppCompatActivity {
             selectedDummyChipIndex = 0;
         }
 
-        // Si el programador es dummy, habilitar botones sin necesidad de USB
-        if (isDummyProgrammer()) {
+        // Dummy y los programadores de bus local (PCI/I2C/MTD/paralelo) no
+        // necesitan un dispositivo USB conectado.
+        if (isDummyProgrammer() || isLocalProgrammer()) {
             btnProbe.setEnabled(true);
             btnVerify.setEnabled(true);
             btnRead.setEnabled(true);
@@ -880,8 +882,10 @@ public class MainActivity extends AppCompatActivity {
                 log(getString(R.string.str_log_write_command_help));
                 return;
             }
-            // Validación básica de comandos
-            if (rawCommand.contains("-p") && !rawCommand.contains("dummy") && !usbController.isConnected()) {
+            // Validación básica de comandos: los programadores de bus local
+            // (PCI/I2C/MTD/paralelo) no necesitan un USB conectado.
+            if (rawCommand.contains("-p") && !rawCommand.contains("dummy")
+                    && !commandUsesLocalProgrammer(rawCommand) && !usbController.isConnected()) {
                 log(getString(R.string.str_log_warn_no_usb));
                 log(getString(R.string.str_log_dummy_ok));
             }
@@ -1158,7 +1162,13 @@ public class MainActivity extends AppCompatActivity {
             action.run();
             return;
         }
-        // Programador real: verificar que hay conexión USB
+        // Los programadores PCI/I2C/MTD/paralelo acceden a un bus local, no a USB.
+        if (isLocalProgrammer()) {
+            usbController.closePtyBridge();
+            action.run();
+            return;
+        }
+        // Programador USB real: verificar que hay conexión
         if (!usbController.isConnected()) {
             log(getString(R.string.str_log_err_no_usb_connected));
             return;
@@ -1309,14 +1319,16 @@ public class MainActivity extends AppCompatActivity {
         if (!updatedProgrammer.equals(selectedProgrammer)) {
             selectedProgrammer = updatedProgrammer;
             log(getString(R.string.str_log_prog_modified_settings, selectedProgrammer));
-            // Habilitar botones si es dummy (no requiere USB)
-            if (isDummyProgrammer()) {
+            // Habilitar botones si es dummy o de bus local (no requieren USB)
+            if (isDummyProgrammer() || isLocalProgrammer()) {
                 btnProbe.setEnabled(true);
                 btnVerify.setEnabled(true);
                 btnRead.setEnabled(true);
                 btnWrite.setEnabled(true);
                 btnEraseChip.setEnabled(true);
-                log(getString(R.string.str_log_dummy_mode_active));
+                if (isDummyProgrammer()) {
+                    log(getString(R.string.str_log_dummy_mode_active));
+                }
             }
         }
         gestionarProTimer();
@@ -1418,8 +1430,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        // Dummy no necesita FD de USB
-        if (!usbController.isConnected() && !isDummyProgrammer()) {
+        // Dummy y los programadores de bus local no necesitan FD de USB.
+        if (!usbController.isConnected() && !isDummyProgrammer() && !isLocalProgrammer()) {
             log(getString(R.string.str_err_logical_usb_lost));
             return;
         }
@@ -1523,6 +1535,21 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isDummyProgrammer() {
         return selectedProgrammer != null && selectedProgrammer.startsWith("dummy");
+    }
+
+    private boolean isLocalProgrammer() {
+        return UsbController.isLocalProgrammer(selectedProgrammer);
+    }
+
+    /** Detecta un "-p <programador>" de bus local en un comando manual. */
+    private boolean commandUsesLocalProgrammer(String rawCommand) {
+        String[] tokens = rawCommand.split("\\s+");
+        for (int i = 0; i + 1 < tokens.length; i++) {
+            if ("-p".equals(tokens[i])) {
+                return UsbController.isLocalProgrammer(tokens[i + 1]);
+            }
+        }
+        return false;
     }
 
     private void log(String message) {

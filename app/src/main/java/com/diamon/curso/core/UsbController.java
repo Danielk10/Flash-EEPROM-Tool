@@ -17,9 +17,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class UsbController {
     private static final String ACTION_USB_PERMISSION = "com.diamon.curso.USB_PERMISSION";
@@ -148,6 +150,61 @@ public class UsbController {
         map.put("067b:2304", "serprog"); // PL2303 variant
 
         USB_AUTO_MAP = Collections.unmodifiableMap(map);
+    }
+
+    /**
+     * Programadores de flashrom que no se comunican por USB y, por tanto, no
+     * aparecen en {@link #USB_AUTO_MAP} ni en device_filter.xml.
+     *
+     * <p>La app no debe exigir un dispositivo USB conectado para ejecutarlos:
+     * flashrom accede directamente al bus PCI, a los nodos I2C/DDC, a MTD/SPI
+     * de Linux o al puerto paralelo. El acceso real depende de que Android
+     * exponga esos recursos (habitualmente requiere root o un kernel con los
+     * controladores correspondientes).</p>
+     */
+    public static final Set<String> LOCAL_PROGRAMMERS;
+
+    static {
+        Set<String> local = new HashSet<>();
+        // PCI: controladoras SATA/ATA, RAID, tarjetas NVIDIA y NIC Intel.
+        local.add("asm106x");
+        local.add("atavia");
+        local.add("drkaiser");
+        local.add("gfxnvidia");
+        local.add("it8212");
+        local.add("nicintel");
+        local.add("nicintel_eeprom");
+        local.add("nicintel_spi");
+        local.add("ogp_spi");
+        local.add("satasii");
+        // I2C/DDC: hubs DisplayPort, LSPCON y controladoras de pantallas.
+        local.add("mediatek_i2c_spi");
+        local.add("mstarddc_spi");
+        local.add("parade_lspcon");
+        local.add("realtek_mst_i2c_spi");
+        // Linux MTD/SPI y puerto paralelo (pony_spi).
+        local.add("linux_mtd");
+        local.add("linux_spi");
+        local.add("pony_spi");
+        LOCAL_PROGRAMMERS = Collections.unmodifiableSet(local);
+    }
+
+    /** True si el programador usa un bus local y no requiere un dispositivo USB. */
+    public static boolean isLocalProgrammer(String prog) {
+        if (prog == null) {
+            return false;
+        }
+        String base = prog.trim();
+        int cut = base.length();
+        int colon = base.indexOf(':');
+        int comma = base.indexOf(',');
+        if (colon >= 0 && colon < cut) {
+            cut = colon;
+        }
+        if (comma >= 0 && comma < cut) {
+            cut = comma;
+        }
+        return LOCAL_PROGRAMMERS.contains(base.substring(0, cut));
     }
 
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {

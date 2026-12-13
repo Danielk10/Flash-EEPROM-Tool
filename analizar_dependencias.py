@@ -35,7 +35,7 @@ PARIDAD_PRODUCCION = [
         "flashrom",
         "`v2.0.0-devel`, 26 programadores",
         "`v2.0.0-devel`, 34 programadores (`430e6387`)",
-        "✔ Igual; 8 programadores extra",
+        "✔ Superior; +8 programadores (4 PCI + 4 I2C)",
     ],
     [
         "libusb",
@@ -436,16 +436,17 @@ def main():
 
             r.write("## 4. Paridad con los binarios de producción\n\n")
             r.write(
-                "Comparación con `app/src/main/jniLibs/arm64-v8a/` verificada el "
-                f"{datetime.date.today().isoformat()}. "
-                "El build actual debe ser igual o superior en cada componente.\n\n"
+                "Comparación entre la producción anterior (`0c5dc62`) y la "
+                f"producción nueva empaquetada en `app/src/main/jniLibs/arm64-v8a/`, "
+                f"verificada el {datetime.date.today().isoformat()}. "
+                "La producción nueva debe ser igual o superior en cada componente.\n\n"
             )
             r.write(
                 tabla(
                     [
                         "Componente",
-                        "Producción (`jniLibs`)",
-                        "Build actual (`fake_root_64_bit`)",
+                        "Producción anterior (`0c5dc62`)",
+                        "Producción nueva (`arm64-v8a`)",
                         "Resultado",
                     ],
                     PARIDAD_PRODUCCION,

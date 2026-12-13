@@ -350,11 +350,11 @@ Dependencias del sistema Android: `libc.so`, `libdl.so`, `liblog.so`, `libm.so`.
 
 ## 4. Paridad con los binarios de producción
 
-Comparación con `app/src/main/jniLibs/arm64-v8a/` verificada el 2026-12-13. El build actual debe ser igual o superior en cada componente.
+Comparación entre la producción anterior (`0c5dc62`) y la producción nueva empaquetada en `app/src/main/jniLibs/arm64-v8a/`, verificada el 2026-12-13. La producción nueva debe ser igual o superior en cada componente.
 
-| Componente | Producción (`jniLibs`) | Build actual (`fake_root_64_bit`) | Resultado |
+| Componente | Producción anterior (`0c5dc62`) | Producción nueva (`arm64-v8a`) | Resultado |
 |---|---|---|---|
-| flashrom | `v2.0.0-devel`, 26 programadores | `v2.0.0-devel`, 34 programadores (`430e6387`) | ✔ Igual; 8 programadores extra |
+| flashrom | `v2.0.0-devel`, 26 programadores | `v2.0.0-devel`, 34 programadores (`430e6387`) | ✔ Superior; +8 programadores (4 PCI + 4 I2C) |
 | libusb | `1.0.30` nano `12037` (`987c117`) | `1.0.30` nano `12037` (`2958bdb`, 29 commits adelante) | ✔ Superior; 0 commits atrás |
 | libftdi | `1.6rc1`, `libftdi1.so.2.6.0` | `1.6rc1` (`92d657b`), `libftdi1.so.2.6.0` | ✔ Igual; API C++ completa |
 | libjaylink | `0.5.0` | `0.5.0` | ✔ Igual |

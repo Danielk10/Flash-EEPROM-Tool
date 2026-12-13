@@ -35,6 +35,34 @@ public class ExampleUnitTest {
     }
 
     @Test
+    public void testLocalProgrammers() {
+        // Programadores PCI/I2C/MTD/paralelo: no requieren USB.
+        String[] local = {
+                "satasii", "drkaiser", "gfxnvidia", "it8212",
+                "mediatek_i2c_spi", "mstarddc_spi", "parade_lspcon", "realtek_mst_i2c_spi",
+                "asm106x", "atavia", "nicintel", "nicintel_eeprom", "nicintel_spi",
+                "ogp_spi", "linux_mtd", "linux_spi", "pony_spi"
+        };
+        for (String programmer : local) {
+            assertTrue(programmer, UsbController.isLocalProgrammer(programmer));
+        }
+        assertTrue(UsbController.isLocalProgrammer("realtek_mst_i2c_spi:bus=0,enter_isp=1"));
+        assertTrue(UsbController.isLocalProgrammer("mstarddc_spi:dev=/dev/i2c-1:49,noreset=1"));
+
+        // Los programadores USB y el dummy no deben clasificarse como locales.
+        assertFalse(UsbController.isLocalProgrammer("ch341a_spi"));
+        assertFalse(UsbController.isLocalProgrammer("ch347_spi:spispeed=30M"));
+        assertFalse(UsbController.isLocalProgrammer("ft2232_spi:type=232H"));
+        assertFalse(UsbController.isLocalProgrammer("serprog:dev=/dev/pts/1:115200"));
+        assertFalse(UsbController.isLocalProgrammer("buspirate_spi"));
+        assertFalse(UsbController.isLocalProgrammer("spidriver"));
+        assertFalse(UsbController.isLocalProgrammer("dummy"));
+        assertFalse(UsbController.isLocalProgrammer("developerbox"));
+        assertFalse(UsbController.isLocalProgrammer(""));
+        assertFalse(UsbController.isLocalProgrammer(null));
+    }
+
+    @Test
     public void testUsbAutoMapConfigurations() {
         // Verificar que el mapeo automático de VID:PID de hardware conocido esté correcto
         assertNotNull(UsbController.USB_AUTO_MAP);

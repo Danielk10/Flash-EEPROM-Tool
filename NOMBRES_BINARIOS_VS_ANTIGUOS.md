@@ -97,7 +97,7 @@ Al revisar y comparar las carpetas `fake_root_32_bit` y `fake_root_64_bit` contr
 
 1. **Binarios y Librerías (.so):** No están en `assets`. Están correctamente ubicados en `app/src/main/jniLibs/arm64-v8a/` y `app/src/main/jniLibs/armeabi-v7a/`. Durante la ejecución de la app, se enlazan (symlinks) o copian a la jerarquía de directorios esperada (`usr/bin`, `usr/sbin`, `usr/lib`). Android entrega al proceso únicamente el directorio nativo de su ABI, por lo que `AssetHelper` resuelve los nombres dentro de `context.getApplicationInfo().nativeLibraryDir`.
 2. **Scripts Shell y Otros Recursos:** Herramientas como `update-pciids` o `libftdi1-config` no son binarios ELF (son scripts shell). Éstos están localizados correctamente en `assets/` y se extraen directamente a `usr/sbin/` y `usr/bin/` al iniciarse la app. Son independientes de la arquitectura.
-3. **Resto de archivos en assets:** Se incluyen correctamente `pci.ids.gz`, HTML, y manuales sin faltar ningún archivo de sus respectivas rutas.
+3. **Resto de archivos en assets:** Tras aplicar `REPORTE_LIMPIEZA_ASSETS.md`, solo quedan los recursos independientes de la arquitectura que sí se usan en runtime: `share/pci.ids.gz`, `bin/libftdi1-config`, `sbin/update-pciids`, `lib/python3.14/site-packages/ftdi1.py` y los firmware `serprog_arduino.hex`/`.ino`. Se eliminaron `man/`, `share/doc/`, `share/bash-completion/`, `share/libftdi/examples/` y `lib/libusb-1.0.la`; los originales siguen en `fake_root_64_bit` y `fake_root_32_bit` como referencia de desarrollo.
 
 ---
 

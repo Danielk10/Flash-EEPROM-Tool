@@ -49,7 +49,7 @@ Diseñada tanto para ingenieros de hardware y laboratorios de reparación técni
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
-Flash SPI Tool implementa una arquitectura de comunicación dual de alta fidelidad que admite los programadores de silicio más populares del mercado sin necesidad de controladores propietarios en el sistema operativo del teléfono:
+Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidelidad que admite los programadores de silicio más populares del mercado sin necesidad de controladores propietarios en el sistema operativo del teléfono: USB directo, puente serie PTY/TCP y acceso a bus local (PCI, I2C/DDC, MTD/SPI y puerto paralelo).
 
 | Programador | Modo de Conexión | Identificador USB (VID:PID) | Descripción Técnica y Características |
 |---|---|---|---|
@@ -63,6 +63,24 @@ Flash SPI Tool implementa una arquitectura de comunicación dual de alta fidelid
 | **ST-LINK V3 con SPI Bridge** | USB Directo (`ANDROID_USB_FD`) | `0483:374f` (STLINK-V3S)<br>`0483:3753` (V3 dual VCP)<br>`0483:3754` (V3 no MSD) | Programador de silicio oficial de STMicroelectronics con bridge SPI activo. Excluye variantes V2 o V3E sin bridge. |
 | **SEGGER J-Link & OpenSDA** | USB Directo (`ANDROID_USB_FD`) | `1366:*` (SEGGER J-Link)<br>`1fc9:000c` (J-Link OpenSDA) | Compatible con todos los modelos SEGGER mediante `libjaylink` y pasaje directo de descriptor. |
 | **Otros Programadores USB Directos** | USB Directo (`ANDROID_USB_FD`) | `0483:dada` (Dediprog SF100/200/600)<br>`04d8:0033` (PICkit 2)<br>`1443:0007` (Digilent SPI)<br>`0955:cf11` (NVIDIA SMA SPI)<br>`10c4:ea60` (Developerbox)<br>`18d1:*` (Google Raiden Debug) | Operación nativa directa en espacio de usuario mediante `dup()` sin flag `FD_CLOEXEC` y `libusb` modificada. |
+
+### Programadores de bus local (PCI / I2C-DDC / MTD)
+
+Estos backends de flashrom no usan USB y, por tanto, no tienen VID:PID ni aparecen en `USB_AUTO_MAP`/`device_filter.xml`. La app los reconoce como programadores de bus local (`UsbController.LOCAL_PROGRAMMERS`) y no exige conectar un programador USB para lanzarlos. El acceso real depende de que Android/Linux exponga el bus correspondiente (`/sys/bus/pci`, `/proc/bus/pci`, recursos MMIO o nodos `/dev/i2c-*`); en un teléfono convencional suele hacer falta root o un kernel con los controladores adecuados.
+
+| ID de flashrom | Bus | Dispositivo / acceso | Parámetros de ejemplo |
+|---|---|---|---|
+| `satasii` | PCI | Silicon Image PCI0680 `1095:0680`; SiI 3112/3114/3124/3132/3512 `1095:3112`/`3114`/`3124`/`3132`/`3512` | `-p satasii` |
+| `drkaiser` | PCI | Dr. Kaiser PC-Waechter (Actel FPGA) `1803:5057` | `-p drkaiser` |
+| `gfxnvidia` | PCI | NVIDIA NV2–GeForce 3/Quadro con flash paralelo (tabla `10de:*` de flashrom) | `-p gfxnvidia` |
+| `it8212` | PCI | ITE IT8212F PATA RAID `1283:8212` | `-p it8212` |
+| `mediatek_i2c_spi` | I2C | Controladoras MediaTek (p. ej. TSUMOP82JUQ) | `-p mediatek_i2c_spi:bus=0,allow_brick=yes` |
+| `mstarddc_spi` | I2C/DDC | Pantallas MSTAR por DDC (ISP en `0x49`) | `-p mstarddc_spi:dev=/dev/i2c-1:49` |
+| `parade_lspcon` | I2C | Parade PS175 LSPCON | `-p parade_lspcon:bus=8,allow_brick=yes` |
+| `realtek_mst_i2c_spi` | I2C | Hubs DisplayPort Realtek MST | `-p realtek_mst_i2c_spi:bus=0,enter_isp=1,allow_brick=yes` |
+
+> [!NOTE]
+> Este grupo también incluye los backends PCI/I2C que ya estaban compilados (`asm106x`, `atavia`, `nicintel`, `nicintel_spi`, `nicintel_eeprom`, `ogp_spi`) y los de Linux (`linux_mtd`, `linux_spi`, `pony_spi`). Los IDs PCI/I2C no se añaden a `USB_AUTO_MAP` porque no son dispositivos USB; añadirlos allí haría que la app intentara inyectarles `ANDROID_USB_FD` y los bloqueara con un error de conexión.
 
 ```
                                ┌─────────────────────────┐
@@ -98,6 +116,8 @@ Flash SPI Tool implementa una arquitectura de comunicación dual de alta fidelid
                                │  (SOIC-8, DIP-8, WSON)  │
                                └─────────────────────────┘
 ```
+
+> **Camino C (bus local):** los programadores PCI/I2C/MTD/paralelo no pasan por `UsbDeviceConnection`. `flashrom` abre directamente `/sys/bus/pci`, `/dev/i2c-*`, `/dev/mtd*`, `/dev/spidev*` o el puerto paralelo; la app solo le pasa `-p <id>` y no inyecta `ANDROID_USB_FD`.
 
 > [!NOTE]
 > **Coexistencia y Aislamiento Seguro entre Dispositivos Seriales y USB Directos:**
