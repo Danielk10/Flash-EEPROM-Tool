@@ -19,7 +19,8 @@ FAKE_USR="$DESTDIR$APP_PREFIX"
 FAKE_INC="$FAKE_USR/include"
 TMX_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 
-FLASHROM_VERSION="${FLASHROM_VERSION:-v1.8.0}"
+# Commit de master que usa la app (VERSION = v2.0.0-devel).
+FLASHROM_VERSION="${FLASHROM_VERSION:-430e63871e330b4e1be9f381c15d9e8c1f50c1ca}"
 MESON_VERSION="${MESON_VERSION:-1.12.1}"
 MESON_VENV="${MESON_VENV:-$HOME/.cache/flashrom-build/venv}"
 JOBS="${JOBS:-$(nproc)}"
@@ -88,10 +89,11 @@ ensure_dep "lib/libpci.so" "build_pciutils_custom.sh"
 # ==========================================
 # 3. CÓDIGO FUENTE
 # ==========================================
-echo "Descargando flashrom $FLASHROM_VERSION..."
+echo "Descargando flashrom master ($FLASHROM_VERSION)..."
 rm -rf "$HOME/flashrom"
-git clone --depth 1 --branch "$FLASHROM_VERSION" \
-    https://github.com/flashrom/flashrom.git "$HOME/flashrom"
+git clone --depth 1 https://github.com/flashrom/flashrom.git "$HOME/flashrom"
+git -C "$HOME/flashrom" fetch --depth 1 origin "$FLASHROM_VERSION"
+git -C "$HOME/flashrom" checkout --detach FETCH_HEAD
 
 cd "$HOME/flashrom"
 rm -rf builddir
@@ -191,6 +193,7 @@ meson setup builddir \
     --buildtype=plain \
     -Dtests=disabled \
     -Dwerror=false \
+    -Duse_git_version=disabled \
     -Dprogrammer=all
 
 # ==========================================
@@ -206,7 +209,8 @@ DESTDIR="$DESTDIR" meson install -C builddir
 # 7. VERIFICACIÓN FINAL
 # ==========================================
 echo
-echo "=== Compilación de flashrom $FLASHROM_VERSION Exitosa ==="
+echo "=== Compilación de flashrom v2.0.0-devel Exitosa ==="
+echo "Commit: $FLASHROM_VERSION"
 
 FLASHROM_BIN=""
 if [ -f "$FAKE_USR/sbin/flashrom" ]; then
@@ -240,7 +244,7 @@ fi
 
 echo
 echo "=== Verificación de programadores soportados ==="
-PROG_LIST="ch341a_spi ch347_spi ft2232_spi usbblaster_spi serprog buspirate_spi spidriver dirtyjtag_spi stlinkv3_spi jlink_spi pickit2_spi dediprog digilent_spi raiden_debug_spi pony_spi nv_sma_spi asm106x atavia internal linux_mtd linux_spi mediatek_i2c_spi mstarddc_spi parade_lspcon nicintel nicintel_eeprom nicintel_spi ogp_spi realtek_mst_i2c_spi satasii drkaiser gfxnvidia it8212"
+PROG_LIST="ch341a_spi ch347_spi ft2232_spi usbblaster_spi serprog buspirate_spi spidriver dirtyjtag_spi stlinkv3_spi jlink_spi pickit2_spi dediprog digilent_spi raiden_debug_spi pony_spi nv_sma_spi asm106x atavia internal linux_mtd linux_spi mediatek_i2c_spi mstarddc_spi parade_lspcon nicintel nicintel_eeprom nicintel_spi ogp_spi realtek_mst_i2c_spi"
 
 CLI_PROGS=$(LD_LIBRARY_PATH="$FAKE_USR/lib:$TMX_PREFIX/lib" "$FLASHROM_BIN" -p __list_probe__ 2>&1 || true)
 

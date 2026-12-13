@@ -61,8 +61,10 @@ renombraron `DEVICE_CTX` a `usbi_device_ctx`, y por eso el parche compilaba.
 
 El `patch_libusb.py` actual ya usa `DEVICE_CTX(dev)`, que existe tanto en
 `v1.0.30` como en master (allí queda como alias de `usbi_device_ctx`). Con ese
-cambio el parche compila contra la etiqueta estable y contra master. Además, los
-scripts ahora fijan `LIBUSB_VERSION=v1.0.30`.
+cambio el parche compila contra la etiqueta y contra master. Además, los scripts
+ahora fijan el commit de master que usa la app
+(`2958bdbadeb37a5476b104d3feab9fb48db7840e`), que sigue reportando `1.0.30` con
+`nano = 12037` pero incluye los commits posteriores a la etiqueta.
 
 Por tanto, la corrección de compatibilidad ya está aplicada; el soporte
 multi-dispositivo sigue siendo el trabajo futuro de esta guía.

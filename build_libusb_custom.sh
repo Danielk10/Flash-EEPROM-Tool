@@ -18,9 +18,11 @@ DESTDIR="${DESTDIR:-$HOME/fake_root}"
 FAKE_USR="$DESTDIR$APP_PREFIX"
 TMX_PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 
-# Versión estable de libusb. El parche es compatible con esta etiqueta y con
-# master (donde DEVICE_CTX sigue existiendo como alias de usbi_device_ctx).
-LIBUSB_VERSION="${LIBUSB_VERSION:-v1.0.30}"
+# Commit de master que usa la app: sigue reportando 1.0.30 (nano 12037), pero
+# incluye los commits posteriores a la etiqueta v1.0.30. El parche usa
+# DEVICE_CTX(dev), que existe tanto en la etiqueta como en master (donde es
+# alias de usbi_device_ctx).
+LIBUSB_VERSION="${LIBUSB_VERSION:-2958bdbadeb37a5476b104d3feab9fb48db7840e}"
 TARGET_HOST="${TARGET_HOST:-aarch64-linux-android}"
 JOBS="${JOBS:-$(nproc)}"
 
@@ -46,10 +48,11 @@ done
 # ==========================================
 # 2. CÓDIGO FUENTE
 # ==========================================
-echo "Descargando libusb $LIBUSB_VERSION..."
+echo "Descargando libusb master ($LIBUSB_VERSION)..."
 rm -rf "$HOME/libusb"
-git clone --depth 1 --branch "$LIBUSB_VERSION" \
-    https://github.com/libusb/libusb.git "$HOME/libusb"
+git clone --depth 1 https://github.com/libusb/libusb.git "$HOME/libusb"
+git -C "$HOME/libusb" fetch --depth 1 origin "$LIBUSB_VERSION"
+git -C "$HOME/libusb" checkout --detach FETCH_HEAD
 
 PATCH_FILE="$SCRIPT_DIR/patch_libusb.py"
 if [ ! -f "$PATCH_FILE" ]; then
