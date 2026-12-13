@@ -22,7 +22,6 @@ import java.io.FileWriter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -263,23 +262,25 @@ public class ProPassManager {
     }
 
     /**
-     * Retorna un texto formateado del tiempo restante con segundos (ej: "14:59" o "Expirado").
+     * Retorna un texto formateado del tiempo restante sin segundos (ej: "14m", "1h 15m" o "Expirado").
      */
     public String getTiempoRestanteFormateado() {
         long restante = getTiempoRestanteMs();
         if (restante <= 0) {
-            return context != null ? context.getString(R.string.pro_pass_expired) : "00:00";
+            return context != null ? context.getString(R.string.pro_pass_expired) : "Expirado";
         }
 
-        long totalSegundos = TimeUnit.MILLISECONDS.toSeconds(restante);
-        long horas = totalSegundos / 3600L;
-        long minutos = (totalSegundos % 3600L) / 60L;
-        long segundos = totalSegundos % 60L;
+        long totalMinutos = TimeUnit.MILLISECONDS.toMinutes(restante);
+        long horas = totalMinutos / 60L;
+        long minutos = totalMinutos % 60L;
 
         if (horas > 0) {
-            return String.format(Locale.US, "%d:%02d:%02d", horas, minutos, segundos);
+            return horas + "h " + minutos + "m";
         }
-        return String.format(Locale.US, "%02d:%02d", minutos, segundos);
+        if (minutos > 0) {
+            return minutos + "m";
+        }
+        return "< 1m";
     }
 
     /**

@@ -24,7 +24,7 @@ import java.util.Map;
  * Pruebas unitarias para ProPassManager en Flash SPI Tool:
  * - Activación del pase de 15 minutos.
  * - Cálculo y persistencia de tiempo de expiración.
- * - Formato del tiempo restante ("11:45:10", "Expirado").
+ * - Formato del tiempo restante ("11h 45m", "Expirado").
  * - Integración de isProActive con BillingManager y estado del pase.
  */
 public class ProPassManagerTest {
@@ -116,15 +116,11 @@ public class ProPassManagerTest {
         long tiempo = (11 * 3600 + 45 * 60 + 10) * 1000L;
         proPassManager.setExpireTime(ahora + tiempo);
 
-        // El reloj real avanza entre setExpireTime() y la lectura, así que se
-        // acepta cualquier segundo restante de 0 a 10 sin perder la validación
-        // del formato h:mm:ss.
+        // El reloj real avanza entre setExpireTime() y la lectura, así que con 10s
+        // de margen el formato sin segundos se mantiene estable en "11h 45m".
         String formateado = proPassManager.getTiempoRestanteFormateado();
-        assertTrue("Formato inesperado: " + formateado,
-                formateado.matches("11:45:0[0-9]|11:45:10"));
-        String alias = proPassManager.formatearTiempoRestante();
-        assertTrue("Formato inesperado: " + alias,
-                alias.matches("11:45:0[0-9]|11:45:10"));
+        assertEquals("11h 45m", formateado);
+        assertEquals("11h 45m", proPassManager.formatearTiempoRestante());
     }
 
     @Test
@@ -135,8 +131,15 @@ public class ProPassManagerTest {
         proPassManager.setExpireTime(ahora + tiempo);
 
         String formateado = proPassManager.getTiempoRestanteFormateado();
-        assertTrue("Formato inesperado: " + formateado,
-                formateado.matches("45:0[0-9]|45:10"));
+        assertEquals("45m", formateado);
+    }
+
+    @Test
+    public void getTiempoRestanteFormateado_menosDeUnMinuto_noMuestraSegundos() {
+        long ahora = System.currentTimeMillis();
+        proPassManager.setExpireTime(ahora + 45_000L);
+
+        assertEquals("< 1m", proPassManager.getTiempoRestanteFormateado());
     }
 
     @Test
@@ -158,10 +161,10 @@ public class ProPassManagerTest {
     @Test
     public void getTiempoRestanteFormateado_cuandoExpirado_retornaExpirado() {
         proPassManager.setExpireTime(System.currentTimeMillis() - 5000L);
-        assertEquals("00:00", proPassManager.getTiempoRestanteFormateado());
+        assertEquals("Expirado", proPassManager.getTiempoRestanteFormateado());
 
         proPassManager.setExpireTime(0L);
-        assertEquals("00:00", proPassManager.getTiempoRestanteFormateado());
+        assertEquals("Expirado", proPassManager.getTiempoRestanteFormateado());
     }
 
     @Test
@@ -206,6 +209,6 @@ public class ProPassManagerTest {
         proPassManager.limpiarPase();
         assertFalse(proPassManager.hasActiveProPass());
         assertEquals(0L, proPassManager.getExpireTime());
-        assertEquals("00:00", proPassManager.getTiempoRestanteFormateado());
+        assertEquals("Expirado", proPassManager.getTiempoRestanteFormateado());
     }
 }

@@ -215,7 +215,7 @@ public class MainActivity extends AppCompatActivity {
         public void run() {
             if (proPassManager != null && proPassManager.hasActiveProPass()) {
                 actualizarProTimerText();
-                proTimerHandler.postDelayed(this, 1000);
+                programarSiguienteActualizacionPro();
             } else {
                 actualizarEstadoProUI();
             }
@@ -1691,8 +1691,20 @@ public class MainActivity extends AppCompatActivity {
         proTimerHandler.removeCallbacks(proTimerRunnable);
         if (proPassManager != null && proPassManager.hasActiveProPass() && !isFinishing() && !isDestroyed()) {
             actualizarProTimerText();
-            proTimerHandler.postDelayed(proTimerRunnable, 1000);
+            programarSiguienteActualizacionPro();
         }
+    }
+
+    private void programarSiguienteActualizacionPro() {
+        long restante = proPassManager.getTiempoRestanteMs();
+        if (restante <= 0L) {
+            return;
+        }
+        long delay = restante % 60_000L;
+        if (delay <= 0L) {
+            delay = Math.min(60_000L, restante);
+        }
+        proTimerHandler.postDelayed(proTimerRunnable, Math.max(1_000L, delay));
     }
 
     private void actualizarEstadoProUI() {
