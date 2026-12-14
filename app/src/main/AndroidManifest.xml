@@ -17,7 +17,6 @@
     <uses-permission android:name="com.android.vending.BILLING" />
 
     <application
-        android:name=".FlashApplication"
         android:allowBackup="false"
         android:largeHeap="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -30,7 +29,7 @@
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-4537341636281998~3266450175" />
+            android:value="ca-app-pub-5141499161332805~8263601193" />
 
         <meta-data
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"

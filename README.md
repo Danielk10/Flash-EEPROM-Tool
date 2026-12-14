@@ -1,13 +1,13 @@
 <div align="center">
 
-# Flash SPI Tool v1.9.32
+# Flash SPI Tool v1.9.33
 
 ### Herramienta profesional para lectura, flasheo y recuperación de memorias Flash SPI, LPC/FWH y EEPROM vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v1.9.32%20(Build%20118)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.32)
+[![Release](https://img.shields.io/badge/Release-v1.9.33%20(Build%20119)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.33)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.32)
+[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.33)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--rc1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
@@ -38,9 +38,9 @@ Diseñada tanto para ingenieros de hardware y laboratorios de reparación técni
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v1.9.32`
-> - **Código de Versión (`versionCode`):** `118`
-> - **Novedad principal:** motor **flashrom 2.0.0-devel** (34 programadores en ARM64 con soporte de bus local PCI/I2C/MTD en la app), binarios ARM64 con `RUNPATH` limpio y Pase Pro con contador por minutos sin segundero.
+> - **Versión de la App:** `v1.9.33`
+> - **Código de Versión (`versionCode`):** `119`
+> - **Novedad principal:** retorno a **Google AdMob directo** (sin mediación de Wortise) para banner, nativo, intersticial y video bonificado, con banner de ancho completo de 50 dp, las mismas ubicaciones y la lógica intacta del Pase Pro de 15 minutos.
 > - **Rango de Compatibilidad:** Android 7.0 Nougat (API 24) hasta Android 17 (API 37)
 > - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). La variante de 64 bits usa alineación de páginas de memoria de 16KB para compatibilidad total con Android 15+.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -333,7 +333,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de Lanzamiento v1.9.32**](./RELEASE_NOTES_v1.9.32.md) | Registro técnico de cambios de la versión 1.9.32 (Build 118): motor flashrom 2.0 en ARM64, soporte de programadores de bus local, limpieza de `RUNPATH`/assets y Pase Pro sin segundero. | Registro de versiones y auditoría de seguridad. |
+| [**Notas de Lanzamiento v1.9.33**](./RELEASE_NOTES_v1.9.33.md) | Registro técnico de cambios de la versión 1.9.33 (Build 119): retorno a Google AdMob directo con las unidades originales de producción, sin Wortise, manteniendo banner, nativo, intersticial y rewarded en su sitio. | Registro de versiones y auditoría de seguridad. |
 
 ---
 
@@ -356,7 +356,7 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 | **SDK Mínimo (`minSdk`)** | `API 24` | `minSdk 24` | Android 7.0 Nougat en adelante |
 | **Java Compatibility** | `Java 11` | `JavaVersion.VERSION_11` | Compatibilidad de bytecode Java |
 | **Google Play Billing** | `8.3.0` | `com.android.billingclient:billing` | Compras in-app permanentes (8.x estable hasta 2027 sin errores en Android 14) |
-| **Wortise SDK (mediación AdMob)** | `1.8.0` | `com.wortise:android-sdk` | Banner adaptativo, nativo, intersticial y rewarded; incluye Google Mobile Ads y las redes integradas |
+| **Google Mobile Ads (AdMob)** | `25.5.0` | `com.google.android.gms:play-services-ads` | Banner adaptativo, tarjeta nativa, intersticial y video recompensado; integración directa sin mediación |
 | **User Messaging Platform (UMP)** | `4.0.0` | `com.google.android.ump:user-messaging-platform` | Gestión de consentimiento RGPD y normativas de privacidad en EE. UU. |
 | **Google Play HSDP Shim** | `2.2.0` | `com.google.android.play:hsdp` | Resuelve crash por `targetPackageName is null` en `HsdpShimActivity` |
 | **Firebase BoM** | `35.3.0` | `com.google.firebase:firebase-bom` | BoM unificado (Firestore, Crashlytics 21.1.1, Crashlytics NDK y Analytics) |

@@ -16,27 +16,32 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.diamon.curso.R;
-import com.wortise.ads.AdError;
-import com.wortise.ads.AdSize;
-import com.wortise.ads.WortiseSdk;
-import com.wortise.ads.banner.BannerAd;
-import com.wortise.ads.interstitial.InterstitialAd;
-import com.wortise.ads.rewarded.RewardedAd;
-import com.wortise.ads.rewarded.models.Reward;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.initialization.InitializationStatus;
+import com.google.android.gms.ads.initialization.OnInitializationCompleteListener;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
-import kotlin.Unit;
-
 /**
- * Gestor unificado de publicidad para Flash SPI Tool sobre el SDK de Wortise.
+ * Gestor unificado de publicidad para Flash SPI Tool.
  * Controla Banners Adaptativos, Interstitials y Rewarded Video con soporte para
  * omisión absoluta cuando el usuario tiene Pro activo (Pase 15min o Compra Permanente).
  *
  * Política de carga:
- * - El banner se pide una sola vez y Wortise lo refresca solo.
+ * - El banner se pide una sola vez y se reutiliza (AdMob lo refresca solo).
  * - El interstitial y el rewarded se cargan bajo demanda, con caducidad de 60 min.
  * - El interstitial se precarga al abrir el visor HEX; si al volver aún no ha
  *   llegado, solo se muestra dentro de los 3 s siguientes y, si no, se descarta
@@ -47,6 +52,10 @@ import kotlin.Unit;
 public class MostrarPublicidad implements Publicidad {
 
     private static final String TAG = "MostrarPublicidad";
+    public static final String BANNER_AD_UNIT_ID = AdMobAdUnits.BANNER;
+    public static final String INTERSTITIAL_AD_UNIT_ID = AdMobAdUnits.INTERSTITIAL;
+    /** ID Real AdMob oficial de producción para Rewarded Video de Flash SPI Tool: */
+    public static final String REWARDED_AD_UNIT_ID = AdMobAdUnits.REWARDED;
 
     // Cooldown mínimo de 3 minutos entre interstitials para proteger la experiencia del usuario.
     private static final long COOLDOWN_DEFAULT_MS = 3 * 60 * 1000;
@@ -61,13 +70,15 @@ public class MostrarPublicidad implements Publicidad {
     // Si un interstitial no se puede mostrar, reintentamos la carga más tarde.
     private static final long INTERSTITIAL_RETRY_MS = 45 * 1000;
 
-    private static volatile boolean sdkWaitRegistered = false;
+    private static volatile boolean mobileAdsInitialized = false;
+    private static volatile boolean mobileAdsInitializing = false;
     private static final List<Runnable> pendingInitCallbacks = new ArrayList<>();
 
     private final WeakReference<Activity> actividadRef;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private BannerAd bannerAd;
+    private AdView adView;
+    private final AdRequest adRequest;
     private boolean bannerLoading = false;
     private boolean bannerLoaded = false;
     private long bannerLoadedAt = 0;
@@ -89,8 +100,6 @@ public class MostrarPublicidad implements Publicidad {
     private Activity pendingRewardedActivity;
     private OnRewardEarnedListener pendingRewardListener;
     private Runnable pendingRewardedDismissListener;
-    private OnRewardEarnedListener activeRewardListener;
-    private Runnable activeDismissListener;
 
     private AdsDisabledChecker adsDisabledChecker;
     private boolean destroyed = false;
@@ -118,34 +127,37 @@ public class MostrarPublicidad implements Publicidad {
 
         requestConsent(actividad);
 
-        bannerAd = new BannerAd(actividad);
-        bannerAd.setAdSize(getAdaptiveBannerAdSize(actividad));
-        bannerAd.setAdUnitId(WortiseAdUnits.BANNER);
-        bannerAd.setVisibility(View.GONE);
-        bannerAd.setListener(
-                new BannerAd.Listener() {
+        adView = new AdView(actividad);
+        adView.setAdUnitId(BANNER_AD_UNIT_ID);
+        adView.setAdSize(getAdaptiveBannerAdSize(actividad));
+        adView.setVisibility(View.GONE);
+        adView.setAdListener(
+                new AdListener() {
                     @Override
-                    public void onBannerLoaded(@NonNull BannerAd ad) {
+                    public void onAdLoaded() {
                         bannerLoaded = true;
                         bannerLoadedAt = System.currentTimeMillis();
                         bannerLoading = false;
                         bannerRetryCount = 0;
-                        Log.d(TAG, "Banner adaptativo cargado exitosamente.");
-                        if (isAdDisabled()) {
-                            ad.setVisibility(View.GONE);
-                        } else {
-                            ad.setVisibility(View.VISIBLE);
+                        Log.d(TAG, "Adaptive Banner cargado exitosamente.");
+                        if (isAdDisabled() && adView != null) {
+                            adView.setVisibility(View.GONE);
+                        } else if (adView != null) {
+                            adView.setVisibility(View.VISIBLE);
                         }
                     }
 
                     @Override
-                    public void onBannerFailedToLoad(@NonNull BannerAd ad, @NonNull AdError error) {
+                    public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
                         bannerLoaded = false;
                         bannerLoading = false;
-                        Log.w(TAG, "Error cargando banner: " + error.getMessage());
-                        ad.setVisibility(View.GONE);
+                        Log.w(TAG, "Error cargando Adaptive Banner: código " + loadAdError.getCode()
+                                + " - " + loadAdError.getMessage());
+                        if (adView != null) {
+                            adView.setVisibility(View.GONE);
+                        }
                         if (!destroyed && !activityPaused && !isAdDisabled()
-                                && error != AdError.NO_FILL
+                                && loadAdError.getCode() != AdRequest.ERROR_CODE_NO_FILL
                                 && bannerRetryCount < MAX_BANNER_RETRIES) {
                             bannerRetryCount++;
                             mainHandler.postDelayed(() -> {
@@ -158,10 +170,11 @@ public class MostrarPublicidad implements Publicidad {
                     }
 
                     @Override
-                    public void onBannerImpression(@NonNull BannerAd ad) {
+                    public void onAdImpression() {
                         Log.d(TAG, "Impresión de banner registrada.");
                     }
                 });
+        adRequest = new AdRequest.Builder().build();
 
         // El rewarded NO se precarga aquí: se hace cuando el usuario abre el
         // diálogo Pro o pulsa el botón. Así no se desperdician peticiones.
@@ -179,8 +192,8 @@ public class MostrarPublicidad implements Publicidad {
 
     /**
      * Reaplica el estado después de que el usuario cambie su decisión en
-     * "Opciones de privacidad". Si concede el consentimiento, se cargan los
-     * anuncios pendientes.
+     * "Opciones de privacidad". Si concede el consentimiento, se inicializa
+     * MobileAds y se cargan los anuncios pendientes.
      */
     public void onConsentChanged() {
         if (!destroyed) {
@@ -211,13 +224,6 @@ public class MostrarPublicidad implements Publicidad {
                         bannerLoadPending = false;
                         cargarBanner();
                     }
-                    if (interstitialShowPending) {
-                        cargarInterstial();
-                    }
-                    if (rewardedShowPending) {
-                        cargarRewardedAd();
-                        schedulePendingRewardedTimeout();
-                    }
                     if (onConsentResolvedListener != null) {
                         try {
                             onConsentResolvedListener.onConsentResolved(true);
@@ -226,6 +232,13 @@ public class MostrarPublicidad implements Publicidad {
                         }
                     }
                 });
+            }
+            if (interstitialShowPending) {
+                cargarInterstial();
+            }
+            if (rewardedShowPending) {
+                cargarRewardedAd();
+                schedulePendingRewardedTimeout();
             }
         } else {
             bannerLoadPending = false;
@@ -247,47 +260,49 @@ public class MostrarPublicidad implements Publicidad {
     }
 
     public static boolean isMobileAdsInitialized() {
-        return WortiseSdk.isReady();
+        return mobileAdsInitialized;
     }
 
     public static void initializeMobileAds(Context context, @Nullable Runnable onComplete) {
-        if (WortiseSdk.isReady()) {
+        if (mobileAdsInitialized) {
             if (onComplete != null) {
                 new Handler(Looper.getMainLooper()).post(onComplete);
             }
             return;
         }
-
         synchronized (pendingInitCallbacks) {
             if (onComplete != null) {
                 pendingInitCallbacks.add(onComplete);
             }
-            if (sdkWaitRegistered) {
+            if (mobileAdsInitializing) {
                 return;
             }
-            sdkWaitRegistered = true;
+            mobileAdsInitializing = true;
         }
-
-        WortiseSdk.wait(
-                () -> {
-                    new Handler(Looper.getMainLooper())
-                            .post(
-                                    () -> {
-                                        List<Runnable> callbacks;
-                                        synchronized (pendingInitCallbacks) {
-                                            sdkWaitRegistered = false;
-                                            callbacks = new ArrayList<>(pendingInitCallbacks);
-                                            pendingInitCallbacks.clear();
-                                        }
-                                        for (Runnable cb : callbacks) {
-                                            try {
-                                                cb.run();
-                                            } catch (Exception e) {
-                                                Log.e(TAG, "Error en callback de inicialización", e);
-                                            }
-                                        }
-                                    });
-                    return Unit.INSTANCE;
+        MobileAds.initialize(
+                context.getApplicationContext(),
+                new OnInitializationCompleteListener() {
+                    @Override
+                    public void onInitializationComplete(
+                            @NonNull InitializationStatus initializationStatus) {
+                        mobileAdsInitialized = true;
+                        mobileAdsInitializing = false;
+                        Log.d(TAG, "MobileAds inicializado con éxito.");
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            List<Runnable> callbacks;
+                            synchronized (pendingInitCallbacks) {
+                                callbacks = new ArrayList<>(pendingInitCallbacks);
+                                pendingInitCallbacks.clear();
+                            }
+                            for (Runnable cb : callbacks) {
+                                try {
+                                    cb.run();
+                                } catch (Exception e) {
+                                    Log.e(TAG, "Error en callback de inicialización", e);
+                                }
+                            }
+                        });
+                    }
                 });
     }
 
@@ -313,15 +328,15 @@ public class MostrarPublicidad implements Publicidad {
      * Calcula el tamaño del banner adaptativo de ancho completo y 50 dp de alto.
      *
      * <p>Se usa el tamaño inline adaptive con altura máxima de 50 dp en lugar
-     * del anchored adaptive de Wortise: este último se traduce internamente en
-     * el "large anchored adaptive" de Google (90-113 dp), que no es el banner
-     * de 50 dp que mostraba AdMob antes de la mediación. El inline adaptive sí
-     * rellena el {@code googleAdSize} interno, por lo que el adaptador de AdMob
-     * pide un banner de 360x50 y el creativo ocupa todo el ancho.
+     * del anchored adaptive de AdMob: en pantallas anchas el anchored puede
+     * crecer hasta 90-113 dp (el "large anchored adaptive" de Google) y dejar
+     * el creativo con una altura distinta a la del banner histórico de 50 dp.
+     * El inline adaptive mantiene el banner de 360x50 y ocupa todo el ancho,
+     * igual que antes de la mediación con Wortise.
      */
     private AdSize getAdaptiveBannerAdSize(Activity activity) {
         if (activity == null) {
-            return AdSize.HEIGHT_50;
+            return AdSize.BANNER;
         }
         try {
             int adWidthPixels;
@@ -334,10 +349,10 @@ public class MostrarPublicidad implements Publicidad {
             }
             float density = displayMetrics.density;
             int adWidth = (int) (adWidthPixels / density);
-            return AdSize.getInlineAdaptiveBannerAdSize(activity, adWidth, 50);
+            return AdSize.getInlineAdaptiveBannerAdSize(adWidth, 50);
         } catch (Exception e) {
-            Log.e(TAG, "Error calculando banner adaptativo, fallback a 50 dp", e);
-            return AdSize.HEIGHT_50;
+            Log.e(TAG, "Error calculando banner adaptativo, fallback a 320x50", e);
+            return AdSize.BANNER;
         }
     }
 
@@ -369,7 +384,7 @@ public class MostrarPublicidad implements Publicidad {
             Activity actividad = actividadRef.get();
             if (actividad != null && !actividad.isFinishing() && !actividad.isDestroyed()) {
                 ultimoTiempoInterstitial = ahora;
-                mInterstitialAd.showAd(actividad);
+                mInterstitialAd.show(actividad);
                 return true;
             }
             return false;
@@ -407,7 +422,7 @@ public class MostrarPublicidad implements Publicidad {
             return;
         }
 
-        if (!WortiseSdk.isReady()) {
+        if (!mobileAdsInitialized) {
             Activity context = actividadRef.get();
             if (context != null) {
                 initializeMobileAds(context, this::cargarInterstial);
@@ -419,7 +434,10 @@ public class MostrarPublicidad implements Publicidad {
             return;
         }
 
-        cleanupInterstitial();
+        if (mInterstitialAd != null) {
+            mInterstitialAd = null;
+            interstitialLoadedAt = 0;
+        }
 
         Activity actividad = actividadRef.get();
         if (actividad == null || actividad.isFinishing() || actividad.isDestroyed()) {
@@ -427,90 +445,69 @@ public class MostrarPublicidad implements Publicidad {
         }
 
         isLoadingInterstitial = true;
-        mInterstitialAd = new InterstitialAd(actividad, WortiseAdUnits.INTERSTITIAL);
-        mInterstitialAd.setListener(interstitialListener);
-        mInterstitialAd.loadAd();
-    }
+        InterstitialAd.load(
+                actividad,
+                INTERSTITIAL_AD_UNIT_ID,
+                adRequest,
+                new InterstitialAdLoadCallback() {
+                    @Override
+                    public void onAdLoaded(@NonNull InterstitialAd interstitialAd) {
+                        mInterstitialAd = interstitialAd;
+                        isLoadingInterstitial = false;
+                        interstitialLoadedAt = System.currentTimeMillis();
 
-    private final InterstitialAd.Listener interstitialListener =
-            new InterstitialAd.Listener() {
-                @Override
-                public void onInterstitialLoaded(@NonNull InterstitialAd ad) {
-                    isLoadingInterstitial = false;
-                    interstitialLoadedAt = System.currentTimeMillis();
+                        mInterstitialAd.setFullScreenContentCallback(
+                                new FullScreenContentCallback() {
+                                    @Override
+                                    public void onAdDismissedFullScreenContent() {
+                                        mInterstitialAd = null;
+                                        interstitialLoadedAt = 0;
+                                        scheduleInterstitialReload(INTERSTITIAL_RETRY_MS);
+                                    }
 
-                    if (interstitialShowPending) {
-                        long edad = System.currentTimeMillis() - interstitialPendingSince;
-                        interstitialShowPending = false;
-                        if (edad <= INTERSTITIAL_PENDING_TIMEOUT_MS) {
-                            Activity actual = actividadRef.get();
-                            if (actual != null && !actual.isFinishing() && !actual.isDestroyed()) {
-                                ultimoTiempoInterstitial = System.currentTimeMillis();
-                                ad.showAd(actual);
+                                    @Override
+                                    public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
+                                        Log.w(TAG, "Fallo al mostrar Interstitial: " + adError.getMessage());
+                                        mInterstitialAd = null;
+                                        interstitialLoadedAt = 0;
+                                        scheduleInterstitialReload(INTERSTITIAL_RETRY_MS);
+                                    }
+
+                                    @Override
+                                    public void onAdShowedFullScreenContent() {
+                                        Log.d(TAG, "Interstitial mostrado en pantalla completa.");
+                                    }
+                                });
+
+                        if (interstitialShowPending) {
+                            long edad = System.currentTimeMillis() - interstitialPendingSince;
+                            interstitialShowPending = false;
+                            if (edad <= INTERSTITIAL_PENDING_TIMEOUT_MS) {
+                                Activity actual = actividadRef.get();
+                                if (actual != null && !actual.isFinishing() && !actual.isDestroyed()) {
+                                    ultimoTiempoInterstitial = System.currentTimeMillis();
+                                    interstitialAd.show(actual);
+                                }
                             }
                         }
                     }
-                }
 
-                @Override
-                public void onInterstitialFailedToLoad(
-                        @NonNull InterstitialAd ad, @NonNull AdError error) {
-                    Log.w(TAG, "Fallo al cargar Interstitial: " + error.getMessage());
-                    interstitialLoadedAt = 0;
-                    isLoadingInterstitial = false;
-                    interstitialShowPending = false;
-                    if (mInterstitialAd == ad) {
+                    @Override
+                    public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
+                        Log.w(TAG, "Fallo al cargar Interstitial: código " + loadAdError.getCode()
+                                + " - " + loadAdError.getMessage());
                         mInterstitialAd = null;
+                        interstitialLoadedAt = 0;
+                        isLoadingInterstitial = false;
+                        interstitialShowPending = false;
                     }
-                    ad.destroy();
-                }
-
-                @Override
-                public void onInterstitialDismissed(@NonNull InterstitialAd ad) {
-                    Log.d(TAG, "Interstitial cerrado por el usuario.");
-                    interstitialLoadedAt = 0;
-                    isLoadingInterstitial = false;
-                    if (mInterstitialAd == ad) {
-                        mInterstitialAd = null;
-                    }
-                    ad.destroy();
-                    scheduleInterstitialReload(INTERSTITIAL_RETRY_MS);
-                }
-
-                @Override
-                public void onInterstitialFailedToShow(
-                        @NonNull InterstitialAd ad, @NonNull AdError error) {
-                    Log.w(TAG, "Fallo al mostrar Interstitial: " + error.getMessage());
-                    interstitialLoadedAt = 0;
-                    isLoadingInterstitial = false;
-                    if (mInterstitialAd == ad) {
-                        mInterstitialAd = null;
-                    }
-                    ad.destroy();
-                    scheduleInterstitialReload(INTERSTITIAL_RETRY_MS);
-                }
-
-                @Override
-                public void onInterstitialShown(@NonNull InterstitialAd ad) {
-                    Log.d(TAG, "Interstitial mostrado en pantalla completa.");
-                }
-            };
+                });
+    }
 
     private boolean isInterstitialFresh() {
         return mInterstitialAd != null
-                && mInterstitialAd.isAvailable()
                 && interstitialLoadedAt > 0
                 && (System.currentTimeMillis() - interstitialLoadedAt < AD_TTL_MS);
-    }
-
-    private void cleanupInterstitial() {
-        InterstitialAd ad = mInterstitialAd;
-        mInterstitialAd = null;
-        interstitialLoadedAt = 0;
-        isLoadingInterstitial = false;
-        if (ad != null) {
-            ad.destroy();
-        }
     }
 
     private void scheduleInterstitialReload(long delayMs) {
@@ -544,7 +541,7 @@ public class MostrarPublicidad implements Publicidad {
                         if (consentResolved && !ConsentManager.canRequestAds()) {
                             return;
                         }
-                        if (!WortiseSdk.isReady()) {
+                        if (!mobileAdsInitialized) {
                             Activity context = actividadRef.get();
                             if (context != null) {
                                 initializeMobileAds(context, this::cargarRewardedAd);
@@ -561,16 +558,41 @@ public class MostrarPublicidad implements Publicidad {
                         }
 
                         if (rewardedAd != null) {
-                            rewardedAd.destroy();
                             rewardedAd = null;
                             rewardedLoadedAt = 0;
                         }
 
                         isRewardedLoading = true;
                         Log.d(TAG, "Iniciando carga de RewardedAd...");
-                        rewardedAd = new RewardedAd(actividad, WortiseAdUnits.REWARDED);
-                        rewardedAd.setListener(rewardedListener);
-                        rewardedAd.loadAd();
+                        RewardedAd.load(
+                                actividad,
+                                REWARDED_AD_UNIT_ID,
+                                adRequest,
+                                new RewardedAdLoadCallback() {
+                                    @Override
+                                    public void onAdLoaded(@NonNull RewardedAd ad) {
+                                        rewardedAd = ad;
+                                        rewardedLoadedAt = System.currentTimeMillis();
+                                        isRewardedLoading = false;
+                                        Log.d(TAG, "RewardedAd cargado con éxito.");
+                                        showPendingRewardedIfReady();
+                                    }
+
+                                    @Override
+                                    public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
+                                        rewardedAd = null;
+                                        rewardedLoadedAt = 0;
+                                        isRewardedLoading = false;
+                                        Log.w(TAG, "Error cargando RewardedAd: código "
+                                                + loadAdError.getCode() + " - "
+                                                + loadAdError.getMessage());
+                                        if (rewardedShowPending) {
+                                            Runnable dismissed = pendingRewardedDismissListener;
+                                            clearPendingRewarded();
+                                            notifyRewardedLoadFailed(dismissed);
+                                        }
+                                    }
+                                });
                     } catch (Exception e) {
                         isRewardedLoading = false;
                         Log.e(TAG, "Excepción cargando RewardedAd: " + e.getMessage(), e);
@@ -585,16 +607,12 @@ public class MostrarPublicidad implements Publicidad {
     @Override
     public boolean isRewardedAdLoaded() {
         return rewardedAd != null
-                && rewardedAd.isAvailable()
                 && rewardedLoadedAt > 0
                 && (System.currentTimeMillis() - rewardedLoadedAt < AD_TTL_MS);
     }
 
     @VisibleForTesting
     public void setRewardedAd(@Nullable RewardedAd rewardedAd) {
-        if (this.rewardedAd != null && this.rewardedAd != rewardedAd) {
-            this.rewardedAd.destroy();
-        }
         this.rewardedAd = rewardedAd;
         this.rewardedLoadedAt = rewardedAd != null ? System.currentTimeMillis() : 0;
     }
@@ -683,90 +701,53 @@ public class MostrarPublicidad implements Publicidad {
         rewardedAd = null;
         rewardedLoadedAt = 0;
 
-        if (adParaMostrar == null || !adParaMostrar.isAvailable()) {
+        if (adParaMostrar == null) {
             if (onDismissedListener != null) {
                 onDismissedListener.run();
             }
             return;
         }
 
-        activeRewardListener = rewardListener;
-        activeDismissListener = onDismissedListener;
-        adParaMostrar.showAd(activity);
+        adParaMostrar.setFullScreenContentCallback(
+                new FullScreenContentCallback() {
+                    @Override
+                    public void onAdDismissedFullScreenContent() {
+                        Log.d(TAG, "RewardedAd cerrado por el usuario.");
+                        if (!destroyed && (!consentResolved || ConsentManager.canRequestAds())) {
+                            cargarRewardedAd();
+                        }
+                        if (onDismissedListener != null) {
+                            onDismissedListener.run();
+                        }
+                    }
+
+                    @Override
+                    public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
+                        Log.w(TAG, "Fallo al mostrar RewardedAd: " + adError.getMessage());
+                        if (!destroyed && (!consentResolved || ConsentManager.canRequestAds())) {
+                            cargarRewardedAd();
+                        }
+                        if (onDismissedListener != null) {
+                            onDismissedListener.run();
+                        }
+                    }
+
+                    @Override
+                    public void onAdShowedFullScreenContent() {
+                        Log.d(TAG, "RewardedAd presentado en pantalla completa.");
+                    }
+                });
+
+        adParaMostrar.show(
+                activity,
+                reward -> {
+                    if (rewardListener != null) {
+                        rewardListener.onRewardEarned();
+                    } else {
+                        Log.d(TAG, "Recompensa otorgada sin listener explícito.");
+                    }
+                });
     }
-
-    private final RewardedAd.Listener rewardedListener =
-            new RewardedAd.Listener() {
-                @Override
-                public void onRewardedLoaded(@NonNull RewardedAd ad) {
-                    isRewardedLoading = false;
-                    rewardedLoadedAt = System.currentTimeMillis();
-                    Log.d(TAG, "RewardedAd cargado con éxito.");
-                    showPendingRewardedIfReady();
-                }
-
-                @Override
-                public void onRewardedFailedToLoad(
-                        @NonNull RewardedAd ad, @NonNull AdError error) {
-                    isRewardedLoading = false;
-                    rewardedLoadedAt = 0;
-                    if (rewardedAd == ad) {
-                        rewardedAd = null;
-                    }
-                    Log.w(TAG, "Error cargando RewardedAd: " + error.getMessage());
-                    if (rewardedShowPending) {
-                        Runnable dismissed = pendingRewardedDismissListener;
-                        clearPendingRewarded();
-                        notifyRewardedLoadFailed(dismissed);
-                    }
-                }
-
-                @Override
-                public void onRewardedCompleted(
-                        @NonNull RewardedAd ad, @NonNull Reward reward) {
-                    OnRewardEarnedListener listener = activeRewardListener;
-                    activeRewardListener = null;
-                    if (listener != null) {
-                        listener.onRewardEarned();
-                    }
-                }
-
-                @Override
-                public void onRewardedDismissed(@NonNull RewardedAd ad) {
-                    Log.d(TAG, "RewardedAd cerrado por el usuario.");
-                    activeRewardListener = null;
-                    Runnable dismissed = activeDismissListener;
-                    activeDismissListener = null;
-                    ad.destroy();
-                    if (!destroyed && (!consentResolved || ConsentManager.canRequestAds())) {
-                        cargarRewardedAd();
-                    }
-                    if (dismissed != null) {
-                        dismissed.run();
-                    }
-                }
-
-                @Override
-                public void onRewardedFailedToShow(
-                        @NonNull RewardedAd ad, @NonNull AdError error) {
-                    Log.w(TAG, "Fallo al mostrar RewardedAd: " + error.getMessage());
-                    activeRewardListener = null;
-                    Runnable dismissed = activeDismissListener;
-                    activeDismissListener = null;
-                    ad.destroy();
-                    if (!destroyed && (!consentResolved || ConsentManager.canRequestAds())) {
-                        cargarRewardedAd();
-                    }
-                    if (dismissed != null) {
-                        dismissed.run();
-                    }
-                }
-
-                @Override
-                public void onRewardedShown(@NonNull RewardedAd ad) {
-                    Log.d(TAG, "RewardedAd presentado en pantalla completa.");
-                }
-            };
 
     private void schedulePendingRewardedTimeout() {
         if (rewardedShowPending) {
@@ -811,8 +792,8 @@ public class MostrarPublicidad implements Publicidad {
 
     // --- BANNERS ---
 
-    public BannerAd getBanner() {
-        return bannerAd;
+    public AdView getBanner() {
+        return adView;
     }
 
     public void cargarBanner() {
@@ -825,7 +806,7 @@ public class MostrarPublicidad implements Publicidad {
             bannerLoadPending = true;
             return;
         }
-        if (!WortiseSdk.isReady()) {
+        if (!mobileAdsInitialized) {
             bannerLoadPending = true;
             Activity context = actividadRef.get();
             if (context != null) {
@@ -833,27 +814,27 @@ public class MostrarPublicidad implements Publicidad {
             }
             return;
         }
-        if (bannerAd == null || bannerLoading) {
+        if (adView == null || bannerLoading) {
             return;
         }
         if (bannerLoaded) {
             if (bannerLoadedAt > 0
                     && System.currentTimeMillis() - bannerLoadedAt < AD_TTL_MS) {
-                bannerAd.setVisibility(View.VISIBLE);
+                adView.setVisibility(View.VISIBLE);
                 return;
             }
             bannerLoaded = false;
         }
         bannerLoading = true;
-        bannerAd.loadAd();
+        adView.loadAd(this.adRequest);
     }
 
     @Override
     public void ocultarBanner() {
         mainHandler.post(
                 () -> {
-                    if (bannerAd != null) {
-                        bannerAd.setVisibility(View.GONE);
+                    if (adView != null) {
+                        adView.setVisibility(View.GONE);
                     }
                 });
     }
@@ -866,7 +847,7 @@ public class MostrarPublicidad implements Publicidad {
         }
         mainHandler.post(
                 () -> {
-                    if (bannerAd == null) {
+                    if (adView == null) {
                         return;
                     }
                     if (!adsReady) {
@@ -874,26 +855,30 @@ public class MostrarPublicidad implements Publicidad {
                         return;
                     }
                     if (bannerLoaded) {
-                        bannerAd.setVisibility(View.VISIBLE);
+                        adView.setVisibility(View.VISIBLE);
                     } else if (!bannerLoading) {
                         cargarBanner();
                     }
                 });
     }
 
+    public AdRequest getAdReques() {
+        return this.adRequest;
+    }
+
     @Override
     public void resumenBanner() {
         activityPaused = false;
-        if (bannerAd != null) {
-            bannerAd.resume();
+        if (adView != null) {
+            adView.resume();
         }
     }
 
     @Override
     public void pausarBanner() {
         activityPaused = true;
-        if (bannerAd != null) {
-            bannerAd.pause();
+        if (adView != null) {
+            adView.pause();
         }
     }
 
@@ -901,18 +886,14 @@ public class MostrarPublicidad implements Publicidad {
     public void disposeBanner() {
         destroyed = true;
         mainHandler.removeCallbacksAndMessages(null);
-        if (bannerAd != null) {
-            bannerAd.destroy();
-            bannerAd = null;
+        if (adView != null) {
+            adView.destroy();
+            adView = null;
         }
-        cleanupInterstitial();
-        if (rewardedAd != null) {
-            rewardedAd.destroy();
-            rewardedAd = null;
-        }
+        mInterstitialAd = null;
+        interstitialLoadedAt = 0;
+        rewardedAd = null;
         rewardedLoadedAt = 0;
-        activeRewardListener = null;
-        activeDismissListener = null;
         clearPendingRewarded();
     }
 
@@ -921,9 +902,6 @@ public class MostrarPublicidad implements Publicidad {
     }
 
     public void setMInterstitialAd(InterstitialAd mInterstitialAd) {
-        if (this.mInterstitialAd != null && this.mInterstitialAd != mInterstitialAd) {
-            this.mInterstitialAd.destroy();
-        }
         this.mInterstitialAd = mInterstitialAd;
         this.interstitialLoadedAt = mInterstitialAd != null ? System.currentTimeMillis() : 0;
     }

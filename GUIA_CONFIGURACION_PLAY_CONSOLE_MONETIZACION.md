@@ -1,7 +1,7 @@
 # Guía de Configuración de Monetización y Google Play Console 🚀
 ## Flash SPI Tool — Suite Pro & Pase Libre de 15 Minutos
 
-Esta guía documenta en detalle el modelo de monetización híbrido ético para **Flash SPI Tool** (`com.diamon.curso`), explicando paso a paso cómo dar de alta o modificar el producto in-app en **Google Play Console**, cómo configurar las licencias de prueba y cómo gestionar los bloques de anuncios con **Wortise** como mediación de **Google AdMob**.
+Esta guía documenta en detalle el modelo de monetización híbrido ético para **Flash SPI Tool** (`com.diamon.curso`), explicando paso a paso cómo dar de alta o modificar el producto in-app en **Google Play Console**, cómo configurar las licencias de prueba y cómo gestionar los bloques de anuncios con **Google AdMob directo**.
 
 ---
 
@@ -44,7 +44,7 @@ Las dependencias exactas declaradas en `gradle/libs.versions.toml` y `app/build.
 | **Google Mobile Ads (AdMob)** | `com.google.android.gms:play-services-ads` | `25.5.0` | Motor de anuncios para banner adaptativo, tarjeta nativa y videos recompensados para el Pase Pro. |
 | **Consentimiento UMP** | `com.google.android.ump:user-messaging-platform` | `4.0.0` | Marco oficial de consentimiento de privacidad para RGPD en la UE y normativas de privacidad en EE. UU. |
 | **Play HSDP Shim** | `com.google.android.play:hsdp` | `2.2.0` | Cierra limpiamente `HsdpShimActivity` ante intents sin extras (`targetPackageName is null`), resolviendo el bug arrastrado transitivamente por AdMob. |
-| **Firebase BoM** | `com.google.firebase:firebase-bom` | `35.2.0` | Gestión centralizada de versiones de Firebase. Incluye `firebase-firestore` (persistencia multinivel de pases Pro), `firebase-crashlytics` (`21.1.0`), `firebase-crashlytics-ndk` y `firebase-analytics`. |
+| **Firebase BoM** | `com.google.firebase:firebase-bom` | `35.3.0` | Gestión centralizada de versiones de Firebase. Incluye `firebase-firestore` (persistencia multinivel de pases Pro), `firebase-crashlytics` (`21.1.1`), `firebase-crashlytics-ndk` y `firebase-analytics`. |
 
 ---
 
@@ -142,24 +142,29 @@ Para probar la compra in-app en tu teléfono sin gastar dinero real y con entreg
 
 ---
 
-## 📢 4. Configuración de Anuncios (Wortise + Google AdMob)
+## 📢 4. Configuración de Anuncios (Google AdMob directo)
 
-La aplicación usa **Wortise** como capa de mediación de **Google AdMob** para banner, intersticial, nativo y video recompensado. Los bloques se gestionan en el panel de Wortise y se declaran en `WortiseAdUnits.java`:
+La aplicación usa **Google AdMob directo**, sin capa de mediación, para banner adaptativo, tarjeta nativa, intersticial y video recompensado. Todos los bloques pertenecen a la cuenta `pub-5141499161332805` y se declaran en `AdMobAdUnits.java`:
 
-- **Google AdMob App ID:** `ca-app-pub-4537341636281998~3266450175`
-- **Wortise App Key:** `e6d7e129-2243-48aa-ba56-27ce7880bfaf`
+- **Google AdMob App ID:** `ca-app-pub-5141499161332805~8263601193`
 - **Modo:** producción, sin bloques `test-*`.
 - **Recompensa:** el video bonificado otorga el **Pase Pro de 15 Minutos** (`ProPassManager.DURACION_PASE_MS = 15 * 60 * 1000L`).
 
-### En Wortise:
+### Bloques de Anuncios Oficiales
 
-1. Inicia sesión en el panel de [Wortise](https://wortise.com/).
-2. Selecciona la app **Flash SPI Tool** (`com.diamon.curso`).
-3. Crea o revisa los bloques de **banner**, **intersticial**, **nativo** y **recompensado**.
-4. Copia los identificadores de cada bloque en `WortiseAdUnits.java`.
-5. Configura la recompensa del bloque bonificado con cantidad `1` y elemento `Pase Pro 15 Minutos`.
+* **Adaptive Banner:** `ca-app-pub-5141499161332805/1518371626`
+* **Interstitial Ad:** `ca-app-pub-5141499161332805/8275351662`
+* **Rewarded Video Ad (Pase Pro 15 Minutos):** `ca-app-pub-5141499161332805/9025351389`
+* **Native Ad (tarjeta nativa):** `ca-app-pub-5141499161332805/6748236478`
 
-> **Nota:** desde v1.9.29 la app no solicita bloques directos de AdMob; el SDK de Wortise se encarga de la mediación y del resto de redes integradas.
+### En Google AdMob:
+
+1. Inicia sesión en [Google AdMob](https://apps.admob.com/).
+2. Ve a **Aplicaciones** ➔ Selecciona **Flash SPI Tool** (`com.diamon.curso`).
+3. Verifica que los cuatro bloques anteriores estén activos y aprobados.
+4. Si se crea un bloque nuevo, actualiza su ID en `AdMobAdUnits.java`; si cambia la app, actualiza también el App ID en `AndroidManifest.xml`.
+
+> **Nota:** desde v1.9.33 la app vuelve a solicitar bloques directos de AdMob. La integración de mediación con Wortise se retiró del proyecto.
 
 ### 4.1 Consentimiento UMP y opciones de privacidad
 
@@ -207,7 +212,7 @@ Cuando el usuario tiene el **Pase Pro activo** (sea por compra in-app permanente
 - [ ] Producto `remove_ads_pro` (o ID legacy `donacion_pizza`) creado y en estado **Activo** en Google Play Console.
 - [ ] Opción de compra configurada como `Comprar` (precio ~$5.00 USD) para otorgar **Sin anuncios de por vida** y la suite Pro completa.
 - [ ] Tu correo de Google registrado en **Evaluadores con acceso a licencias**.
-- [ ] Bloque bonificado AdMob (`9025351389`) activo y enlazado para el Pase Pro de 15 minutos.
+- [ ] Bloque bonificado AdMob (`ca-app-pub-5141499161332805/9025351389`) activo y enlazado para el Pase Pro de 15 minutos.
 - [ ] Al ver video bonificado: se activa el temporizador de 15 minutos, se ocultan banner/nativo y se desbloquean las herramientas Pro; un pase activo mayor no se recorta.
 - [ ] Al pulsar compra permanente: se abre la pasarela de Google Play, confirma sin consumir y persiste de por vida tras reinstalar.
 - [ ] Verificación Criptográfica MD5 / SHA-256 (`🔒 Verificar Integridad MD5 / SHA-256`) y Comparador Hex Diff con hashes MD5 operativos desde el menú principal.
