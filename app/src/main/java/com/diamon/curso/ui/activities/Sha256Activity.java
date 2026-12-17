@@ -113,7 +113,7 @@ public class Sha256Activity extends AppCompatActivity {
     private void hashAll(final List<Uri> uris) {
         btnAdd.setEnabled(false);
         tvVerdict.setText(R.string.str_sha256_hashing);
-        tvVerdict.setTextColor(0xFFB0BEC5);
+        tvVerdict.setTextColor(getColor(R.color.text_secondary));
 
         executor.execute(() -> {
             final List<Entry> added = new ArrayList<>();
@@ -180,7 +180,7 @@ public class Sha256Activity extends AppCompatActivity {
 
         if (entries.isEmpty()) {
             tvVerdict.setText(R.string.str_sha256_empty);
-            tvVerdict.setTextColor(0xFFB0BEC5);
+            tvVerdict.setTextColor(getColor(R.color.text_secondary));
             tvList.setText("");
             return;
         }
@@ -212,13 +212,13 @@ public class Sha256Activity extends AppCompatActivity {
         int readable = entries.size() - (anyUnreadable ? countUnreadable() : 0);
         if (groups.size() == 1 && readable > 1) {
             tvVerdict.setText(getString(R.string.str_sha256_all_match, readable));
-            tvVerdict.setTextColor(0xFF4CAF50);
+            tvVerdict.setTextColor(getColor(R.color.success));
         } else if (groups.size() > 1) {
             tvVerdict.setText(getString(R.string.str_sha256_groups, readable, groups.size()));
-            tvVerdict.setTextColor(0xFFFF5252);
+            tvVerdict.setTextColor(getColor(R.color.error));
         } else {
             tvVerdict.setText(R.string.str_sha256_need_more);
-            tvVerdict.setTextColor(0xFFB0BEC5);
+            tvVerdict.setTextColor(getColor(R.color.text_secondary));
         }
     }
 

@@ -93,6 +93,8 @@ public class BillingManager implements PurchasesUpdatedListener {
     private long lastLaunchTimeMs = 0L;
     private volatile boolean destroyed = false;
     @Nullable
+    private Boolean emulatorOverride;
+    @Nullable
     private Boolean playInstallOverride;
     @Nullable
     private Boolean playInstallAvailableCache;
@@ -340,6 +342,45 @@ public class BillingManager implements PurchasesUpdatedListener {
     }
 
     /**
+     * Detecta emuladores/virtualizadores donde el servicio de Play Billing
+     * puede devolver un PendingIntent nulo y hacer que ProxyBillingActivity de
+     * billing 8.3.0 lance NullPointerException en onCreate.
+     */
+    @VisibleForTesting
+    static boolean isEmulatorSignature(@Nullable String fingerprint, @Nullable String model,
+                                       @Nullable String product, @Nullable String hardware) {
+        String fp = fingerprint == null ? "" : fingerprint.toLowerCase(java.util.Locale.US);
+        String md = model == null ? "" : model.toLowerCase(java.util.Locale.US);
+        String pr = product == null ? "" : product.toLowerCase(java.util.Locale.US);
+        String hw = hardware == null ? "" : hardware.toLowerCase(java.util.Locale.US);
+        return fp.startsWith("generic")
+                || fp.contains("emulator")
+                || fp.contains("sdk_gphone")
+                || md.contains("google_sdk")
+                || md.contains("emulator")
+                || md.contains("android sdk built for")
+                || pr.contains("sdk_gphone")
+                || pr.contains("emulator")
+                || pr.contains("simulator")
+                || hw.contains("goldfish")
+                || hw.contains("ranchu")
+                || hw.contains("vbox86")
+                || hw.contains("nox");
+    }
+
+    @VisibleForTesting
+    void setEmulatorOverride(@Nullable Boolean emulatorOverride) {
+        this.emulatorOverride = emulatorOverride;
+    }
+
+    private boolean isRunningOnEmulator() {
+        if (emulatorOverride != null) {
+            return emulatorOverride;
+        }
+        return isEmulatorSignature(Build.FINGERPRINT, Build.MODEL, Build.PRODUCT, Build.HARDWARE);
+    }
+
+    /**
      * Lanza la compra del producto Pro principal "remove_ads_pro" (o disponible).
      */
     public boolean launchPurchaseFlow(@NonNull Activity activity) {
@@ -355,6 +396,14 @@ public class BillingManager implements PurchasesUpdatedListener {
             Log.w(TAG, "Skipping Play Billing launch flow inside Firebase Test Lab / Play Pre-launch environment.");
             if (listener != null) {
                 listener.onBillingError("In-app billing is disabled in automated test environments.");
+            }
+            return false;
+        }
+
+        if (isRunningOnEmulator()) {
+            Log.w(TAG, "Cannot launch purchase flow: running on an emulator/virtual device.");
+            if (listener != null) {
+                listener.onBillingError("In-app billing is not available on emulator devices.");
             }
             return false;
         }
@@ -440,6 +489,14 @@ public class BillingManager implements PurchasesUpdatedListener {
             Log.w(TAG, "Skipping Play Billing launch flow inside Firebase Test Lab / Play Pre-launch environment.");
             if (listener != null) {
                 listener.onPurchaseError("In-app billing is disabled in automated test environments.");
+            }
+            return;
+        }
+
+        if (isRunningOnEmulator()) {
+            Log.w(TAG, "Cannot launch purchase flow: running on an emulator/virtual device.");
+            if (listener != null) {
+                listener.onPurchaseError("In-app billing is not available on emulator devices.");
             }
             return;
         }
@@ -596,8 +653,9 @@ public class BillingManager implements PurchasesUpdatedListener {
             } else {
                 String errorMsg = "Failed to acknowledge purchase: " + billingResult.getDebugMessage();
                 Log.w(TAG, errorMsg);
-                if (listener != null) {
-                    listener.onBillingError(errorMsg);
+                BillingListener currentListener = listener;
+                if (!destroyed && currentListener != null) {
+                    currentListener.onBillingError(errorMsg);
                 }
             }
         });

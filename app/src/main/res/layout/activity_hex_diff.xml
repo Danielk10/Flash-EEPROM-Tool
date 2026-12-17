@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/hexDiffRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#121212"
-    android:padding="8dp">
+    android:background="@color/background_dark"
+    android:padding="10dp">
 
     <TextView
         android:id="@+id/tvDiffSummary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/bg_panel_row"
+        android:padding="12dp"
         android:text="@string/str_selecciona_dos_"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
+        android:textColor="@color/text_primary"
+        android:textSize="13sp"
+        android:lineSpacingExtra="2dp"
         android:textStyle="bold"
-        android:layout_marginBottom="4dp"/>
+        android:layout_marginBottom="8dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -24,42 +29,45 @@
         android:layout_marginBottom="8dp">
 
         <Button
+            style="@style/Widget.FlashSPITool.Button"
             android:id="@+id/btnLoadFile1"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/str_archivo_a"
-            android:backgroundTint="#1976D2"
-            android:textColor="#FFFFFF" />
+            app:backgroundTint="@color/btn_tint_blue"
+            android:textColor="@color/btn_text_color" />
 
         <Space
             android:layout_width="8dp"
-            android:layout_height="wrap_content"/>
+            android:layout_height="wrap_content" />
 
         <Button
+            style="@style/Widget.FlashSPITool.Button"
             android:id="@+id/btnLoadFile2"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/str_archivo_b"
-            android:backgroundTint="#FF9800"
-            android:textColor="#FFFFFF" />
+            app:backgroundTint="@color/btn_tint_grey"
+            android:textColor="@color/btn_text_color" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/tvDiffStats"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text=""
-        android:textColor="#B0BEC5"
+        android:textColor="@color/text_secondary"
         android:textSize="12sp"
+        android:lineSpacingExtra="2dp"
         android:layout_marginBottom="4dp"
-        android:visibility="gone" />
+        android:visibility="gone"
+        tools:text="Result summary" />
 
     <com.diamon.curso.diff.DiffHeatmapView
         android:id="@+id/diffHeatmapView"
         android:layout_width="match_parent"
-        android:layout_height="32dp"
+        android:layout_height="36dp"
         android:layout_marginBottom="6dp"
         android:visibility="gone" />
 
@@ -67,13 +75,15 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="#1E1E1E">
+        android:background="@drawable/bg_panel_row"
+        android:padding="4dp"
+        android:scrollbars="none">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerDiff"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:scrollbars="vertical" />
-            
+
     </HorizontalScrollView>
 </LinearLayout>

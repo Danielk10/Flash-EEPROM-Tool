@@ -195,6 +195,15 @@ public class FlashromExecutor {
     }
 
     public void execute(File flashromBin, String[] args, int currentFd, boolean needsPty, String selectedProgrammer) {
+        execute(flashromBin, args, currentFd, needsPty, selectedProgrammer, context.getFilesDir());
+    }
+
+    /**
+     * Ejecuta flashrom usando un directorio de trabajo concreto (la terminal
+     * interactiva puede cambiar de carpeta con {@code cd}).
+     */
+    public void execute(File flashromBin, String[] args, int currentFd, boolean needsPty,
+                        String selectedProgrammer, File workingDir) {
         if (!nativeLibraryLoaded) {
             callback.log("[CRITICAL] La librería nativa no está disponible en este dispositivo. Verifica que tu arquitectura (ABI) sea arm64-v8a.");
             callback.onProcessFinished(-1, args);
@@ -205,10 +214,13 @@ public class FlashromExecutor {
             return;
         }
 
-        executor.execute(() -> runProcess(flashromBin, args, currentFd, needsPty, selectedProgrammer));
+        File workDir = workingDir != null && workingDir.isDirectory()
+                ? workingDir : context.getFilesDir();
+        executor.execute(() -> runProcess(flashromBin, args, currentFd, needsPty, selectedProgrammer, workDir));
     }
 
-    private void runProcess(File flashromBin, String[] args, int currentFd, boolean needsPty, String selectedProgrammer) {
+    private void runProcess(File flashromBin, String[] args, int currentFd, boolean needsPty,
+                            String selectedProgrammer, File workingDir) {
         List<String> command = new ArrayList<>();
         command.add(flashromBin.getAbsolutePath());
         for (String arg : args) {
@@ -233,7 +245,8 @@ public class FlashromExecutor {
             callback.onProcessStarted();
 
             // Start process natively to prevent ProcessBuilder from closing the file descriptor
-            int[] processInfo = startNativeProcess(flashromBin.getAbsolutePath(), commandArgs, fdToPass, ldPath, "", context.getFilesDir().getAbsolutePath());
+            int[] processInfo = startNativeProcess(flashromBin.getAbsolutePath(), commandArgs, fdToPass, ldPath, "",
+                    workingDir != null ? workingDir.getAbsolutePath() : context.getFilesDir().getAbsolutePath());
             if (processInfo == null || processInfo[0] <= 0) {
                 callback.log(context.getString(R.string.str_log_err_start_native_process));
                 callback.onProcessFinished(-1, args);

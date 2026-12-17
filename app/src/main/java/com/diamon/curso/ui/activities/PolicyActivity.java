@@ -1,6 +1,7 @@
 package com.diamon.curso.ui.activities;
 
 import com.diamon.curso.R;
+import com.diamon.curso.utils.WindowInsetsHelper;
 
 import android.os.Bundle;
 import android.webkit.WebSettings;
@@ -16,6 +17,7 @@ public class PolicyActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_policy);
+        WindowInsetsHelper.apply(this, findViewById(R.id.policyRoot), 0);
 
         if (getSupportActionBar() != null) {
             getSupportActionBar().setTitle(R.string.str_polticas_de_pri);
@@ -23,6 +25,7 @@ public class PolicyActivity extends AppCompatActivity {
         }
 
         webView = findViewById(R.id.webView);
+        webView.setBackgroundColor(getColor(R.color.surface_dark));
         setupWebView();
     }
 

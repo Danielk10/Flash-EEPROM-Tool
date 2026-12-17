@@ -5,162 +5,215 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background_dark"
-    android:padding="16dp">
+    android:padding="14dp"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/str_seleccionar_dis"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <Spinner
-            android:id="@+id/spinnerProgrammer"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="12dp"
-            android:theme="@style/ThemeOverlay.AppCompat.Dark"
-            android:popupTheme="@style/ThemeOverlay.AppCompat.Dark" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/str_ajustes_manuale"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <EditText
-            android:id="@+id/etProgrammerParam"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="text"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#9E9E9E"
-            android:hint="@string/str_hint_programmer_param"
-            android:layout_marginBottom="16dp" />
-
+        <!-- Programmer selection and parameters -->
         <LinearLayout
-            android:id="@+id/layoutSpiSpeed"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:visibility="gone"
-            android:layout_marginBottom="16dp">
+            android:background="@drawable/bg_panel_row"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/str_spi_speed_title"
-                android:textColor="@color/text_primary"
+                android:text="@string/str_seleccionar_dis"
+                android:textColor="@color/secondary"
                 android:textStyle="bold"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                android:textSize="13sp"
+                android:layout_marginBottom="6dp" />
 
             <Spinner
-                android:id="@+id/spinnerSpiSpeed"
+                android:id="@+id/spinnerProgrammer"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:layout_marginBottom="4dp"
+                android:layout_marginBottom="14dp"
+                android:backgroundTint="@color/secondary"
                 android:theme="@style/ThemeOverlay.AppCompat.Dark"
                 android:popupTheme="@style/ThemeOverlay.AppCompat.Dark" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/str_spi_speed_warning"
-                android:textColor="#FFC107"
-                android:textSize="12sp"
-                android:lineSpacingExtra="2dp" />
+                android:text="@string/str_ajustes_manuale"
+                android:textColor="@color/secondary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:layout_marginBottom="6dp" />
+
+            <EditText
+                android:id="@+id/etProgrammerParam"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textNoSuggestions"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="14sp"
+                android:fontFamily="monospace"
+                android:background="@drawable/bg_input_field"
+                android:padding="12dp"
+                android:hint="@string/str_hint_programmer_param"
+                android:layout_marginBottom="4dp" />
+
+            <LinearLayout
+                android:id="@+id/layoutSpiSpeed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                android:layout_marginTop="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/str_spi_speed_title"
+                    android:textColor="@color/secondary"
+                    android:textStyle="bold"
+                    android:textSize="13sp"
+                    android:layout_marginBottom="6dp" />
+
+                <Spinner
+                    android:id="@+id/spinnerSpiSpeed"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginBottom="6dp"
+                    android:backgroundTint="@color/secondary"
+                    android:theme="@style/ThemeOverlay.AppCompat.Dark"
+                    android:popupTheme="@style/ThemeOverlay.AppCompat.Dark" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/str_spi_speed_warning"
+                    android:textColor="@color/warning"
+                    android:textSize="12sp"
+                    android:lineSpacingExtra="2dp" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvSerprogTransportTitle"
+        <!-- Serprog transport -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/str_serprog_transport_title"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
+            android:orientation="vertical"
+            android:background="@drawable/bg_panel_row"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
 
-        <RadioGroup
-            android:id="@+id/rgSerprogTransport"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp">
-
-            <RadioButton
-                android:id="@+id/rbTransportSocket"
+            <TextView
+                android:id="@+id/tvSerprogTransportTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/str_transport_socket_desc"
-                android:textColor="#FFFFFF"
-                app:buttonTint="@color/btn_tint_blue"
-                android:textSize="13sp" />
+                android:text="@string/str_serprog_transport_title"
+                android:textColor="@color/secondary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:layout_marginBottom="6dp" />
 
-            <RadioButton
-                android:id="@+id/rbTransportPty"
+            <RadioGroup
+                android:id="@+id/rgSerprogTransport"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/str_transport_pty_desc"
-                android:textColor="#FFFFFF"
-                app:buttonTint="@color/btn_tint_blue"
-                android:textSize="13sp" />
-        </RadioGroup>
+                android:layout_height="wrap_content">
+
+                <RadioButton
+                    android:id="@+id/rbTransportSocket"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/str_transport_socket_desc"
+                    android:textColor="@color/text_primary"
+                    app:buttonTint="@color/btn_tint_blue"
+                    android:textSize="13sp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp" />
+
+                <RadioButton
+                    android:id="@+id/rbTransportPty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/str_transport_pty_desc"
+                    android:textColor="@color/text_primary"
+                    app:buttonTint="@color/btn_tint_blue"
+                    android:textSize="13sp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp" />
+            </RadioGroup>
+        </LinearLayout>
 
         <Button
+            style="@style/Widget.FlashSPITool.Button"
             android:id="@+id/btnSaveProgrammer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/str_guardar_configu"
             app:backgroundTint="@color/btn_tint_blue"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="24dp" />
+            android:textColor="@color/btn_text_color"
+            android:layout_marginBottom="14dp" />
 
-        <TextView
+        <!-- Supported programmers -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/str_hardware_soport"
-            android:textColor="#4CAF50"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
+            android:orientation="vertical"
+            android:background="@drawable/bg_panel_row"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
 
-        <TextView
-            android:id="@+id/tvSupported"
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/str_hardware_soport"
+                android:textColor="@color/success"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvSupported"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/str_asm106x_atavia_"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="3dp" />
+        </LinearLayout>
+
+        <!-- Unsupported programmers -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/str_asm106x_atavia_"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            android:layout_marginBottom="24dp"
-            android:lineSpacingExtra="3dp" />
+            android:orientation="vertical"
+            android:background="@drawable/bg_panel_row"
+            android:padding="14dp"
+            android:layout_marginBottom="16dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/str_hardware_no_sop"
-            android:textColor="#F44336"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/str_hardware_no_sop"
+                android:textColor="@color/error"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:layout_marginBottom="8dp" />
 
-        <TextView
-            android:id="@+id/tvUnsupported"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/str_atahpt_atapromi"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            android:lineSpacingExtra="3dp"
-            android:layout_marginBottom="16dp" />
+            <TextView
+                android:id="@+id/tvUnsupported"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/str_atahpt_atapromi"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="3dp" />
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>

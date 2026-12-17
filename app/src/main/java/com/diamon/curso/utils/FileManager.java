@@ -8,6 +8,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -17,6 +18,30 @@ import java.io.OutputStream;
 
 public class FileManager {
     private static final String TAG = "FileManager";
+
+
+    /**
+     * Lee un archivo completo en memoria usando API disponibles desde Android 7
+     * (API 24), sin depender de java.nio.file.Files (API 26+).
+     */
+    public static byte[] readAllBytes(File file) throws IOException {
+        if (file == null || !file.exists() || !file.isFile()) {
+            throw new IOException("File not found");
+        }
+        long len = file.length();
+        if (len > Integer.MAX_VALUE) {
+            throw new IOException("File too large");
+        }
+        try (FileInputStream fis = new FileInputStream(file)) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream((int) Math.max(0, len));
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = fis.read(buf)) != -1) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toByteArray();
+        }
+    }
 
     public static boolean exportToDownloads(Context context, String fileName) {
         File sourceFile = new File(context.getFilesDir(), fileName);

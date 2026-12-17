@@ -1,13 +1,13 @@
 <div align="center">
 
-# Flash SPI Tool v1.9.33
+# Flash SPI Tool v1.9.34
 
 ### Herramienta profesional para lectura, flasheo y recuperación de memorias Flash SPI, LPC/FWH y EEPROM vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v1.9.33%20(Build%20119)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.33)
+[![Release](https://img.shields.io/badge/Release-v1.9.34%20(Build%20120)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.34)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.33)
+[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.34)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--rc1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
@@ -38,9 +38,9 @@ Diseñada tanto para ingenieros de hardware y laboratorios de reparación técni
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v1.9.33`
-> - **Código de Versión (`versionCode`):** `119`
-> - **Novedad principal:** retorno a **Google AdMob directo** (sin mediación de Wortise) para banner, nativo, intersticial y video bonificado, con banner de ancho completo de 50 dp, las mismas ubicaciones y la lógica intacta del Pase Pro de 15 minutos.
+> - **Versión de la App:** `v1.9.34`
+> - **Código de Versión (`versionCode`):** `120`
+> - **Novedad principal:** terminal interactiva real con shell integrado en el espacio de trabajo, operaciones multiarchivo y por regiones de flashrom (`-l`, `-i`, `-r`, `-w`, `-v`, `-x`), servicio en primer plano con notificación persistente, editor hexadecimal con valores de 8/16/32 bits y orden LE/BE, renovación visual completa y localización en 5 idiomas con compatibilidad API 24–37.
 > - **Rango de Compatibilidad:** Android 7.0 Nougat (API 24) hasta Android 17 (API 37)
 > - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). La variante de 64 bits usa alineación de páginas de memoria de 16KB para compatibilidad total con Android 15+.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -144,7 +144,10 @@ Todas las funciones indispensables para el trabajo con chips flash y recuperaci�
   - **Cotejo Side-by-Side de Hashes MD5**: Cálculo simultáneo y visualización en paralelo de sumas de verificación MD5 y tamaños exactos en bytes de ambos archivos seleccionados.
   - **Cinta de Calor Visual (`DiffHeatmapView`)**: Mapeo dinámico por sectores de 4 KB con navegación instantánea hacia las diferencias exactas de firmware (`A → B`).
 - 📐 **Guía Interactiva de Pinouts de Hardware**: Diagramas visuales en pantalla con asignación de pines y jumpers para encapsulados **DIP-8**, **SOIC-8** y **WSON-8**, así como diagramas para CH341A, Arduino Serprog, Bus Pirate y SPIDriver.
-- 🎛️ **Consola de Comandos flashrom**: Terminal interactiva integrada con soporte para cualquier parámetro avanzado de flashrom (`flashrom -p ...`).
+- 🎛️ **Terminal Interactiva Integrada**: Consola real en la parte inferior con comandos tipo shell dentro del espacio de trabajo (`ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `cp`, `mv`, `rm`, `echo`, `clear`, `history`, `help`), herramientas nativas del shell de Android (`grep`, `wc`, `sha256sum`, tuberías y redirecciones), historial de comandos, copiar/pegar, atajos de línea y ejecución directa de cualquier comando de flashrom (`flashrom -p ...`) más atajos guiados (`read`, `write`, `verify`, `probe`, `erase`, `chip`, `programmer`). Los comandos interactivos/TUI que bloquearían la consola (`vi`, `top`, `less`, shells interactivos o `logcat` continuo) se rechazan con un aviso, la entrada estándar se redirige a `/dev/null` y el botón **Abortar** también detiene comandos del shell.
+- 📂 **Espacio de Trabajo Multi-Archivo**: Importación de una o varias ROMs a la vez, selector visual de ROM activa (`bios.bin` o cualquier otro archivo o subcarpeta), lectura del chip a un archivo con nombre personalizado y gestión de archivos del workspace desde el menú **Archivos del espacio de trabajo**. Los archivos y carpetas internos del sistema quedan ocultos en la terminal y en los selectores.
+- 🗂️ **Operaciones Multiarchivo y por Regiones**: Soporte nativo del archivo de layout (`-l layout.txt`) combinado con múltiples `-i región:archivo` para leer (`-r`), escribir (`-w`), verificar (`-v`) o extraer (`-x`) regiones independientes en una sola pasada, con validación automática en el emulador local.
+- 🛰️ **Servicio en Primer Plano**: Las operaciones de lectura, escritura, verificación, borrado y extracción se ejecutan bajo un servicio en primer plano (`FlashromOperationService`) con notificación persistente, evitando que Android interrumpa el proceso nativo de flashrom.
 - 🧪 **Modo Dummy de Pruebas**: Simulación de chips virtuales (ej. `W25Q128FV`, `MX25L6436`, `SST25VF040`) para pruebas de software sin necesidad de conectar hardware real.
 - 📤 **Exportación de Firmware Serprog**: Extracción del firmware `serprog` incluido en los assets para grabarlo en Arduino, ESP32, RP2040 u otros microcontroladores compatibles.
 
@@ -170,7 +173,7 @@ Para respaldar el mantenimiento continuo del proyecto sin comprometer las operac
   - **Cotejo inteligente con portapapeles**: Comparación automática en tiempo real contra hashes del portapapeles con confirmación visual de coincidencia.
   - **Copia instantánea y Sidecars GNU**: Botones rápidos para copiar hashes MD5 o SHA-256 al portapapeles con un solo toque y exportación de archivos sidecar estándar GNU (`.sha256` y `.md5`) compatibles con la utilidad de consola `sha256sum -c`.
 - ✏️ **Editor Hexadecimal en Vivo con Parcheo In-Place**:
-  - Inspección celda a celda con diálogo interactivo en múltiples bases (Hexadecimal, Decimal, Binario, ASCII y selección de Endianness).
+  - Inspección celda a celda con diálogo interactivo en múltiples bases (Hexadecimal, Decimal, Binario, ASCII) y edición de valores de 8, 16 y 32 bits con orden de bytes Little-endian / Big-endian (LE/BE) persistido entre sesiones. La cuadrícula mantiene siempre el orden físico de los bytes para no alterar la orientación del volcado.
   - Resaltado visual ámbar (`#FFB300`) para identificar de inmediato todos los bytes alterados.
   - Pila completa de **Deshacer/Rehacer (Undo/Redo)** basada en transacciones atómicas (`PatchTransaction`).
   - Capacidad de **Guardar y Flashear** directamente el archivo modificado a la memoria en un solo paso.
@@ -185,8 +188,6 @@ Para respaldar el mantenimiento continuo del proyecto sin comprometer las operac
   - Desactivación con un solo clic de los bits de protección contra escritura de hardware (`--wp-disable`) en registros de estado.
 - 🚀 **Activación y Verificación de Quad Enable (Bit QE)**:
   - Habilitación y consulta del bit QE en el registro SR2 para memorias Quad-SPI de alta velocidad requeridas por BIOS y GPUs modernas.
-- ⚡ **Flasheo Delta Selectivo de Sectores de 4KB de Alta Velocidad**:
-  - Reprogramación optimizada que actualiza únicamente los bloques con cambios detectados, minimizando tiempos de escritura y desgaste del silicio.
 
 ---
 
@@ -220,6 +221,9 @@ Para garantizar que las librerías dinámicas y binarios nativos resuelvan sus d
 - **Ruta en tiempo de ejecución:** `/data/user/0/com.diamon.curso/files/usr`
 - **Binarios nativos:** Empaquetados en `jniLibs/arm64-v8a` y `jniLibs/armeabi-v7a` con nombres terminados en `.so` para satisfacer las políticas de empaquetado del instalador de paquetes de Android. La variante de 64 bits se compila con alineación de páginas de 16KB (`-Wl,-z,max-page-size=16384`) para Android 15+; la de 32 bits mantiene la alineación estándar de 4KB de ARMv7.
 
+### 3. Servicio en Primer Plano y Notificación Persistente
+Las operaciones que invocan el motor nativo de flashrom se notifican a `FlashromOperationService`, un servicio en primer plano de tipo `dataSync` que mantiene viva la ejecución mientras el usuario cambia de aplicación o apaga la pantalla. El servicio publica una notificación persistente con el estado de la operación (lectura, escritura, verificación, borrado o extracción) y se detiene automáticamente al finalizar, abortar o destruir la actividad principal. Requiere los permisos `FOREGROUND_SERVICE` y `FOREGROUND_SERVICE_DATA_SYNC`, además del permiso de notificaciones ya existente en Android 13+.
+
 ---
 
 ## ⚙️ Compilación del Proyecto y Configuración del SDK
@@ -249,6 +253,7 @@ Para mantener el árbol de trabajo limpio, Gradle redirige todos los artefactos 
 ```text
 /tmp/flashrom/outputs/apk/debug/app-debug.apk
 /tmp/flashrom/outputs/apk/release/app-release.apk
+/tmp/flashrom/outputs/bundle/release/app-release.aab
 ```
 
 ---
@@ -289,11 +294,12 @@ El repositorio incluye un **emulador local de silicio y hardware multiprotocolo*
      ```bash
      ./emulador_flashrom --ftdi ./flashrom_local.sh -p ft2232_spi:type=232H -r dump.bin
      ```
-3. **Ejecutar la suite completa:**
+3. **Ejecutar las suites completas:**
    ```bash
    ./test_all_devices.sh
+   ./test_multifile_regions.sh
    ```
-   Comprueba automáticamente los cinco modos. `flashrom_local.sh` ya carga la `libusb` parcheada y `libftdi1` desde `local_root/lib`; **no requiere `LD_LIBRARY_PATH` externo**.
+   `test_all_devices.sh` comprueba automáticamente los cinco modos. `test_multifile_regions.sh` valida las operaciones con archivo de layout y múltiples regiones (`-r`, `-w`, `-v` y `-x`) sobre un chip virtual de 1 MB. `flashrom_local.sh` ya carga la `libusb` parcheada y `libftdi1` desde `local_root/lib`; **no requiere `LD_LIBRARY_PATH` externo**.
 
 Para un desglose paso a paso de las opciones de emulación y validación de protocolos, consulta la [Guía de Uso del Emulador](./GUIA_USO_EMULADOR.md).
 
@@ -333,7 +339,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de Lanzamiento v1.9.33**](./RELEASE_NOTES_v1.9.33.md) | Registro técnico de cambios de la versión 1.9.33 (Build 119): retorno a Google AdMob directo con las unidades originales de producción, sin Wortise, manteniendo banner, nativo, intersticial y rewarded en su sitio. | Registro de versiones y auditoría de seguridad. |
+| [**Notas de Lanzamiento v1.9.34**](./RELEASE_NOTES_v1.9.34.md) | Registro técnico de cambios de la versión 1.9.34 (Build 120): terminal interactiva real, operaciones multiarchivo/regiones, servicio en primer plano, editor hexadecimal 8/16/32 bits LE/BE, renovación visual, localización en 5 idiomas y compatibilidad API 24–37. | Registro de versiones y auditoría de seguridad. |
 
 ---
 

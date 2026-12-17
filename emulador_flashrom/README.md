@@ -1,6 +1,6 @@
-# Emulador de Flashrom (GD25Q80 / MX25L128) — Flash SPI Tool v1.9.27
+# Emulador de Flashrom (GD25Q80 / MX25L128) — Flash SPI Tool v1.9.34
 
-Entorno de simulación de hardware y silicio para desarrollo, pruebas unitarias y validación local de **Flash SPI Tool v1.9.27** sin necesidad de conectar programadores físicos o chips reales.
+Entorno de simulación de hardware y silicio para desarrollo, pruebas unitarias y validación local de **Flash SPI Tool v1.9.34** sin necesidad de conectar programadores físicos o chips reales.
 
 El emulador implementa un modelo de silicio en C++ configurable: por defecto simula el chip **GigaDevice GD25Q80** (1 Megabyte / 1024 KB) y, con la opción `--mx25l128`, el **Macronix MX25L128** (16 MB, JEDEC `C2 20 18`) del issue #101. Incluye la emulación de protocolo para los cinco tipos de programadores compatibles con la aplicación.
 
@@ -89,6 +89,9 @@ kill %1
 
 # Reproducción automatizada del issue #101 (intento sin -c, reintento con -c y escritura/VERIFIED):
 ./test_issue_101.sh
+
+# Suite de operaciones multiarchivo/regiones (-l, múltiples -i, -r/-w/-v/-x):
+./test_multifile_regions.sh
 ```
 
 ---

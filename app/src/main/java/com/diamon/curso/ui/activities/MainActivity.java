@@ -8,8 +8,12 @@ import com.diamon.curso.core.PtyBridge;
 import com.diamon.curso.core.SpiSpeed;
 import com.diamon.curso.core.UsbController;
 import com.diamon.curso.core.FlashromExecutor;
+import com.diamon.curso.core.FlashromLayout;
+import com.diamon.curso.core.FlashromOperationService;
+import com.diamon.curso.terminal.TerminalExecutor;
 import com.diamon.curso.ui.views.PinoutView;
 import com.diamon.curso.utils.AssetHelper;
+import com.diamon.curso.utils.WorkspaceFiles;
 import com.diamon.curso.binary.IntegrityManager;
 import com.diamon.curso.managers.ProAccessDialog;
 import com.diamon.curso.managers.ProPassManager;
@@ -18,7 +22,6 @@ import android.graphics.Typeface;
 
 import java.util.Locale;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -47,13 +50,14 @@ import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 
-import com.diamon.curso.ads.ConsentManager;
 import com.diamon.curso.ads.AdMobAdUnits;
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdLoader;
@@ -72,18 +76,22 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.lifecycle.Lifecycle;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -104,6 +112,11 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_DUMMY_CHIP_INDEX = "dummy_chip_index";
     private static final String KEY_SELECTED_CHIP = "selected_chip";
 
+    private static final int MULTI_OP_READ = 0;
+    private static final int MULTI_OP_WRITE = 1;
+    private static final int MULTI_OP_VERIFY = 2;
+    private static final int MULTI_OP_EXTRACT = 3;
+
     private TextView tvSelectedChip;
     private Button btnSetChip;
     private ImageButton btnClearChip;
@@ -115,6 +128,7 @@ public class MainActivity extends AppCompatActivity {
 
     private UsbController usbController;
     private FlashromExecutor flashromExecutor;
+    private TerminalExecutor terminalExecutor;
 
     private LinearLayout layoutLoading;
     private LinearLayout layoutMainUI;
@@ -122,11 +136,23 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvStatus, tvLog, tvLoadingText;
     private android.widget.FrameLayout adContainer;
 
-    private TextView tvOperationStatus;
+    private TextView tvActiveFile;
+    private Button btnSelectRom;
     private Button btnConnect, btnProbe, btnVerify, btnRead, btnWrite, btnImport, btnExport;
-    private Button btnRunCustomCommand, btnClearLogs, btnQuickClear, btnEraseChip, btnAbort;
+    private Button btnQuickClear, btnEraseChip;
+    private ImageButton btnAbort, btnSend, btnHistoryPrev, btnHistoryNext;
+    private ImageButton btnArrowLeft, btnArrowRight, btnTab, btnDelete, btnPaste, btnCopyLog, btnTerminalClear;
+    private ImageButton btnToggleControls;
     private android.widget.CheckBox cbVerifyWrite;
-    private EditText etCustomCommand;
+    private EditText etCommand;
+    private TextView tvPrompt;
+    private LinearLayout layoutControls;
+    private View scrollControls;
+
+    private int historyIndex = -1;
+    private String historyDraft = "";
+    private volatile File operationWorkingDir;
+    private volatile String flashromNotificationText;
 
     private final List<StringBuilder> consoleLines = new ArrayList<>();
     private int currentLineIndex = -1;
@@ -242,14 +268,26 @@ public class MainActivity extends AppCompatActivity {
     };
     private int selectedDummyChipIndex = 0;
 
-    // API para importar (Cargar archivo de cualquier carpeta)
+    // API para importar (Cargar uno o varios archivos de cualquier carpeta)
     private final ActivityResultLauncher<Intent> fileOpenLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
                 if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    Uri uri = result.getData().getData();
-                    if (uri != null) {
-                        runAfterConfirmUnexportedRead(() -> importRomFile(uri));
+                    Intent data = result.getData();
+                    List<Uri> uris = new ArrayList<>();
+                    ClipData clipData = data.getClipData();
+                    if (clipData != null && clipData.getItemCount() > 0) {
+                        for (int i = 0; i < clipData.getItemCount(); i++) {
+                            Uri uri = clipData.getItemAt(i).getUri();
+                            if (uri != null) {
+                                uris.add(uri);
+                            }
+                        }
+                    } else if (data.getData() != null) {
+                        uris.add(data.getData());
+                    }
+                    if (!uris.isEmpty()) {
+                        runAfterConfirmUnexportedRead(() -> importRomFiles(uris));
                     }
                 }
             });
@@ -285,11 +323,13 @@ public class MainActivity extends AppCompatActivity {
                             getContentResolver().takePersistableUriPermission(treeUri,
                                     Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                                    .putString(KEY_EXPORT_URI, treeUri.toString()).apply();
+                                    .putString(KEY_EXPORT_URI, treeUri.toString())
+                                    .putString("working_dir", treeUri.toString()).apply();
                             log(getString(R.string.str_export_dir_saved));
                         } catch (Exception e) {
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                     .putString(KEY_EXPORT_URI, treeUri.toString())
+                                    .putString("working_dir", treeUri.toString())
                                     .apply();
                             log(getString(R.string.str_export_dir_limited));
                         }
@@ -344,8 +384,6 @@ public class MainActivity extends AppCompatActivity {
         tvLog = findViewById(R.id.tvLog);
         scrollLog = findViewById(R.id.scrollLog);
 
-        tvOperationStatus = findViewById(R.id.tvOperationStatus);
-
         btnConnect = findViewById(R.id.btnConnect);
         btnProbe = findViewById(R.id.btnProbe);
         btnVerify = findViewById(R.id.btnVerify);
@@ -355,17 +393,32 @@ public class MainActivity extends AppCompatActivity {
         btnExport = findViewById(R.id.btnExport);
         btnQuickClear = findViewById(R.id.btnQuickClear);
         btnEraseChip = findViewById(R.id.btnEraseChip);
-        btnRunCustomCommand = findViewById(R.id.btnRunCustomCommand);
-        btnClearLogs = findViewById(R.id.btnClearLogs);
         btnAbort = findViewById(R.id.btnAbort);
         cbVerifyWrite = findViewById(R.id.cbVerifyWrite);
-        etCustomCommand = findViewById(R.id.etCustomCommand);
         nativeAdCard = findViewById(R.id.nativeAdCard);
         nativeAdView = findViewById(R.id.nativeAdView);
+        tvActiveFile = findViewById(R.id.tvActiveFile);
+        btnSelectRom = findViewById(R.id.btnSelectRom);
 
         tvSelectedChip = findViewById(R.id.tvSelectedChip);
         btnSetChip = findViewById(R.id.btnSetChip);
         btnClearChip = findViewById(R.id.btnClearChip);
+
+        layoutControls = findViewById(R.id.layoutControls);
+        scrollControls = findViewById(R.id.scrollControls);
+        etCommand = findViewById(R.id.etCommand);
+        tvPrompt = findViewById(R.id.tvPrompt);
+        btnSend = findViewById(R.id.btnSend);
+        btnToggleControls = findViewById(R.id.btnToggleControls);
+        btnHistoryPrev = findViewById(R.id.btnHistoryPrev);
+        btnHistoryNext = findViewById(R.id.btnHistoryNext);
+        btnArrowLeft = findViewById(R.id.btnArrowLeft);
+        btnArrowRight = findViewById(R.id.btnArrowRight);
+        btnTab = findViewById(R.id.btnTab);
+        btnDelete = findViewById(R.id.btnDelete);
+        btnPaste = findViewById(R.id.btnPaste);
+        btnCopyLog = findViewById(R.id.btnCopyLog);
+        btnTerminalClear = findViewById(R.id.btnTerminalClear);
 
         selectedChip = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SELECTED_CHIP, "");
         updateChipSelectorUI();
@@ -373,19 +426,30 @@ public class MainActivity extends AppCompatActivity {
         if (btnSetChip != null) {
             btnSetChip.setOnClickListener(v -> showChipSelectionDialog());
         }
+        View chipRow = findViewById(R.id.layoutChipSelector);
+        if (chipRow != null) {
+            chipRow.setOnClickListener(v -> showChipSelectionDialog());
+        }
+        if (tvSelectedChip != null) {
+            tvSelectedChip.setOnClickListener(v -> showChipSelectionDialog());
+        }
         if (btnClearChip != null) {
             btnClearChip.setOnClickListener(v -> clearSelectedChip());
         }
-
-        btnAbort.setOnClickListener(v -> flashromExecutor.abort());
+        if (btnSelectRom != null) {
+            btnSelectRom.setOnClickListener(v -> showWorkspaceFilesDialog(getFilesDir()));
+        }
+        if (tvActiveFile != null) {
+            tvActiveFile.setOnClickListener(v -> showWorkspaceFilesDialog(getFilesDir()));
+        }
 
         // Restaurar estado de ROM persistida (no borrar archivos al recrear Activity por rotación/config change)
         String savedLastReadFile = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LAST_READ_FILE, "bios.bin");
         if (savedLastReadFile != null && !savedLastReadFile.isEmpty()) {
             lastReadFile = savedLastReadFile;
         }
-        File lastFile = new File(getFilesDir(), lastReadFile);
-        if (lastFile.exists() && lastFile.length() > 0) {
+        File lastFile = resolveWorkspaceFile(lastReadFile);
+        if (lastFile != null && lastFile.exists() && lastFile.length() > 0) {
             hasReadData = true;
             hasUnexportedRead = getSharedPreferences(PREFS, MODE_PRIVATE)
                     .getBoolean(KEY_HAS_UNEXPORTED_READ, false);
@@ -393,6 +457,7 @@ public class MainActivity extends AppCompatActivity {
             hasReadData = false;
             hasUnexportedRead = false;
         }
+        updateActiveFileUI();
 
         usbController = new UsbController(this, new UsbController.Callback() {
             @Override
@@ -467,6 +532,12 @@ public class MainActivity extends AppCompatActivity {
                 MainActivity.this.runOnUiThread(() -> {
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.VISIBLE);
+                        // Mantener el proceso vivo en segundo plano con una notificación
+                        // persistente mientras flashrom lee, escribe o borra el chip.
+                        String note = flashromNotificationText != null
+                                ? flashromNotificationText
+                                : getString(R.string.flashrom_notification_running);
+                        FlashromOperationService.start(MainActivity.this, note);
                         // Mantener CPU y pantalla activa durante operaciones de flash
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         try {
@@ -486,6 +557,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onProcessFinished(int exitCode, String[] args) {
+                FlashromOperationService.stop(MainActivity.this.getApplicationContext());
                 MainActivity.this.runOnUiThread(() -> {
                     releaseWakeLockAndScreenOn();
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()) {
@@ -504,19 +576,29 @@ public class MainActivity extends AppCompatActivity {
                 if (exitCode == 0) {
                     // El intersticial de operaciones de la pantalla principal
                     // se retiró: solo queda el del visor hexadecimal.
-                    for (int i = 0; i < args.length; i++) {
-                        if ("-r".equals(args[i]) && i + 1 < args.length) {
-                            String readFile = args[i + 1];
-                            hasReadData = true;
-                            hasUnexportedRead = true;
-                            lastReadFile = readFile;
-                            SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
-                            editor.putString(KEY_BIOS_SOURCE, "Leído del chip (" + selectedProgrammer + ")");
-                            editor.putString(KEY_LAST_READ_FILE, readFile);
-                            editor.putBoolean(KEY_HAS_UNEXPORTED_READ, true);
-                            editor.apply();
-                            break;
+                    File base = (operationWorkingDir != null && operationWorkingDir.isDirectory())
+                            ? operationWorkingDir : getFilesDir();
+                    List<File> outputs = FlashromLayout.findReadOutputs(args, base);
+                    if (!outputs.isEmpty()) {
+                        // En lecturas multiarchivo (-l + varios -i region:file),
+                        // el archivo activo pasa a ser el último generado.
+                        File outFile = outputs.get(outputs.size() - 1);
+                        String relative = toWorkspaceRelative(outFile);
+                        String active = (relative != null && !relative.isEmpty())
+                                ? relative : outFile.getAbsolutePath();
+                        hasReadData = true;
+                        hasUnexportedRead = true;
+                        lastReadFile = active;
+                        SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+                        editor.putString(KEY_BIOS_SOURCE, "Leído del chip (" + selectedProgrammer + ")");
+                        editor.putString(KEY_LAST_READ_FILE, active);
+                        editor.putBoolean(KEY_HAS_UNEXPORTED_READ, true);
+                        editor.apply();
+                        if (outputs.size() > 1) {
+                            MainActivity.this.log(getString(R.string.str_log_multi_output_active,
+                                    outputs.size(), active));
                         }
+                        MainActivity.this.runOnUiThread(MainActivity.this::updateActiveFileUI);
                     }
                 } else {
                     if (UsbController.needsPtyBridge(selectedProgrammer) && usbController.getPtyBridge() != null) {
@@ -527,6 +609,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onAmbiguityDetected(String[] args, List<String> suggestedChips) {
+                FlashromOperationService.stop(MainActivity.this.getApplicationContext());
                 MainActivity.this.runOnUiThread(() -> {
                     releaseWakeLockAndScreenOn();
                     if (MainActivity.this.isFinishing() || MainActivity.this.isDestroyed()) {
@@ -553,7 +636,7 @@ public class MainActivity extends AppCompatActivity {
                     // llamar a setMessage() y setItems() a la vez descarta la lista.
                     // La explicación queda en el terminal y el diálogo mantiene el selector.
                     log(getString(R.string.str_ambiguity_msg));
-                    new android.app.AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    new MaterialAlertDialogBuilder(MainActivity.this)
                         .setTitle(R.string.str_ambiguity_title)
                         .setItems(items, (dialog, which) -> {
                             if (which == items.length - 1 && items[which].equals(getString(R.string.str_custom_chip_option))) {
@@ -586,6 +669,7 @@ public class MainActivity extends AppCompatActivity {
             btnEraseChip.setEnabled(true);
         }
         setupLogCopySupport();
+        setupTerminalControls();
 
         proPassManager = new ProPassManager(this);
         proPassManager.setOnPassRestoredListener(expireTime -> actualizarEstadoProUI());
@@ -749,7 +833,9 @@ public class MainActivity extends AppCompatActivity {
                     if (isDummyProgrammer()) {
                         executeMainDummyCommand("-v");
                     } else {
-                        executeFlashromTask("-p", selectedProgrammer, "-v", "bios.bin");
+                        File active = requireActiveWorkspaceFile();
+                        if (active == null) return;
+                        executeFlashromTask("-p", selectedProgrammer, "-v", lastReadFile);
                     }
                 }));
         btnRead.setOnClickListener(
@@ -762,42 +848,35 @@ public class MainActivity extends AppCompatActivity {
                 })));
         btnWrite.setOnClickListener(
                 v -> ensureProgrammerThenRun(() -> {
+                    if (isDummyProgrammer()) {
+                        executeMainDummyCommand("-w");
+                        return;
+                    }
+                    File active = requireActiveWorkspaceFile();
+                    if (active == null) return;
                     if (proPassManager != null && proPassManager.isProActive(billingManager)) {
-                        File biosFile = new File(getFilesDir(), "bios.bin");
-                        if (biosFile.exists() && biosFile.length() > 0) {
+                        if (active.exists() && active.length() > 0) {
                             try {
                                 SafetyVaultManager vault = SafetyVaultManager.getInstance(MainActivity.this);
                                 String targetChip = (selectedChip != null && !selectedChip.trim().isEmpty()) ? selectedChip.trim() : selectedProgrammer;
-                                SafetyVaultManager.VaultBackup backup = vault.createPreFlashSnapshot(biosFile, targetChip);
+                                SafetyVaultManager.VaultBackup backup = vault.createPreFlashSnapshot(active, targetChip);
                                 log(getString(R.string.str_log_vault_snapshot_saved, backup.getFile().getName()));
                             } catch (Exception ex) {
                                 log(getString(R.string.str_log_vault_snapshot_error, ex.getMessage()));
                             }
                         }
                     }
-
-                    if (isDummyProgrammer()) {
-                        executeMainDummyCommand("-w");
-                    } else {
-                        executeFlashromTask("-p", selectedProgrammer, "-w", "bios.bin");
-                    }
+                    executeFlashromTask("-p", selectedProgrammer, "-w", lastReadFile);
                 }));
 
         btnExport.setOnClickListener(v -> {
-            if (!hasReadData) {
-                log(getString(R.string.str_log_err_no_data_read));
-                log(getString(R.string.str_log_use_read_backup_first));
-                log(getString(R.string.str_log_save_rom_expl));
-                return;
-            }
-            File sourceFile = new File(getFilesDir(), lastReadFile);
-            if (!sourceFile.exists()) {
-                log(getString(R.string.str_log_err_file_not_exist, lastReadFile));
+            File sourceFile = requireActiveWorkspaceFile();
+            if (sourceFile == null) {
                 return;
             }
 
-            // Nombre de exportación basado en el archivo leído
-            String exportName = lastReadFile;
+            // Nombre de exportación basado en el archivo activo
+            String exportName = sourceFile.getName();
             if ("bios.bin".equals(exportName)) {
                 exportName = "bios_backup.bin";
             }
@@ -825,6 +904,7 @@ public class MainActivity extends AppCompatActivity {
         btnImport.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             intent.setType("*/*");
             // flashrom acepta cualquier formato binario (.bin, .rom, .img, .hex, etc.)
             // No restringir por MIME type — igual que en PC
@@ -841,6 +921,7 @@ public class MainActivity extends AppCompatActivity {
                 Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
                 fallback.addCategory(Intent.CATEGORY_OPENABLE);
                 fallback.setType("*/*");
+                fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     fileOpenLauncher.launch(fallback);
                 } catch (android.content.ActivityNotFoundException e2) {
@@ -852,7 +933,7 @@ public class MainActivity extends AppCompatActivity {
         btnQuickClear.setOnClickListener(v -> clearTransientRomState(true));
 
         btnEraseChip.setOnClickListener(v -> {
-            new android.app.AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.str_confirm_erase_title)
                     .setMessage(R.string.str_confirm_erase_msg)
                     .setPositiveButton(R.string.str_yes_erase, (dialog, which) -> {
@@ -866,32 +947,6 @@ public class MainActivity extends AppCompatActivity {
                     })
                     .setNegativeButton(R.string.str_cancelar, null)
                     .show();
-        });
-
-        btnRunCustomCommand.setOnClickListener(v -> {
-            String rawCommand = etCustomCommand.getText() == null ? "" : etCustomCommand.getText().toString().trim();
-            if (rawCommand.isEmpty()) {
-                log(getString(R.string.str_log_write_command_help));
-                return;
-            }
-            // Validación básica de comandos: los programadores de bus local
-            // (PCI/I2C/MTD/paralelo) no necesitan un USB conectado.
-            if (rawCommand.contains("-p") && !rawCommand.contains("dummy")
-                    && !commandUsesLocalProgrammer(rawCommand) && !usbController.isConnected()) {
-                log(getString(R.string.str_log_warn_no_usb));
-                log(getString(R.string.str_log_dummy_ok));
-            }
-            executeCustomFlashromCommand(rawCommand);
-        });
-
-        btnClearLogs.setOnClickListener(v -> {
-            synchronized (consoleLines) {
-                consoleLines.clear();
-                currentLineIndex = -1;
-                cursorAtStartOfLine = false;
-            }
-            tvLog.setText("");
-            log(getString(R.string.str_log_terminal_reset));
         });
 
         handleUsbIntent(getIntent());
@@ -918,7 +973,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void exportRomFileToUri(Uri uri) {
-        File sourceFile = new File(getFilesDir(), lastReadFile);
+        File sourceFile = resolveWorkspaceFile(lastReadFile);
+        if (sourceFile == null || !sourceFile.exists() || !sourceFile.isFile()) {
+            log(getString(R.string.str_log_err_file_not_exist, lastReadFile));
+            return;
+        }
         try (InputStream in = new java.io.FileInputStream(sourceFile);
                 OutputStream out = getContentResolver().openOutputStream(uri)) {
 
@@ -954,7 +1013,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.str_unexported_read_title)
                 .setMessage(R.string.str_unexported_read_msg)
                 .setPositiveButton(R.string.str_unexported_read_continue,
@@ -965,13 +1024,54 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void importRomFile(Uri uri) {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) {
-                throw new IllegalStateException(getString(R.string.str_err_open_file));
+    private void importRomFiles(List<Uri> uris) {
+        if (uris == null || uris.isEmpty()) {
+            return;
+        }
+        clearTransientRomState(false);
+        updateActiveFileUI();
+        final int total = uris.size();
+        if (total > 1) {
+            log(getString(R.string.str_log_import_multiple, total));
+        }
+        executor.execute(() -> {
+            int success = 0;
+            String lastSaved = null;
+            for (int i = 0; i < uris.size(); i++) {
+                boolean alsoBiosAlias = success == 0;
+                String saved = importSingleRom(uris.get(i), alsoBiosAlias);
+                if (saved != null) {
+                    success++;
+                    lastSaved = saved;
+                }
             }
+            if (total > 1) {
+                log(getString(R.string.str_log_import_summary, success, total));
+            }
+            if (lastSaved != null) {
+                final String active = lastSaved;
+                runOnUiThread(() -> {
+                    hasReadData = true;
+                    hasUnexportedRead = false;
+                    setActiveFile(active, true);
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean(KEY_HAS_UNEXPORTED_READ, false)
+                            .putString(KEY_BIOS_SOURCE, "Importado: " + active)
+                            .apply();
+                });
+            }
+            runOnUiThread(MainActivity.this::updateActiveFileUI);
+        });
+    }
 
-            // Detectar metadata y tamano sin cargar a RAM
+    /**
+     * Importa un único URI al espacio de trabajo. El primer archivo importado
+     * se copia además a {@code bios.bin} por compatibilidad con el modo dummy y
+     * el flujo histórico de la app. Devuelve el nombre relativo guardado.
+     */
+    private String importSingleRom(Uri uri, boolean alsoBiosAlias) {
+        File outFile = null;
+        try {
             String fileName = getString(R.string.str_archivo_a);
             long fileSize = -1;
             try {
@@ -985,119 +1085,160 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (Exception ignored) {
             }
+            if (fileName == null || fileName.trim().isEmpty()) {
+                fileName = getString(R.string.str_archivo_a);
+            }
 
             long maxSize = 128L * 1024 * 1024; // 128 MB
             if (fileSize > maxSize) {
                 log(getString(R.string.str_log_file_too_large, (int) (fileSize / 1024 / 1024), 128));
-                return;
+                return null;
             }
 
-            boolean isIntelHex = fileName.toLowerCase().endsWith(".hex");
-            File outFile = new File(getFilesDir(), "bios.bin");
-            clearTransientRomState(false);
-            long totalWritten = 0;
+            boolean isIntelHex = fileName.toLowerCase(Locale.US).endsWith(".hex");
+            String safeName = sanitizeWorkspaceName(fileName);
+            String outputName = safeName;
+            if (isIntelHex) {
+                if (outputName.toLowerCase(Locale.US).endsWith(".hex")) {
+                    outputName = outputName.substring(0, outputName.length() - 4) + ".bin";
+                } else {
+                    outputName = outputName + ".bin";
+                }
+            }
+            File out = new File(getFilesDir(), outputName);
+            outFile = out;
 
-            try (OutputStream out = new FileOutputStream(outFile)) {
+            long totalWritten = 0;
+            boolean convertedHex = false;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) {
+                    throw new IllegalStateException(getString(R.string.str_err_open_file));
+                }
                 if (isIntelHex) {
-                    // HEX suele ser pequeno, y la funcion parseIntelHex requiere el arreglo completo en memoria.
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
                     byte[] buffer = new byte[8192];
                     int read;
+                    long totalRead = 0;
                     while ((read = in.read(buffer)) != -1) {
+                        totalRead += read;
+                        if (totalRead > maxSize) {
+                            throw new IOException("File too large");
+                        }
                         baos.write(buffer, 0, read);
                     }
                     byte[] data = baos.toByteArray();
+                    byte[] outputData;
                     if (data.length > 0 && data[0] == ':') {
                         byte[] parsed = parseIntelHex(data);
                         if (parsed.length == 0) {
                             log(getString(R.string.str_log_hex_no_data));
-                            return;
+                            return null;
                         }
-                        out.write(parsed);
-                        totalWritten = parsed.length;
+                        outputData = parsed;
+                        convertedHex = true;
                     } else {
-                        // Falsa alarma, era binario
-                        out.write(data);
-                        totalWritten = data.length;
+                        outputData = data;
                         isIntelHex = false;
                     }
+                    try (FileOutputStream fos = new FileOutputStream(out)) {
+                        fos.write(outputData);
+                    }
+                    totalWritten = outputData.length;
                 } else {
-                    // Si es binario crudo, transmitir directamente en bloques para evitar OOM (Fix Issue #72)
-                    byte[] buffer = new byte[65536]; // 64 KB chunk
-                    int read;
-                    boolean firstChunk = true;
-                    while ((read = in.read(buffer)) != -1) {
-                        if (firstChunk) {
-                            boolean looksLikeText = true;
-                            int checkLen = Math.min(read, 512);
-                            for (int i = 0; i < checkLen; i++) {
-                                int b = buffer[i] & 0xFF;
-                                if (b < 0x09 || (b > 0x0D && b < 0x20 && b != 0x1A)) {
-                                    looksLikeText = false;
-                                    break;
+                    try (FileOutputStream fos = new FileOutputStream(out)) {
+                        byte[] buffer = new byte[65536];
+                        int read;
+                        boolean firstChunk = true;
+                        while ((read = in.read(buffer)) != -1) {
+                            if (firstChunk) {
+                                boolean looksLikeText = true;
+                                int checkLen = Math.min(read, 512);
+                                for (int i = 0; i < checkLen; i++) {
+                                    int b = buffer[i] & 0xFF;
+                                    if (b < 0x09 || (b > 0x0D && b < 0x20 && b != 0x1A)) {
+                                        looksLikeText = false;
+                                        break;
+                                    }
                                 }
+                                if (looksLikeText && fileSize < 1024) {
+                                    log(getString(R.string.str_log_warn_plain_text, fileName));
+                                }
+                                firstChunk = false;
                             }
-                            if (looksLikeText && fileSize < 1024) {
-                                log(getString(R.string.str_log_warn_plain_text, fileName));
+                            totalWritten += read;
+                            if (totalWritten > maxSize) {
+                                throw new IOException("File too large");
                             }
-                            firstChunk = false;
+                            fos.write(buffer, 0, read);
                         }
-                        out.write(buffer, 0, read);
-                        totalWritten += read;
                     }
                 }
             }
 
             if (totalWritten == 0) {
                 log(getString(R.string.str_log_file_empty));
-                return;
+                if (out.exists()) {
+                    out.delete();
+                }
+                return null;
             }
 
-            String sizeStr;
-            if (totalWritten >= 1024 * 1024) {
-                sizeStr = String.format(java.util.Locale.US, "%.2f MB", totalWritten / (1024.0 * 1024.0));
-            } else {
-                sizeStr = String.format(java.util.Locale.US, "%.1f KB", totalWritten / 1024.0);
-            }
-
+            String sizeStr = TerminalExecutor.formatFileSize(totalWritten);
             log(getString(R.string.str_log_rom_imported, fileName, sizeStr,
                     (isIntelHex ? getString(R.string.str_intel_hex) : getString(R.string.str_raw_binary))));
-            if (isIntelHex) {
+            if (convertedHex) {
                 log(getString(R.string.str_log_intel_hex_converted));
             }
-            
-            String safeFileName = fileName.replaceAll("[^a-zA-Z0-9_\\-\\.]", "_");
-            if (!safeFileName.isEmpty() && !safeFileName.equals("bios.bin")) {
-                try {
-                    File dest = new File(getFilesDir(), safeFileName);
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        java.nio.file.Files.copy(outFile.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    } else {
-                        try (FileInputStream fis = new FileInputStream(outFile);
-                             FileOutputStream fos = new FileOutputStream(dest)) {
-                            byte[] buf = new byte[8192];
-                            int n;
-                            while ((n = fis.read(buf)) != -1) {
-                                fos.write(buf, 0, n);
-                            }
-                        }
-                    }
-                } catch (Exception e) {
+            if (alsoBiosAlias) {
+                File biosFile = new File(getFilesDir(), "bios.bin");
+                boolean same = out.getCanonicalPath().equals(biosFile.getCanonicalPath());
+                if (same || copyFileContents(out, biosFile)) {
+                    log(getString(R.string.str_log_file_saved_bios));
+                } else {
                     log(getString(R.string.str_log_warn_copy_failed));
                 }
+            } else if (!"bios.bin".equals(outputName)) {
+                log(getString(R.string.str_log_file_also_avail, outputName));
             }
-
-            log(getString(R.string.str_log_file_saved_bios));
-            if (!safeFileName.isEmpty() && !safeFileName.equals("bios.bin")) {
-                log(getString(R.string.str_log_file_also_avail, safeFileName));
-            }
-
-            SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
-            editor.putString(KEY_BIOS_SOURCE, "Importado: " + fileName + " (" + sizeStr + ")");
-            editor.putString(KEY_LAST_READ_FILE, "bios.bin");
-            editor.apply();
+            return outputName;
         } catch (Exception e) {
             log(getString(R.string.str_log_err_copy_storage, e.getMessage()));
+            if (outFile != null && outFile.exists()) {
+                // No dejar archivos parciales si falló la copia/importación.
+                outFile.delete();
+            }
+            return null;
+        }
+    }
+
+    private String sanitizeWorkspaceName(String name) {
+        String safe = name == null ? "" : name.replaceAll("[^a-zA-Z0-9_\\-\\.]", "_");
+        if (safe.isEmpty() || ".".equals(safe) || "..".equals(safe)) {
+            safe = "rom.bin";
+        }
+        if (safe.startsWith(".")) {
+            safe = "rom" + safe;
+        }
+        if (safe.equalsIgnoreCase("usr") || safe.equalsIgnoreCase("fake_root")
+                || safe.equalsIgnoreCase("lib") || safe.equalsIgnoreCase("bin")) {
+            safe = "_" + safe;
+        }
+        return safe;
+    }
+
+    private boolean copyFileContents(File source, File destination) {
+        try (InputStream in = new FileInputStream(source);
+             OutputStream out = new FileOutputStream(destination)) {
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            out.flush();
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo copiar " + source.getName() + " -> " + destination.getName(), e);
+            return false;
         }
     }
 
@@ -1141,6 +1282,11 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 log(getString(R.string.str_log_no_temp_files));
             }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            updateActiveFileUI();
+        } else {
+            runOnUiThread(this::updateActiveFileUI);
         }
     }
 
@@ -1239,18 +1385,21 @@ public class MainActivity extends AppCompatActivity {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(vistaPrincipal, (v, windowInsets) -> {
             androidx.core.graphics.Insets barras;
             androidx.core.graphics.Insets recorte;
+            androidx.core.graphics.Insets ime;
             try {
                 barras = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
                 recorte = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+                ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
             } catch (Throwable t) {
                 barras = androidx.core.graphics.Insets.NONE;
                 recorte = androidx.core.graphics.Insets.NONE;
+                ime = androidx.core.graphics.Insets.NONE;
             }
             v.setPadding(
                     Math.max(barras.left, recorte.left),
                     barras.top,
                     Math.max(barras.right, recorte.right),
-                    barras.bottom);
+                    Math.max(Math.max(barras.bottom, recorte.bottom), ime.bottom));
             return windowInsets;
         });
     }
@@ -1335,41 +1484,58 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
     }
 
-    private void abortFlashromProcess() {
-        flashromExecutor.abort();
+    private void executeCustomFlashromCommand(String rawCommand) {
+        if (rawCommand == null) {
+            return;
+        }
+        String[] parts = TerminalExecutor.splitCommandLine(rawCommand.trim());
+        if (parts.length == 0 || !("flashrom".equals(parts[0])
+                || "./flashrom".equals(parts[0]) || "flashrom_bin".equals(parts[0]))) {
+            log(getString(R.string.str_err_missing_flashrom_prefix));
+            return;
+        }
+        String[] args = Arrays.copyOfRange(parts, 1, parts.length);
+        executeCustomFlashromArgs(args, getFilesDir());
     }
 
-    private void executeCustomFlashromCommand(String rawCommand) {
+    /**
+     * Ejecuta argumentos arbitrarios de flashrom (sin el prefijo "flashrom").
+     * Las rutas relativas de archivos se resuelven contra {@code workDir}, que
+     * es el directorio actual de la terminal interactiva.
+     */
+    private void executeCustomFlashromArgs(String[] args, File workDir) {
         if (flashromExecutor.isRunning()) {
             log(getString(R.string.str_err_flashrom_running));
             return;
         }
-
-        String[] args = rawCommand.split("\\s+");
-        if (args.length == 0 || !("flashrom".equals(args[0]) || "./flashrom".equals(args[0]))) {
-            log(getString(R.string.str_err_missing_flashrom_prefix));
-            return;
+        if (args == null) {
+            args = new String[0];
         }
-        args = Arrays.copyOfRange(args, 1, args.length);
-        for (int i = 0; i < args.length; i++) {
-            if ("-r".equals(args[i])) {
-                clearTransientRomState(false);
-                break;
-            }
+        args = expandFlashromPaths(args);
+        if (hasReadToBiosArg(args)) {
+            clearTransientRomState(false);
         }
 
         // ── Programadores seriales: si el comando usa "-p serprog/buspirate_spi/spidriver"
         // activar puente PTY↔USB ──
         String detectedSerialProg = null;
+        String detectedProgBase = null;
         for (int i = 0; i < args.length; i++) {
             if ("-p".equals(args[i]) && i + 1 < args.length) {
                 String pVal = args[i + 1];
+                int colon = pVal.indexOf(':');
+                detectedProgBase = (colon > 0) ? pVal.substring(0, colon) : pVal;
                 if (pVal.startsWith("serprog") || pVal.startsWith("buspirate_spi") || pVal.startsWith("spidriver")) {
-                    int colon = pVal.indexOf(':');
-                    detectedSerialProg = (colon > 0) ? pVal.substring(0, colon) : pVal;
+                    detectedSerialProg = detectedProgBase;
                 }
                 break;
             }
+        }
+        // Un programador USB directo no debe ejecutarse con el puente PTY abierto.
+        if (detectedSerialProg == null && detectedProgBase != null
+                && !detectedProgBase.startsWith("dummy")
+                && !UsbController.isLocalProgrammer(detectedProgBase)) {
+            usbController.closePtyBridge();
         }
 
         if (detectedSerialProg != null && usbController.getPtyBridge() != null && usbController.getPtyBridge().isOpen()) {
@@ -1387,7 +1553,8 @@ public class MainActivity extends AppCompatActivity {
             final String bareProgName = detectedSerialProg;
             List<String> argList = new ArrayList<>();
             for (int i = 0; i < args.length; i++) {
-                if ("-p".equals(args[i]) && i + 1 < args.length && (bareProgName.equals(args[i + 1]) || args[i + 1].startsWith(bareProgName + ":"))) {
+                if ("-p".equals(args[i]) && i + 1 < args.length
+                        && (bareProgName.equals(args[i + 1]) || args[i + 1].startsWith(bareProgName + ":"))) {
                     argList.add("-p");
                     argList.add(usbController.buildPtyProgrammerParam(bareProgName));
                     i++;
@@ -1398,8 +1565,6 @@ public class MainActivity extends AppCompatActivity {
             args = argList.toArray(new String[0]);
         }
 
-
-
         File preferredFlashromBin = new File(getFilesDir(), "usr/sbin/flashrom");
         if (!preferredFlashromBin.exists()) {
             log(getString(R.string.str_log_warn_fallback_jnilibs));
@@ -1409,14 +1574,81 @@ public class MainActivity extends AppCompatActivity {
             log(getString(R.string.str_err_critical_flashrom_missing, preferredFlashromBin.getAbsolutePath()));
             return;
         }
+        File operationDir = (workDir != null && workDir.isDirectory()) ? workDir : getFilesDir();
+        operationWorkingDir = operationDir;
+        flashromNotificationText = describeFlashromOperation(args);
         log("$ flashrom " + android.text.TextUtils.join(" ", args));
+        // Arrancar el servicio en primer plano mientras la app aún es visible;
+        // la notificación persistente evita que Android mate el proceso nativo.
+        FlashromOperationService.start(this, flashromNotificationText);
 
         flashromExecutor.execute(preferredFlashromBin, args, usbController.getCurrentFd(),
                 UsbController.needsPtyBridge(detectedSerialProg != null ? detectedSerialProg : ""),
-                detectedSerialProg != null ? detectedSerialProg : "");
+                detectedSerialProg != null ? detectedSerialProg : "", operationDir);
+    }
+
+    private String describeFlashromOperation(String[] args) {
+        if (args != null) {
+            for (String arg : args) {
+                if ("-r".equals(arg) || "--read".equals(arg)
+                        || "-x".equals(arg) || "--extract".equals(arg)) {
+                    return getString(R.string.flashrom_notification_reading);
+                }
+                if ("-w".equals(arg) || "--write".equals(arg)) {
+                    return getString(R.string.flashrom_notification_writing);
+                }
+                if ("-v".equals(arg) || "--verify".equals(arg)) {
+                    return getString(R.string.flashrom_notification_verifying);
+                }
+                if ("--erase".equals(arg) || "-E".equals(arg)) {
+                    return getString(R.string.flashrom_notification_erasing);
+                }
+            }
+        }
+        return getString(R.string.flashrom_notification_running);
+    }
+
+    private boolean hasReadToBiosArg(String[] args) {
+        if (args == null) {
+            return false;
+        }
+        String biosAbsolute = new File(getFilesDir(), "bios.bin").getAbsolutePath();
+        for (int i = 0; i + 1 < args.length; i++) {
+            if (("-r".equals(args[i]) || "--read".equals(args[i]))
+                    && ("bios.bin".equals(args[i + 1]) || biosAbsolute.equals(args[i + 1]))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * La terminal usa ~ como raíz del espacio de trabajo. flashrom no expande
+     * el tilde por sí mismo, así que convertimos los argumentos ~/... a rutas
+     * absolutas antes de lanzarlo.
+     */
+    private String[] expandFlashromPaths(String[] args) {
+        if (args == null) {
+            return new String[0];
+        }
+        String[] expanded = Arrays.copyOf(args, args.length);
+        for (int i = 0; i < expanded.length; i++) {
+            String arg = expanded[i];
+            if (arg == null) continue;
+            if ("~".equals(arg)) {
+                expanded[i] = getFilesDir().getAbsolutePath();
+            } else if (arg.startsWith("~/")) {
+                expanded[i] = new File(getFilesDir(), arg.substring(2)).getAbsolutePath();
+            }
+        }
+        return expanded;
     }
 
     private void executeFlashromTask(String... args) {
+        executeFlashromTaskInDir(getFilesDir(), args);
+    }
+
+    private void executeFlashromTaskInDir(File workDir, String... args) {
         if (flashromExecutor.isRunning()) {
             log(getString(R.string.str_err_flashrom_running));
             return;
@@ -1428,11 +1660,9 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        for (int i = 0; i < args.length; i++) {
-            if ("-r".equals(args[i])) {
-                clearTransientRomState(false);
-                break;
-            }
+        args = expandFlashromPaths(args);
+        if (hasReadToBiosArg(args)) {
+            clearTransientRomState(false);
         }
 
         String[] effectiveArgs = Arrays.copyOf(args, args.length);
@@ -1442,8 +1672,9 @@ public class MainActivity extends AppCompatActivity {
             effectiveArgs = FlashromExecutor.withChipArgument(effectiveArgs, selectedChip);
         }
 
-        // Aplicar la frecuencia SPI solo a los comandos generados por la GUI.
-        // Los comandos escritos en la consola no pasan por executeFlashromTask().
+        // Aplicar la frecuencia SPI solo a los comandos generados por la GUI
+        // y a los atajos de la terminal (los comandos "flashrom ..." escritos
+        // manualmente no pasan por aquí).
         String spiSpeed = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getString(SpiSpeed.PREF_KEY, SpiSpeed.DEFAULT);
         for (int i = 0; i < effectiveArgs.length - 1; i++) {
@@ -1485,27 +1716,32 @@ public class MainActivity extends AppCompatActivity {
         log("$ flashrom " + android.text.TextUtils.join(" ", effectiveArgs));
 
         // Configurar si saltar verificación en escritura
-        String opLabel = "";
         boolean isLongOp = false;
         for (String arg : resolvedArgs) {
-            if ("-w".equals(arg)) {
-                opLabel = getString(R.string.str_log_writing_flash_op);
-            }
-            if ("-r".equals(arg) || "-w".equals(arg) || "-v".equals(arg) || "-E".equals(arg) || "--erase".equals(arg)) {
+            if ("-r".equals(arg) || "--read".equals(arg)
+                    || "-w".equals(arg) || "--write".equals(arg)
+                    || "-v".equals(arg) || "--verify".equals(arg)
+                    || "-x".equals(arg) || "--extract".equals(arg)
+                    || "-E".equals(arg) || "--erase".equals(arg)) {
                 isLongOp = true;
+                break;
             }
         }
-        
+
         List<String> finalArgsList = new ArrayList<>(Arrays.asList(applyVerifyWritePreference(resolvedArgs)));
-        
+
         if (isLongOp && !finalArgsList.contains("--progress")) {
             finalArgsList.add("--progress");
         }
-        
+
         resolvedArgs = finalArgsList.toArray(new String[0]);
+        File operationDir = (workDir != null && workDir.isDirectory()) ? workDir : getFilesDir();
+        operationWorkingDir = operationDir;
+        flashromNotificationText = describeFlashromOperation(resolvedArgs);
+        FlashromOperationService.start(this, flashromNotificationText);
 
         flashromExecutor.execute(preferredFlashromBin, resolvedArgs, usbController.getCurrentFd(),
-                UsbController.needsPtyBridge(selectedProgrammer), selectedProgrammer);
+                UsbController.needsPtyBridge(selectedProgrammer), selectedProgrammer, operationDir);
     }
 
     /**
@@ -1615,25 +1851,917 @@ public class MainActivity extends AppCompatActivity {
         tvLog.setTextIsSelectable(true);
         tvLog.setLongClickable(true);
         tvLog.setOnLongClickListener(v -> {
-            String logs = tvLog.getText() == null ? "" : tvLog.getText().toString();
-            if (logs.trim().isEmpty()) {
-                android.widget.Toast
-                        .makeText(this, R.string.str_no_log_to_copy, android.widget.Toast.LENGTH_SHORT)
-                        .show();
-                return true;
-            }
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (clipboard == null) {
-                android.widget.Toast
-                        .makeText(this, R.string.str_clipboard_error, android.widget.Toast.LENGTH_SHORT)
-                        .show();
-                return true;
-            }
-            clipboard.setPrimaryClip(ClipData.newPlainText("flash_spi_tool_logs", logs));
-            android.widget.Toast.makeText(this, R.string.str_logs_copied, android.widget.Toast.LENGTH_SHORT)
-                    .show();
+            copyLogToClipboard();
             return true;
         });
+    }
+
+    private void copyLogToClipboard() {
+        String logs = tvLog == null || tvLog.getText() == null ? "" : tvLog.getText().toString();
+        if (logs.trim().isEmpty()) {
+            Toast.makeText(this, R.string.str_no_log_to_copy, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            Toast.makeText(this, R.string.str_clipboard_error, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("flash_spi_tool_logs", logs));
+        Toast.makeText(this, R.string.str_logs_copied, Toast.LENGTH_SHORT).show();
+    }
+
+    private void setupTerminalControls() {
+        terminalExecutor = new TerminalExecutor(this, new TerminalExecutor.Callback() {
+            @Override
+            public void onOutput(String text) {
+                logRaw(text);
+            }
+
+            @Override
+            public void onClearRequested() {
+                clearTerminalOutput();
+            }
+
+            @Override
+            public void onWorkingDirectoryChanged(File dir) {
+                updateTerminalPrompt();
+            }
+
+            @Override
+            public void onFlashromCommand(String[] tokens, File workingDir) {
+                handleTerminalFlashromCommand(tokens, workingDir);
+            }
+
+            @Override
+            public void onCommandFinished(int exitCode) {
+                updateActiveFileUI();
+            }
+
+            @Override
+            public void onShellCommandStarted() {
+                if (btnAbort != null) btnAbort.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onShellCommandFinished() {
+                if (btnAbort != null && (flashromExecutor == null || !flashromExecutor.isRunning())) {
+                    btnAbort.setVisibility(View.GONE);
+                }
+            }
+        });
+
+        if (btnAbort != null) {
+            btnAbort.setOnClickListener(v -> {
+                FlashromOperationService.stop(getApplicationContext());
+                if (terminalExecutor != null) {
+                    terminalExecutor.abortCurrentCommand();
+                }
+                flashromExecutor.abort();
+            });
+        }
+        if (btnSend != null) btnSend.setOnClickListener(v -> submitTerminalCommand());
+        if (btnToggleControls != null) {
+            btnToggleControls.setOnClickListener(v -> toggleControlsVisibility());
+        }
+        if (etCommand != null) {
+            etCommand.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE
+                        || (event != null && event.getAction() == KeyEvent.ACTION_DOWN
+                        && event.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
+                    submitTerminalCommand();
+                    return true;
+                }
+                return false;
+            });
+            etCommand.setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        navigateHistory(-1);
+                        return true;
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        navigateHistory(1);
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+        if (btnHistoryPrev != null) btnHistoryPrev.setOnClickListener(v -> navigateHistory(-1));
+        if (btnHistoryNext != null) btnHistoryNext.setOnClickListener(v -> navigateHistory(1));
+        if (btnArrowLeft != null) btnArrowLeft.setOnClickListener(v -> moveTerminalCursor(-1));
+        if (btnArrowRight != null) btnArrowRight.setOnClickListener(v -> moveTerminalCursor(1));
+        if (btnTab != null) btnTab.setOnClickListener(v -> performTerminalTab());
+        if (btnDelete != null) btnDelete.setOnClickListener(v -> backspaceTerminal());
+        if (btnPaste != null) btnPaste.setOnClickListener(v -> pasteToTerminal());
+        if (btnCopyLog != null) btnCopyLog.setOnClickListener(v -> copyLogToClipboard());
+        if (btnTerminalClear != null) btnTerminalClear.setOnClickListener(v -> clearTerminalOutput());
+        updateControlsToggleIcon();
+        updateTerminalPrompt();
+    }
+
+    private void updateControlsToggleIcon() {
+        if (btnToggleControls == null || layoutControls == null) return;
+        boolean visible = layoutControls.getVisibility() == View.VISIBLE;
+        btnToggleControls.setImageResource(visible
+                ? R.drawable.ic_controls_collapse : R.drawable.ic_controls_expand);
+        btnToggleControls.setContentDescription(getString(visible
+                ? R.string.terminal_controls_hide : R.string.terminal_controls_show));
+    }
+
+    private void updateTerminalPrompt() {
+        if (tvPrompt == null) return;
+        String path = terminalExecutor != null ? terminalExecutor.getDisplayPath(terminalExecutor.getCurrentDir()) : "~";
+        tvPrompt.setText(path + " " + getString(R.string.terminal_prompt));
+    }
+
+    private void toggleControlsVisibility() {
+        if (layoutControls == null) return;
+        boolean show = layoutControls.getVisibility() != View.VISIBLE;
+        layoutControls.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (scrollControls != null) {
+            scrollControls.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        updateControlsToggleIcon();
+        if (show) {
+            if (etCommand != null) {
+                etCommand.clearFocus();
+                android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.hideSoftInputFromWindow(etCommand.getWindowToken(), 0);
+                }
+            }
+        }
+    }
+
+    private void submitTerminalCommand() {
+        if (etCommand == null || terminalExecutor == null) return;
+        String cmd = etCommand.getText() == null ? "" : etCommand.getText().toString().trim();
+        if (cmd.isEmpty()) {
+            return;
+        }
+        etCommand.setText("");
+        historyIndex = -1;
+        historyDraft = "";
+        String prompt = tvPrompt != null && tvPrompt.getText() != null ? tvPrompt.getText().toString() : "$";
+        log(prompt + " " + cmd);
+        terminalExecutor.execute(cmd);
+    }
+
+    private void navigateHistory(int direction) {
+        if (etCommand == null || terminalExecutor == null) return;
+        List<String> history = terminalExecutor.getHistory();
+        if (history.isEmpty()) {
+            return;
+        }
+        if (historyIndex == -1) {
+            historyIndex = history.size();
+            historyDraft = etCommand.getText() == null ? "" : etCommand.getText().toString();
+        }
+        int newIndex = historyIndex + direction;
+        if (newIndex < 0) {
+            newIndex = 0;
+        }
+        if (newIndex >= history.size()) {
+            historyIndex = -1;
+            etCommand.setText(historyDraft);
+            etCommand.setSelection(etCommand.getText() == null ? 0 : etCommand.getText().length());
+            return;
+        }
+        historyIndex = newIndex;
+        String command = history.get(historyIndex);
+        etCommand.setText(command);
+        etCommand.setSelection(command.length());
+    }
+
+    private void moveTerminalCursor(int delta) {
+        if (etCommand == null) return;
+        int start = Math.max(0, etCommand.getSelectionStart());
+        int end = Math.max(0, etCommand.getSelectionEnd());
+        int newPos;
+        if (start != end) {
+            newPos = delta < 0 ? Math.min(start, end) : Math.max(start, end);
+        } else {
+            newPos = Math.max(0, Math.min(start + delta, etCommand.length()));
+        }
+        etCommand.setSelection(newPos);
+    }
+
+    private void performTerminalTab() {
+        if (etCommand == null) return;
+        int start = Math.max(0, etCommand.getSelectionStart());
+        int end = Math.max(0, etCommand.getSelectionEnd());
+        if (start > end) {
+            int tmp = start;
+            start = end;
+            end = tmp;
+        }
+        etCommand.getText().replace(start, end, "    ");
+    }
+
+    private void backspaceTerminal() {
+        if (etCommand == null) return;
+        int start = Math.max(0, etCommand.getSelectionStart());
+        int end = Math.max(0, etCommand.getSelectionEnd());
+        if (start > end) {
+            int tmp = start;
+            start = end;
+            end = tmp;
+        }
+        if (start != end) {
+            etCommand.getText().delete(start, end);
+        } else if (start > 0) {
+            etCommand.getText().delete(start - 1, start);
+        }
+    }
+
+    private void pasteToTerminal() {
+        if (etCommand == null) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null || !clipboard.hasPrimaryClip() || clipboard.getPrimaryClip() == null
+                || clipboard.getPrimaryClip().getItemCount() == 0) {
+            return;
+        }
+        CharSequence clip = clipboard.getPrimaryClip().getItemAt(0).getText();
+        if (clip == null) return;
+        int start = Math.max(0, etCommand.getSelectionStart());
+        int end = Math.max(0, etCommand.getSelectionEnd());
+        if (start > end) {
+            int tmp = start;
+            start = end;
+            end = tmp;
+        }
+        etCommand.getText().replace(start, end, clip.toString());
+    }
+
+    private void clearTerminalOutput() {
+        logHandler.removeCallbacks(logUpdater);
+        isLogUpdatePending = false;
+        synchronized (consoleLines) {
+            consoleLines.clear();
+            currentLineIndex = -1;
+            cursorAtStartOfLine = false;
+        }
+        if (tvLog != null) {
+            tvLog.setText("");
+        }
+    }
+
+    private void handleTerminalFlashromCommand(String[] tokens, File workingDir) {
+        if (tokens == null || tokens.length == 0) {
+            return;
+        }
+        String cmd = tokens[0].toLowerCase(Locale.US);
+        File workDir = (workingDir != null && workingDir.isDirectory()) ? workingDir : getFilesDir();
+
+        if ("flashrom".equals(cmd) || "./flashrom".equals(cmd) || "flashrom_bin".equals(cmd)) {
+            String[] args = tokens.length > 1 ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
+            if (args.length == 0) {
+                log(getString(R.string.str_log_write_command_help));
+                return;
+            }
+            String raw = android.text.TextUtils.join(" ", args);
+            if (raw.contains("-p") && !raw.contains("dummy")
+                    && !commandUsesLocalProgrammer(raw) && !usbController.isConnected()) {
+                log(getString(R.string.str_log_warn_no_usb));
+                log(getString(R.string.str_log_dummy_ok));
+            }
+            executeCustomFlashromArgs(args, workDir);
+            return;
+        }
+
+        if ("chip".equals(cmd)) {
+            if (tokens.length < 2) {
+                log("[CHIP] " + (selectedChip == null || selectedChip.trim().isEmpty()
+                        ? getString(R.string.str_chip_auto) : selectedChip));
+            } else {
+                setSelectedChip(tokens[1]);
+            }
+            return;
+        }
+
+        if ("programmer".equals(cmd)) {
+            if (tokens.length < 2) {
+                log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
+            } else {
+                selectedProgrammer = tokens[1];
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString(KEY_PROGRAMMER, selectedProgrammer).apply();
+                log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
+                boolean canRun = isDummyProgrammer() || isLocalProgrammer()
+                        || (usbController != null && usbController.isConnected());
+                btnProbe.setEnabled(canRun);
+                btnVerify.setEnabled(canRun);
+                btnRead.setEnabled(canRun);
+                btnWrite.setEnabled(canRun);
+                btnEraseChip.setEnabled(canRun);
+            }
+            return;
+        }
+
+        if ("probe".equals(cmd)) {
+            if (isDummyProgrammer()) {
+                executeMainDummyCommand("");
+            } else {
+                ensureProgrammerThenRun(() -> executeFlashromTaskInDir(workDir, "-p", selectedProgrammer));
+            }
+            return;
+        }
+        if ("erase".equals(cmd)) {
+            if (isDummyProgrammer()) {
+                executeMainDummyCommand("--erase");
+            } else {
+                ensureProgrammerThenRun(() -> executeFlashromTaskInDir(workDir, "-p", selectedProgrammer, "--erase"));
+            }
+            return;
+        }
+        if ("read".equals(cmd) || "write".equals(cmd) || "verify".equals(cmd)) {
+            if (tokens.length < 2) {
+                log(getString(R.string.str_terminal_usage_file, cmd));
+                return;
+            }
+            String file = tokens[1];
+            File resolved = resolveAgainstDir(workDir, file);
+            if (resolved == null) {
+                log(getString(R.string.str_invalid_filename));
+                return;
+            }
+            if (!"read".equals(cmd) && (!resolved.exists() || !resolved.isFile())) {
+                log(getString(R.string.str_log_no_active_file, file));
+                return;
+            }
+            if (isDummyProgrammer()) {
+                String op = "read".equals(cmd) ? "-r" : ("write".equals(cmd) ? "-w" : "-v");
+                executeDummyTerminalOp(op, resolved.getAbsolutePath(), workDir);
+                return;
+            }
+            String op = "read".equals(cmd) ? "-r" : ("write".equals(cmd) ? "-w" : "-v");
+            final String flashromArg = (file.startsWith("~") || file.startsWith("/"))
+                    ? resolved.getAbsolutePath() : file;
+            ensureProgrammerThenRun(() -> executeFlashromTaskInDir(workDir,
+                    "-p", selectedProgrammer, op, flashromArg));
+        }
+    }
+
+    private void executeDummyTerminalOp(String opFlag, String fileArg, File workDir) {
+        String chipName = DUMMY_CHIPS[selectedDummyChipIndex][1];
+        int size = Integer.parseInt(DUMMY_CHIPS[selectedDummyChipIndex][2]);
+        String chipFlag = DUMMY_CHIPS[selectedDummyChipIndex].length > 3 ? DUMMY_CHIPS[selectedDummyChipIndex][3] : null;
+        ensureDummyTestFile(size);
+        String action = opFlag;
+        if (fileArg != null && !fileArg.isEmpty()) {
+            action = action + " " + fileArg;
+        }
+        if ("-w".equals(opFlag) && cbVerifyWrite != null && !cbVerifyWrite.isChecked()) {
+            action = action + " -n";
+            log(getString(R.string.str_log_verify_disabled));
+        }
+        String cmd = buildDummyCmd(chipName, size, chipFlag, action);
+        executeCustomFlashromCommand(cmd);
+    }
+
+    // ── Espacio de trabajo / ROM activa ──────────────────────────────────
+
+    private File resolveWorkspaceFile(String name) {
+        return resolveAgainstDir(getFilesDir(), name);
+    }
+
+    private File resolveAgainstDir(File baseDir, String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return null;
+        }
+        String p = path.trim();
+        File filesDir = getFilesDir();
+        File f;
+        if (p.equals("~")) {
+            f = new File(filesDir.getAbsolutePath());
+        } else if (p.startsWith("~/")) {
+            f = new File(filesDir, p.substring(2));
+        } else if (p.equals("/")) {
+            f = new File(filesDir.getAbsolutePath());
+        } else if (p.equals(filesDir.getAbsolutePath())
+                || p.startsWith(filesDir.getAbsolutePath() + File.separator)) {
+            f = new File(p);
+        } else if (p.startsWith("/")) {
+            f = new File(filesDir, p.substring(1));
+        } else {
+            f = new File(baseDir != null ? baseDir : filesDir, p);
+        }
+        try {
+            String root = filesDir.getCanonicalPath();
+            String target = f.getCanonicalPath();
+            if (!target.equals(root) && !target.startsWith(root + File.separator)) {
+                return null;
+            }
+            return f;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String toWorkspaceRelative(File file) {
+        if (file == null) return null;
+        try {
+            String root = getFilesDir().getCanonicalPath();
+            String target = file.getCanonicalPath();
+            if (target.equals(root)) {
+                return "";
+            }
+            if (target.startsWith(root + File.separator)) {
+                return target.substring(root.length() + 1).replace(File.separatorChar, '/');
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private File requireActiveWorkspaceFile() {
+        File f = resolveWorkspaceFile(lastReadFile);
+        if (f == null || !f.exists() || !f.isFile()) {
+            log(getString(R.string.str_log_no_active_file, lastReadFile));
+            return null;
+        }
+        return f;
+    }
+
+    private void updateActiveFileUI() {
+        if (tvActiveFile == null) {
+            return;
+        }
+        String displayName = (lastReadFile == null || lastReadFile.trim().isEmpty()) ? "bios.bin" : lastReadFile;
+        File active = resolveWorkspaceFile(displayName);
+        if (active != null && active.exists() && active.isFile()) {
+            tvActiveFile.setText(getString(R.string.str_active_file_format, displayName,
+                    TerminalExecutor.formatFileSize(active.length())));
+            tvActiveFile.setTextColor(getColor(R.color.success));
+        } else {
+            tvActiveFile.setText(getString(R.string.str_active_file_format,
+                    displayName, getString(R.string.str_rom_missing)));
+            tvActiveFile.setTextColor(getColor(R.color.error));
+        }
+    }
+
+    private void setActiveFile(String name, boolean announce) {
+        String normalized = "bios.bin";
+        if (name != null && !name.trim().isEmpty()) {
+            String n = name.trim();
+            if (n.startsWith("~/")) {
+                n = n.substring(2);
+            }
+            File f = resolveAgainstDir(getFilesDir(), n);
+            String rel = f != null ? toWorkspaceRelative(f) : null;
+            if (rel != null && !rel.isEmpty()) {
+                normalized = rel;
+            } else if (!n.startsWith("/") && !n.contains("..")) {
+                normalized = n;
+            }
+        }
+        lastReadFile = normalized;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_LAST_READ_FILE, normalized)
+                .apply();
+        updateActiveFileUI();
+        if (announce) {
+            log(getString(R.string.str_rom_selected, normalized));
+        }
+    }
+
+    private boolean isWorkspaceSystemEntry(File root, File f) {
+        String name = f.getName();
+        if (name.startsWith(".")) {
+            return true;
+        }
+        return WorkspaceFiles.isSystemEntry(root, f);
+    }
+
+    private void showMultiFileWizard() {
+        String[] ops = new String[] {
+                getString(R.string.multi_op_read),
+                getString(R.string.multi_op_write),
+                getString(R.string.multi_op_verify),
+                getString(R.string.multi_op_extract)
+        };
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.dialog_multi_file_title)
+                .setItems(ops, (dialog, which) -> showMultiLayoutPicker(which))
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
+    }
+
+    private void collectLayoutFiles(File dir, List<File> out) {
+        if (dir == null || !dir.exists() || !dir.isDirectory() || out.size() >= 300) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        File root = getFilesDir();
+        Arrays.sort(files, (a, b) -> {
+            if (a.isDirectory() && !b.isDirectory()) return -1;
+            if (!a.isDirectory() && b.isDirectory()) return 1;
+            return a.getName().compareToIgnoreCase(b.getName());
+        });
+        for (File f : files) {
+            if (f.getName().startsWith(".")) continue;
+            if (isWorkspaceSystemEntry(root, f)) continue;
+            if (f.isDirectory()) {
+                collectLayoutFiles(f, out);
+            } else {
+                String lower = f.getName().toLowerCase(Locale.US);
+                if (lower.endsWith(".txt") || lower.endsWith(".layout")
+                        || lower.endsWith(".lay") || lower.endsWith(".romlayout")
+                        || lower.endsWith(".conf")) {
+                    out.add(f);
+                }
+            }
+        }
+    }
+
+    private void showMultiLayoutPicker(int operation) {
+        List<File> layouts = new ArrayList<>();
+        collectLayoutFiles(getFilesDir(), layouts);
+        Collections.sort(layouts, (a, b) -> {
+            String ra = toWorkspaceRelative(a);
+            String rb = toWorkspaceRelative(b);
+            return (ra != null ? ra : a.getName()).compareToIgnoreCase(rb != null ? rb : b.getName());
+        });
+        List<String> labels = new ArrayList<>();
+        for (File f : layouts) {
+            String rel = toWorkspaceRelative(f);
+            labels.add((rel != null ? rel : f.getName()) + "  ("
+                    + TerminalExecutor.formatFileSize(f.length()) + ")");
+        }
+        labels.add(getString(R.string.multi_layout_manual));
+        String[] items = labels.toArray(new String[0]);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.multi_select_layout_title)
+                .setItems(items, (dialog, which) -> {
+                    if (which == layouts.size()) {
+                        showMultiLayoutManualPrompt(operation);
+                    } else {
+                        File layout = layouts.get(which);
+                        String rel = toWorkspaceRelative(layout);
+                        if (rel != null && !rel.isEmpty()) {
+                            openMultiRegionDialog(operation, layout, rel);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
+    }
+
+    private void showMultiLayoutManualPrompt(int operation) {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad / 2, pad, pad / 2);
+
+        final EditText input = new EditText(this);
+        input.setHint(R.string.multi_layout_manual_hint);
+        input.setText(R.string.str_default_layout_file);
+        input.setTextColor(getColor(R.color.text_primary));
+        input.setHintTextColor(getColor(R.color.text_secondary));
+        input.setTextSize(14);
+        input.setTypeface(Typeface.MONOSPACE);
+        input.setBackgroundResource(R.drawable.bg_input_field);
+        int padInner = (int) (12 * getResources().getDisplayMetrics().density);
+        input.setPadding(padInner, padInner, padInner, padInner);
+        layout.addView(input);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.multi_layout_manual_title)
+                .setView(layout)
+                .setPositiveButton(R.string.str_ok, (dialog, which) -> {
+                    String name = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (name.startsWith("~/")) name = name.substring(2);
+                    if (name.isEmpty() || name.startsWith("/") || name.contains("..")) {
+                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    File file = resolveAgainstDir(getFilesDir(), name);
+                    if (file == null || !file.exists() || !file.isFile()) {
+                        String msg = getString(R.string.multi_layout_invalid, name);
+                        log(msg);
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String rel = toWorkspaceRelative(file);
+                    if (rel != null && !rel.isEmpty()) {
+                        openMultiRegionDialog(operation, file, rel);
+                    }
+                })
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
+    }
+
+    private void openMultiRegionDialog(int operation, File layoutFile, String layoutRelative) {
+        final List<FlashromLayout.Region> regions;
+        try {
+            regions = FlashromLayout.parse(layoutFile);
+        } catch (Exception e) {
+            String msg = getString(R.string.multi_layout_invalid, e.getMessage());
+            log(msg);
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (operation == MULTI_OP_EXTRACT) {
+            StringBuilder names = new StringBuilder();
+            for (int i = 0; i < regions.size(); i++) {
+                if (i > 0) names.append(", ");
+                names.append(regions.get(i).name);
+            }
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.multi_extract_confirm)
+                    .setMessage(getString(R.string.multi_extract_message,
+                            regions.size(), names.toString()))
+                    .setPositiveButton(R.string.multi_btn_run,
+                            (d, w) -> runMultiRegionOperation(operation, layoutRelative, null))
+                    .setNegativeButton(R.string.str_cancelar, null)
+                    .show();
+            return;
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout rootLayout = new LinearLayout(this);
+        rootLayout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        rootLayout.setPadding(pad, pad / 2, pad, pad / 2);
+        rootLayout.setBackgroundColor(getColor(R.color.surface_dark));
+
+        TextView tvHelp = new TextView(this);
+        tvHelp.setText(R.string.multi_regions_help);
+        tvHelp.setTextColor(getColor(R.color.text_secondary));
+        tvHelp.setTextSize(12);
+        tvHelp.setLineSpacing(0, 1.15f);
+        tvHelp.setPadding(0, 0, 0, (int) (10 * getResources().getDisplayMetrics().density));
+        rootLayout.addView(tvHelp);
+
+        final List<android.widget.CheckBox> checks = new ArrayList<>();
+        final List<EditText> edits = new ArrayList<>();
+        int rowPad = (int) (4 * getResources().getDisplayMetrics().density);
+        for (FlashromLayout.Region region : regions) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, rowPad, 0, rowPad);
+
+            android.widget.CheckBox cb = new android.widget.CheckBox(this);
+            cb.setText(region.name);
+            cb.setTextColor(getColor(R.color.text_primary));
+            cb.setTextSize(12);
+            cb.setTypeface(Typeface.MONOSPACE);
+            cb.setSingleLine(true);
+            cb.setButtonTintList(getColorStateList(R.color.btn_tint_blue));
+
+            EditText et = new EditText(this);
+            et.setHint(R.string.multi_region_file_hint);
+            et.setTextSize(12);
+            et.setTypeface(Typeface.MONOSPACE);
+            et.setSingleLine(true);
+            et.setTextColor(getColor(R.color.secondary));
+            et.setHintTextColor(getColor(R.color.text_secondary));
+            et.setBackgroundResource(R.drawable.bg_input_field);
+            int inner = (int) (8 * getResources().getDisplayMetrics().density);
+            et.setPadding(inner, inner, inner, inner);
+
+            String defaultFile = region.name + ".bin";
+            if (operation == MULTI_OP_READ) {
+                cb.setChecked(true);
+                et.setText(defaultFile);
+            } else {
+                File existing = resolveWorkspaceFile(defaultFile);
+                cb.setChecked(existing != null && existing.isFile());
+                et.setText(defaultFile);
+            }
+
+            row.addView(cb);
+            LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            etLp.setMargins((int) (8 * getResources().getDisplayMetrics().density), 0, 0, 0);
+            row.addView(et, etLp);
+            rootLayout.addView(row);
+            checks.add(cb);
+            edits.add(et);
+        }
+        scroll.addView(rootLayout);
+
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.multi_regions_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.multi_btn_run, null)
+                .setNegativeButton(R.string.str_cancelar, null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button runButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (runButton == null) return;
+            runButton.setOnClickListener(v -> {
+                Map<String, String> regionFiles = new LinkedHashMap<>();
+                for (int i = 0; i < regions.size(); i++) {
+                    if (!checks.get(i).isChecked()) continue;
+                    String regionName = regions.get(i).name;
+                    String name = edits.get(i).getText() == null
+                            ? "" : edits.get(i).getText().toString().trim();
+                    if (name.startsWith("~/")) name = name.substring(2);
+                    if (name.isEmpty() || name.startsWith("/") || name.contains("..")) {
+                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    File file = resolveAgainstDir(getFilesDir(), name);
+                    if (file == null || file.equals(getFilesDir()) || file.isDirectory()
+                            || WorkspaceFiles.isSystemPath(getFilesDir(), file)) {
+                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (operation == MULTI_OP_READ) {
+                        File parent = file.getParentFile();
+                        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                            Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                    } else if (!file.exists() || !file.isFile()) {
+                        String msg = getString(R.string.multi_file_missing, regionName, name);
+                        log(msg);
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String rel = toWorkspaceRelative(file);
+                    if (rel == null || rel.isEmpty()) {
+                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    regionFiles.put(regionName, rel);
+                }
+                if (regionFiles.isEmpty()) {
+                    Toast.makeText(this, R.string.multi_no_regions_selected, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                dialog.dismiss();
+                runMultiRegionOperation(operation, layoutRelative, regionFiles);
+            });
+        });
+        dialog.show();
+    }
+
+    private void runMultiRegionOperation(int operation, String layoutRelative,
+                                         Map<String, String> regionFiles) {
+        String opFlag;
+        switch (operation) {
+            case MULTI_OP_WRITE:
+                opFlag = FlashromLayout.OP_WRITE;
+                break;
+            case MULTI_OP_VERIFY:
+                opFlag = FlashromLayout.OP_VERIFY;
+                break;
+            case MULTI_OP_EXTRACT:
+                opFlag = FlashromLayout.OP_EXTRACT;
+                break;
+            case MULTI_OP_READ:
+            default:
+                opFlag = FlashromLayout.OP_READ;
+                break;
+        }
+        List<String> args = FlashromLayout.buildRegionArgs(
+                selectedProgrammer, layoutRelative, opFlag, regionFiles);
+        ensureProgrammerThenRun(() -> executeFlashromTaskInDir(
+                getFilesDir(), args.toArray(new String[0])));
+    }
+
+    private void showWorkspaceFilesDialog(File dir) {
+        File filesDir = getFilesDir();
+        if (dir == null || !dir.exists() || !dir.isDirectory()) {
+            dir = filesDir;
+        }
+        boolean atWorkspaceRoot = dir.equals(filesDir);
+        try {
+            if (dir.getCanonicalPath().equals(filesDir.getCanonicalPath())) {
+                atWorkspaceRoot = true;
+            } else if (!dir.getCanonicalPath().startsWith(filesDir.getCanonicalPath() + File.separator)) {
+                dir = filesDir;
+                atWorkspaceRoot = true;
+            }
+        } catch (Exception e) {
+            dir = filesDir;
+            atWorkspaceRoot = true;
+        }
+        File[] raw = dir.listFiles();
+        List<File> entries = new ArrayList<>();
+        if (!atWorkspaceRoot && dir.getParentFile() != null) {
+            entries.add(dir.getParentFile()); // ".." al inicio
+        }
+        int parentCount = entries.size();
+        if (raw != null) {
+            Arrays.sort(raw, (a, b) -> {
+                if (a.isDirectory() && !b.isDirectory()) return -1;
+                if (!a.isDirectory() && b.isDirectory()) return 1;
+                return a.getName().compareToIgnoreCase(b.getName());
+            });
+            for (File f : raw) {
+                if (isWorkspaceSystemEntry(filesDir, f)) continue;
+                entries.add(f);
+            }
+        }
+        String[] labels = new String[entries.size()];
+        for (int i = 0; i < entries.size(); i++) {
+            File f = entries.get(i);
+            if (i < parentCount) {
+                labels[i] = "..";
+            } else if (f.isDirectory()) {
+                labels[i] = "[DIR] " + f.getName();
+            } else {
+                labels[i] = f.getName() + "  (" + TerminalExecutor.formatFileSize(f.length()) + ")";
+            }
+        }
+        if (labels.length == 0) {
+            labels = new String[] { "(empty)" };
+        }
+        final File[] finalEntries = entries.toArray(new File[0]);
+        String displayDir = terminalExecutor != null ? terminalExecutor.getDisplayPath(dir) : dir.getName();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.str_workspace_files_title) + "  " + displayDir)
+                .setItems(labels, (dialog, which) -> {
+                    if (which >= finalEntries.length) return;
+                    File selected = finalEntries[which];
+                    if (selected.isDirectory()) {
+                        showWorkspaceFilesDialog(selected);
+                    } else {
+                        String rel = toWorkspaceRelative(selected);
+                        if (rel != null) {
+                            setActiveFile(rel, true);
+                        }
+                    }
+                })
+                .setPositiveButton(R.string.str_btn_read_to_file, (d, w) -> showReadToFileDialog())
+                .setNeutralButton(R.string.str_import_files, (d, w) -> btnImport.performClick())
+                .setNegativeButton(R.string.str_close, null)
+                .show();
+    }
+
+    private void showReadToFileDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad / 2, pad, pad / 2);
+
+        TextView tvMsg = new TextView(this);
+        tvMsg.setText(R.string.str_read_to_file_hint);
+        tvMsg.setTextColor(getColor(R.color.text_secondary));
+        tvMsg.setTextSize(13);
+        tvMsg.setLineSpacing(0, 1.15f);
+        tvMsg.setPadding(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
+        layout.addView(tvMsg);
+
+        final EditText input = new EditText(this);
+        input.setHint(R.string.str_read_to_file_hint);
+        String defaultName = "dump_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new java.util.Date()) + ".bin";
+        input.setText(defaultName);
+        input.setTextColor(getColor(R.color.text_primary));
+        input.setHintTextColor(getColor(R.color.text_secondary));
+        input.setTextSize(14);
+        input.setTypeface(Typeface.MONOSPACE);
+        input.setBackgroundResource(R.drawable.bg_input_field);
+        int padInner = (int) (12 * getResources().getDisplayMetrics().density);
+        input.setPadding(padInner, padInner, padInner, padInner);
+        layout.addView(input);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.str_read_to_file_title)
+                .setView(layout)
+                .setPositiveButton(R.string.str_ok, (dialog, which) -> {
+                    String name = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (name.startsWith("~/")) {
+                        name = name.substring(2);
+                    }
+                    if (name.isEmpty() || name.startsWith("/") || name.contains("..")) {
+                        log(getString(R.string.str_invalid_filename));
+                        return;
+                    }
+                    File target = resolveAgainstDir(getFilesDir(), name);
+                    if (target == null || target.equals(getFilesDir()) || target.isDirectory()
+                            || WorkspaceFiles.isSystemPath(getFilesDir(), target)) {
+                        log(getString(R.string.str_invalid_filename));
+                        return;
+                    }
+                    File parent = target.getParentFile();
+                    if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                        log(getString(R.string.str_invalid_filename));
+                        return;
+                    }
+                    final String outputName = name;
+                    log(getString(R.string.str_log_read_to_file, outputName));
+                    ensureProgrammerThenRun(() -> {
+                        if (isDummyProgrammer()) {
+                            executeDummyTerminalOp("-r", target.getAbsolutePath(), getFilesDir());
+                        } else {
+                            executeFlashromTaskInDir(getFilesDir(), "-p", selectedProgrammer, "-r", outputName);
+                        }
+                    });
+                })
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
     }
 
     private void logRuntimeInfo() {
@@ -1641,6 +2769,7 @@ public class MainActivity extends AppCompatActivity {
         log(getString(R.string.str_log_android_info, Build.VERSION.RELEASE, Build.VERSION.SDK_INT));
         log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
         log(getString(R.string.str_log_connect_help));
+        log(getString(R.string.terminal_welcome));
     }
 
     // Función de soporte para limpiar directorios defectuosos guardados por el
@@ -1745,14 +2874,20 @@ public class MainActivity extends AppCompatActivity {
         if (id == R.id.action_pro_status) {
             ProAccessDialog.show(this, mostrarPublicidad, billingManager, proPassManager, this::actualizarEstadoProUI);
             return true;
+        } else if (id == R.id.action_workspace_files) {
+            showWorkspaceFilesDialog(getFilesDir());
+            return true;
+        } else if (id == R.id.action_multi_file) {
+            showMultiFileWizard();
+            return true;
         } else if (id == R.id.action_emergency_rollback) {
-            handleProFeature("Rollback de Emergencia", this::showEmergencyRollbackDialog);
+            handleProFeature(getString(R.string.menu_emergency_rollback), this::showEmergencyRollbackDialog);
             return true;
         } else if (id == R.id.action_unlock_status_registers) {
-            handleProFeature("Desbloqueo de Registros SPI", this::showUnlockStatusRegistersDialog);
+            handleProFeature(getString(R.string.menu_unlock_status_registers), this::showUnlockStatusRegistersDialog);
             return true;
         } else if (id == R.id.action_quad_enable) {
-            handleProFeature("Quad Enable (Bit QE)", this::showQuadEnableDialog);
+            handleProFeature(getString(R.string.menu_quad_enable), this::showQuadEnableDialog);
             return true;
         } else if (id == R.id.action_verify_integrity) {
             handleProFeature(getString(R.string.menu_verify_integrity), this::showIntegrityDialog);
@@ -1846,7 +2981,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_emergency_rollback_title);
         builder.setMessage(getString(R.string.str_dialog_emergency_rollback_msg,
                 latest.getFile().getName(),
@@ -1878,7 +3013,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showUnlockStatusRegistersDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_unlock_sr_title);
         builder.setMessage(R.string.str_dialog_unlock_sr_msg);
 
@@ -1897,7 +3032,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showQuadEnableDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_quad_enable_title);
         builder.setMessage(R.string.str_dialog_quad_enable_msg);
 
@@ -1941,14 +3076,14 @@ public class MainActivity extends AppCompatActivity {
             final String clipText = IntegrityManager.getClipboardText(this);
             final IntegrityManager.ClipboardMatchResult matchResult = IntegrityManager.checkClipboardMatch(clipText, hashes);
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
             builder.setTitle(R.string.str_dialog_integrity_title);
 
             ScrollView sv = new ScrollView(this);
             LinearLayout layout = new LinearLayout(this);
             layout.setOrientation(LinearLayout.VERTICAL);
             layout.setPadding(36, 20, 36, 16);
-            layout.setBackgroundColor(0xFF1E1E2C);
+            layout.setBackgroundColor(getColor(R.color.surface_dark));
 
             // Insignia de coincidencia con portapapeles
             TextView tvBadge = new TextView(this);
@@ -1956,16 +3091,16 @@ public class MainActivity extends AppCompatActivity {
             tvBadge.setTypeface(null, Typeface.BOLD);
             tvBadge.setPadding(16, 12, 16, 12);
             if (matchResult.isMatched()) {
-                tvBadge.setBackgroundColor(0xFF1B5E20);
-                tvBadge.setTextColor(0xFF00E676);
+                tvBadge.setBackgroundColor(getColor(R.color.success_bg));
+                tvBadge.setTextColor(getColor(R.color.success));
                 tvBadge.setText(getString(R.string.str_integrity_match_success, matchResult.getMatchedAlgorithm()));
             } else if (matchResult.hasClipboardHash()) {
-                tvBadge.setBackgroundColor(0xFFB71C1C);
-                tvBadge.setTextColor(0xFFFF5252);
+                tvBadge.setBackgroundColor(getColor(R.color.error_bg));
+                tvBadge.setTextColor(getColor(R.color.error));
                 tvBadge.setText(R.string.str_integrity_mismatch_warning);
             } else {
-                tvBadge.setBackgroundColor(0xFF263238);
-                tvBadge.setTextColor(0xFF90A4AE);
+                tvBadge.setBackgroundColor(getColor(R.color.neutral_bg));
+                tvBadge.setTextColor(getColor(R.color.text_secondary));
                 tvBadge.setText(R.string.str_integrity_no_clipboard_hash);
             }
             layout.addView(tvBadge);
@@ -1973,7 +3108,7 @@ public class MainActivity extends AppCompatActivity {
             TextView tvHashes = new TextView(this);
             tvHashes.setTextSize(12);
             tvHashes.setTypeface(Typeface.MONOSPACE);
-            tvHashes.setTextColor(0xFFECEFF1);
+            tvHashes.setTextColor(getColor(R.color.text_primary));
             tvHashes.setPadding(0, 16, 0, 16);
             tvHashes.setTextIsSelectable(true);
             tvHashes.setText(hashes.formatSummary());
@@ -2048,10 +3183,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showAboutDialog() {
-        TextView aboutText = new TextView(this);
-        int padding = (int) (24 * getResources().getDisplayMetrics().density);
-        aboutText.setPadding(padding, padding, padding, padding / 2);
-        // Permitir que el texto tome el color por defecto (adapta al Dark theme)
+        View aboutView = getLayoutInflater().inflate(R.layout.dialog_about, null);
+        TextView tvVersion = aboutView.findViewById(R.id.tvAboutVersion);
+        tvVersion.setText(getString(R.string.str_about_version,
+                com.diamon.curso.BuildConfig.VERSION_NAME,
+                com.diamon.curso.BuildConfig.VERSION_CODE));
+
+        TextView aboutText = aboutView.findViewById(R.id.tvAboutContent);
         aboutText.setMovementMethod(LinkMovementMethod.getInstance());
         String aboutHtml = getString(R.string.str_about_html);
 
@@ -2063,12 +3201,8 @@ public class MainActivity extends AppCompatActivity {
             aboutText.setText(text);
         }
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(aboutText);
-
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.str_acerca_de)
-                .setView(scroll)
+        new MaterialAlertDialogBuilder(this)
+                .setView(aboutView)
                 .setPositiveButton(R.string.str_close, null)
                 .show();
     }
@@ -2084,11 +3218,11 @@ public class MainActivity extends AppCompatActivity {
                 getString(R.string.str_pinout_lpc_bus)
         };
 
-        new android.app.AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.str_pinouts_de_hard)
                 .setItems(pinoutOptions, (dialog, which) -> {
                     android.widget.ImageView iv = new android.widget.ImageView(this);
-                    iv.setBackgroundColor(0xFF1B1E2B);
+                    iv.setBackgroundColor(getColor(R.color.surface_dark));
                     int pad = (int) (8 * getResources().getDisplayMetrics().density);
                     iv.setPadding(pad, pad, pad, pad);
                     String title = pinoutOptions[which];
@@ -2117,7 +3251,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     ScrollView scroll = new ScrollView(this);
                     scroll.addView(iv);
-                    new android.app.AlertDialog.Builder(this)
+                    new MaterialAlertDialogBuilder(this)
                             .setTitle(title)
                             .setView(scroll)
                             .setPositiveButton(R.string.str_close, null)
@@ -2186,7 +3320,7 @@ public class MainActivity extends AppCompatActivity {
                 getString(R.string.str_dummy_opt_info)
         };
 
-        new android.app.AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.str_dummy_test_mode)
                 .setItems(testOptions, (dialog, which) -> {
                     String chipName = DUMMY_CHIPS[selectedDummyChipIndex][1];
@@ -2244,7 +3378,7 @@ public class MainActivity extends AppCompatActivity {
             labels[i] = DUMMY_CHIPS[i][0];
         }
 
-        new android.app.AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.str_dummy_chip_emulate)
                 .setItems(labels, (dialog, which) -> {
                     selectedDummyChipIndex = which;
@@ -2265,7 +3399,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showDummyChipInfo() {
-        new android.app.AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.str_dummy_info_title)
                 .setMessage(R.string.str_dummy_info_msg)
                 .setPositiveButton(R.string.str_close, null)
@@ -2296,11 +3430,11 @@ public class MainActivity extends AppCompatActivity {
         if (tvSelectedChip == null) return;
         if (selectedChip == null || selectedChip.trim().isEmpty()) {
             tvSelectedChip.setText(R.string.str_chip_auto);
-            tvSelectedChip.setTextColor(0xFF80D8FF);
+            tvSelectedChip.setTextColor(getColor(R.color.secondary));
             if (btnClearChip != null) btnClearChip.setVisibility(View.GONE);
         } else {
             tvSelectedChip.setText(selectedChip.trim());
-            tvSelectedChip.setTextColor(0xFF69F0AE);
+            tvSelectedChip.setTextColor(getColor(R.color.success));
             if (btnClearChip != null) btnClearChip.setVisibility(View.VISIBLE);
         }
     }
@@ -2326,53 +3460,74 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showChipSelectionDialog() {
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_set_chip_title);
 
+        int density = (int) getResources().getDisplayMetrics().density;
+        int pad = 18 * density;
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (18 * getResources().getDisplayMetrics().density);
         layout.setPadding(pad, pad / 2, pad, pad / 2);
 
         TextView tvMsg = new TextView(this);
         tvMsg.setText(R.string.str_dialog_set_chip_msg);
-        tvMsg.setTextColor(0xFFB0BEC5);
-        tvMsg.setTextSize(14);
-        tvMsg.setPadding(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
+        tvMsg.setTextColor(getColor(R.color.text_secondary));
+        tvMsg.setTextSize(13);
+        tvMsg.setLineSpacing(2f * density, 1f);
+        tvMsg.setPadding(0, 0, 0, 10 * density);
         layout.addView(tvMsg);
 
         final EditText input = new EditText(this);
         input.setHint(R.string.str_chip_model_hint);
         input.setText(selectedChip);
-        input.setTextColor(0xFFFFFFFF);
-        input.setHintTextColor(0xFF757575);
-        input.setBackgroundColor(0xFF1B1E2B);
-        int padInner = (int) (10 * getResources().getDisplayMetrics().density);
+        input.setTextColor(getColor(R.color.text_primary));
+        input.setHintTextColor(getColor(R.color.text_secondary));
+        input.setTextSize(16);
+        input.setTypeface(Typeface.MONOSPACE);
+        input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        input.setBackgroundResource(R.drawable.bg_input_field);
+        int padInner = 12 * density;
         input.setPadding(padInner, padInner, padInner, padInner);
         layout.addView(input);
 
-        if (!lastDetectedChips.isEmpty()) {
-            TextView tvDetected = new TextView(this);
-            tvDetected.setText(R.string.str_detected_chips_label);
-            tvDetected.setTextColor(0xFF90CAF9);
-            tvDetected.setTextSize(13);
-            tvDetected.setPadding(0, (int) (12 * getResources().getDisplayMetrics().density), 0, (int) (4 * getResources().getDisplayMetrics().density));
-            layout.addView(tvDetected);
+        TextView tvDetected = new TextView(this);
+        tvDetected.setText(R.string.str_detected_chips_label);
+        tvDetected.setTextColor(getColor(R.color.secondary));
+        tvDetected.setTextSize(12);
+        tvDetected.setTypeface(null, Typeface.BOLD);
+        tvDetected.setPadding(0, 14 * density, 0, 6 * density);
+        layout.addView(tvDetected);
 
-            for (String chip : lastDetectedChips) {
-                Button btnChip = new Button(this, null, android.R.attr.borderlessButtonStyle);
-                btnChip.setText("• " + chip);
-                btnChip.setTextColor(0xFF69F0AE);
-                btnChip.setTextSize(13);
-                btnChip.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-                btnChip.setOnClickListener(v -> input.setText(chip));
-                layout.addView(btnChip);
-            }
+        // Opción rápida para volver a detección automática
+        com.google.android.material.button.MaterialButton autoBtn =
+                createChipPillButton(getString(R.string.str_chip_auto), true);
+        autoBtn.setOnClickListener(v -> {
+            input.setText("");
+            input.setSelection(0);
+        });
+        LinearLayout.LayoutParams autoLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        autoLp.bottomMargin = 4 * density;
+        layout.addView(autoBtn, autoLp);
+
+        for (String chip : lastDetectedChips) {
+            com.google.android.material.button.MaterialButton chipBtn =
+                    createChipPillButton(chip, false);
+            chipBtn.setOnClickListener(v -> {
+                input.setText(chip);
+                input.setSelection(input.getText().length());
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = 4 * density;
+            layout.addView(chipBtn, lp);
         }
 
         builder.setView(layout);
-
-        builder.setPositiveButton(R.string.str_guardar_configu, (dialog, which) -> {
+        builder.setPositiveButton(R.string.str_chip_dialog_save, (dialog, which) -> {
             String entered = input.getText() == null ? "" : input.getText().toString().trim();
             setSelectedChip(entered);
         });
@@ -2385,8 +3540,33 @@ public class MainActivity extends AppCompatActivity {
         builder.show();
     }
 
+    private com.google.android.material.button.MaterialButton createChipPillButton(
+            String text, boolean accent) {
+        int density = (int) getResources().getDisplayMetrics().density;
+        com.google.android.material.button.MaterialButton button =
+                new com.google.android.material.button.MaterialButton(this);
+        button.setText(text);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setTextColor(accent ? getColor(R.color.secondary) : getColor(R.color.text_primary));
+        button.setTypeface(Typeface.MONOSPACE);
+        button.setCornerRadius(15 * density);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                accent ? getColor(R.color.neutral_bg) : getColor(R.color.surface_input)));
+        button.setStrokeColor(android.content.res.ColorStateList.valueOf(
+                accent ? getColor(R.color.secondary_variant) : getColor(R.color.stroke_subtle)));
+        button.setStrokeWidth(density);
+        button.setInsetTop(0);
+        button.setInsetBottom(0);
+        button.setMinHeight(0);
+        button.setMinimumHeight(34 * density);
+        button.setPadding(16 * density, 0, 16 * density, 0);
+        button.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        return button;
+    }
+
     private void showCustomChipInputDialog(String[] pendingArgs) {
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_set_chip_title);
 
         LinearLayout layout = new LinearLayout(this);
@@ -2396,17 +3576,20 @@ public class MainActivity extends AppCompatActivity {
 
         TextView tvMsg = new TextView(this);
         tvMsg.setText(R.string.str_dialog_set_chip_msg);
-        tvMsg.setTextColor(0xFFB0BEC5);
-        tvMsg.setTextSize(14);
+        tvMsg.setTextColor(getColor(R.color.text_secondary));
+        tvMsg.setTextSize(13);
         tvMsg.setPadding(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
         layout.addView(tvMsg);
 
         final EditText input = new EditText(this);
         input.setHint(R.string.str_chip_model_hint);
-        input.setTextColor(0xFFFFFFFF);
-        input.setHintTextColor(0xFF757575);
-        input.setBackgroundColor(0xFF1B1E2B);
-        int padInner = (int) (10 * getResources().getDisplayMetrics().density);
+        input.setTextColor(getColor(R.color.text_primary));
+        input.setHintTextColor(getColor(R.color.text_secondary));
+        input.setTextSize(16);
+        input.setTypeface(Typeface.MONOSPACE);
+        input.setSingleLine(true);
+        input.setBackgroundResource(R.drawable.bg_input_field);
+        int padInner = (int) (12 * getResources().getDisplayMetrics().density);
         input.setPadding(padInner, padInner, padInner, padInner);
         layout.addView(input);
 
@@ -2427,7 +3610,9 @@ public class MainActivity extends AppCompatActivity {
         if (args == null || args.length == 0 || chip == null || chip.trim().isEmpty()) {
             return;
         }
-        executeFlashromTask(FlashromExecutor.withChipArgument(args, chip));
+        File workDir = operationWorkingDir;
+        executeFlashromTaskInDir(workDir != null && workDir.isDirectory() ? workDir : getFilesDir(),
+                FlashromExecutor.withChipArgument(args, chip));
     }
 
     private void releaseWakeLockAndScreenOn() {
@@ -2455,7 +3640,11 @@ public class MainActivity extends AppCompatActivity {
         if (billingManager != null) {
             billingManager.destroy();
         }
+        if (terminalExecutor != null) {
+            terminalExecutor.destroy();
+        }
         if (flashromExecutor == null || !flashromExecutor.isRunning()) {
+            FlashromOperationService.stop(getApplicationContext());
             if (usbController != null) {
                 usbController.disconnectDevice();
                 usbController.unregisterReceiver();

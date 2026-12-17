@@ -15,18 +15,18 @@ import com.diamon.curso.R;
 public class PinoutView {
 
     // Paleta de colores del tema oscuro de la app
-    private static final int COL_BG = 0xFF1B1E2B;
-    private static final int COL_PANEL = 0xFF252A3C;
-    private static final int COL_BORDE = 0xFF546E7A;
-    private static final int COL_LINEA = 0xFF78909C;
-    private static final int COL_TITULO = 0xFFCFD8DC;
-    private static final int COL_LABEL = 0xFFB0BEC5;
-    private static final int COL_PIN_NUM = 0xFF80CBC4;
-    private static final int COL_AVISO = 0xFFFF7043;
-    private static final int COL_VCC = 0xFFEF5350;
-    private static final int COL_GND = 0xFF78909C;
-    private static final int COL_SPI = 0xFF66BB6A;
-    private static final int COL_CHIP = 0xFF1565C0;
+    private static final int COL_BG = 0xFF0B0F17;
+    private static final int COL_PANEL = 0xFF182033;
+    private static final int COL_BORDE = 0xFF2A3650;
+    private static final int COL_LINEA = 0xFF4DA3FF;
+    private static final int COL_TITULO = 0xFFE6EDF3;
+    private static final int COL_LABEL = 0xFF94A3B8;
+    private static final int COL_PIN_NUM = 0xFF26C6DA;
+    private static final int COL_AVISO = 0xFFD29922;
+    private static final int COL_VCC = 0xFFF85149;
+    private static final int COL_GND = 0xFF5C6B80;
+    private static final int COL_SPI = 0xFF3FB950;
+    private static final int COL_CHIP = 0xFF0B3A66;
 
     private static final int W = 800;
     private static final int H = 550;
@@ -158,14 +158,14 @@ public class PinoutView {
 
     private static void dibujarHeaderPinout(Canvas g, String titulo) {
         g.drawColor(COL_BG);
-        dibujarRectangulo(g, 0, 0, W, 36, 0xFF1A237E);
+        dibujarRectangulo(g, 0, 0, W, 36, 0xFF0B3A66);
         configurarTexto(15f, true);
         dibujarTexto(g, titulo, 12, 24, COL_TITULO);
         dibujarLinea(g, 0, 36, W, 36, COL_BORDE);
     }
 
     private static void dibujarNota(Canvas g, String nota) {
-        dibujarRectangulo(g, 0, H - 30, W, 30, 0xFF1A1C27);
+        dibujarRectangulo(g, 0, H - 30, W, 30, 0xFF090D14);
         dibujarLinea(g, 0, H - 30, W, H - 30, COL_AVISO);
         configurarTexto(11f, false);
         dibujarTexto(g, nota, 8, H - 11, COL_AVISO);
@@ -179,7 +179,7 @@ public class PinoutView {
         dibujarRectangulo(g, x, y, CW, CH, COL_CHIP);
         bordes(g, x, y, CW, CH, COL_BORDE);
 
-        dibujarLinea(g, x + CW / 2 - 14, y, x + CW / 2 + 14, y, 0xFF90CAF9);
+        dibujarLinea(g, x + CW / 2 - 14, y, x + CW / 2 + 14, y, 0xFF4DA3FF);
 
         if (conPunto) {
             paint.setColor(0xFFFFFFFF);
@@ -188,7 +188,7 @@ public class PinoutView {
         }
 
         configurarTexto(11f, true);
-        dibujarTexto(g, "SOIC8", x + 24, y + CH / 2 + 5, 0xFF90CAF9);
+        dibujarTexto(g, "SOIC8", x + 24, y + CH / 2 + 5, 0xFF4DA3FF);
 
         for (int i = 0; i < 4; i++) {
             float py = y + gap + i * (pinH + gap);
@@ -228,7 +228,7 @@ public class PinoutView {
         dibujarTexto(g, "CH341A", mx + 35, sy + 35, COL_LABEL);
 
         float sx = 400;
-        dibujarRectangulo(g, sx, sy, bW, bH, 0xFF1B5E20);
+        dibujarRectangulo(g, sx, sy, bW, bH, 0xFF12261A);
         bordes(g, sx, sy, bW, bH, COL_BORDE);
         configurarTexto(12f, true);
         dibujarTexto(g, "SLAVE", sx + 35, sy + 20, COL_TITULO);
@@ -237,7 +237,7 @@ public class PinoutView {
 
         String[] sigs = { "MOSI", "MISO", "CLK", "CS" };
         boolean[] esEntrada = { true, false, true, true };
-        int[] cols = { COL_SPI, 0xFF29B6F6, 0xFFFFCA28, 0xFFCE93D8 };
+        int[] cols = { COL_SPI, 0xFF26C6DA, 0xFFD29922, 0xFFCE93D8 };
         float yBase = sy + 60;
         float lineX1 = mx + bW, lineX2 = sx;
         float midX = (lineX1 + lineX2) / 2f;
@@ -277,7 +277,7 @@ public class PinoutView {
         dibujarTexto(g, "Southbridge", mx + 22, sy + 35, COL_LABEL);
 
         float sx = 400;
-        dibujarRectangulo(g, sx, sy, bW, bH, 0xFF1B5E20);
+        dibujarRectangulo(g, sx, sy, bW, bH, 0xFF12261A);
         bordes(g, sx, sy, bW, bH, COL_BORDE);
         configurarTexto(12f, true);
         dibujarTexto(g, "BIOS CHIP", sx + 25, sy + 20, COL_TITULO);
@@ -285,7 +285,7 @@ public class PinoutView {
         dibujarTexto(g, "LPC / FWH", sx + 32, sy + 35, COL_LABEL);
 
         String[] sigs = { "LAD0-LAD3", "LFRAME#", "LCLK", "LRESET#" };
-        int[] cols = { 0xFF29B6F6, 0xFFCE93D8, 0xFFFFCA28, COL_AVISO };
+        int[] cols = { 0xFF26C6DA, 0xFFCE93D8, 0xFFD29922, COL_AVISO };
         float yBase = sy + 60;
         float lineX1 = mx + bW, lineX2 = sx;
         float midX = (lineX1 + lineX2) / 2f;
@@ -313,7 +313,7 @@ public class PinoutView {
         dibujarTexto(g, ctx.getString(R.string.str_pinout_lpc_desc_lad), 20, sy + bH + 22, COL_LABEL);
         dibujarTexto(g, ctx.getString(R.string.str_pinout_lpc_desc_frame), 20, sy + bH + 36, COL_LABEL);
         dibujarTexto(g, ctx.getString(R.string.str_pinout_lpc_desc_clk), 20, sy + bH + 50, COL_LABEL);
-        dibujarTexto(g, ctx.getString(R.string.str_pinout_lpc_desc_fwh), 20, sy + bH + 64, 0xFF90CAF9);
+        dibujarTexto(g, ctx.getString(R.string.str_pinout_lpc_desc_fwh), 20, sy + bH + 64, 0xFF4DA3FF);
     }
 
     private static void dibujarTablaConexion(Canvas g, float x, float y,
@@ -322,7 +322,7 @@ public class PinoutView {
         float rowH = 22, col1W = 80, col2W = 100;
         configurarTexto(11f, true);
         dibujarTexto(g, label, x, y - 6, COL_LABEL);
-        dibujarRectangulo(g, x, y, col1W + col2W, rowH, 0xFF1A237E);
+        dibujarRectangulo(g, x, y, col1W + col2W, rowH, 0xFF0B3A66);
         dibujarTexto(g, pinChipLabel, x + 4, y + 15, COL_TITULO);
         dibujarTexto(g, "CH341A", x + col1W + 4, y + 15, COL_TITULO);
         for (int i = 0; i < col1.length; i++) {
@@ -341,7 +341,7 @@ public class PinoutView {
         float rowH = 22, col1W = 80, col2W = 110;
         configurarTexto(11f, true);
         dibujarTexto(g, headerLeft + " → " + headerRight, x, y - 6, COL_LABEL);
-        dibujarRectangulo(g, x, y, col1W + col2W, rowH, 0xFF1A237E);
+        dibujarRectangulo(g, x, y, col1W + col2W, rowH, 0xFF0B3A66);
         dibujarTexto(g, pinChipLabel, x + 4, y + 15, COL_TITULO);
         dibujarTexto(g, headerRight, x + col1W + 4, y + 15, COL_TITULO);
         for (int i = 0; i < col1.length; i++) {
@@ -355,9 +355,9 @@ public class PinoutView {
     }
 
     private static void dibujarFlecha(Canvas g, float x, float y) {
-        dibujarLinea(g, x, y - 16, x + 28, y, 0xFF90A4AE);
-        dibujarLinea(g, x, y + 16, x + 28, y, 0xFF90A4AE);
-        dibujarLinea(g, x + 28, y, x + 28, y, 0xFF90A4AE);
+        dibujarLinea(g, x, y - 16, x + 28, y, 0xFF94A3B8);
+        dibujarLinea(g, x, y + 16, x + 28, y, 0xFF94A3B8);
+        dibujarLinea(g, x + 28, y, x + 28, y, 0xFF94A3B8);
     }
 
     // ────────── Utilidades ───────────────────────────────────────────────────
@@ -412,19 +412,19 @@ public class PinoutView {
         if (p.contains("MOSI") || p.contains("DI"))
             return COL_SPI;
         if (p.contains("MISO") || p.contains("DO"))
-            return 0xFF29B6F6;
+            return 0xFF26C6DA;
         if (p.contains("CLK") || p.contains("SCK"))
-            return 0xFFFFCA28;
+            return 0xFFD29922;
         if (p.contains("CS"))
             return 0xFFCE93D8;
         if (p.contains("WP"))
             return COL_AVISO;
         if (p.contains("HOLD"))
-            return 0xFF90A4AE;
+            return 0xFF94A3B8;
         if (p.contains("SDA"))
-            return 0xFF29B6F6;
+            return 0xFF26C6DA;
         if (p.contains("SCL"))
-            return 0xFFFFCA28;
+            return 0xFFD29922;
         return COL_LABEL;
     }
 

@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import com.diamon.curso.R;
 
 import androidx.annotation.Nullable;
 
@@ -51,23 +52,23 @@ public class DiffHeatmapView extends View {
     }
 
     private void init() {
-        paintNeutral.setColor(0xFF263238); // Gris oscuro azulado suave
+        paintNeutral.setColor(getContext().getColor(R.color.neutral_bg));
         paintNeutral.setStyle(Paint.Style.FILL);
 
-        paintModifiedLow.setColor(0xFFFFB300); // Ámbar PRO
+        paintModifiedLow.setColor(getContext().getColor(R.color.warning));
         paintModifiedLow.setStyle(Paint.Style.FILL);
 
-        paintModifiedHigh.setColor(0xFFFF5252); // Rojo intenso para alta densidad
+        paintModifiedHigh.setColor(getContext().getColor(R.color.error));
         paintModifiedHigh.setStyle(Paint.Style.FILL);
 
-        paintIndicator.setColor(0x8000E5FF); // Cian translúcido de viewport
+        paintIndicator.setColor(0x8026C6DA);
         paintIndicator.setStyle(Paint.Style.FILL);
 
-        paintSelection.setColor(0xFF00E5FF); // Borde cian de selección
+        paintSelection.setColor(getContext().getColor(R.color.secondary));
         paintSelection.setStyle(Paint.Style.STROKE);
         paintSelection.setStrokeWidth(3f);
 
-        paintBorder.setColor(0xFF37474F);
+        paintBorder.setColor(getContext().getColor(R.color.stroke_subtle));
         paintBorder.setStyle(Paint.Style.STROKE);
         paintBorder.setStrokeWidth(2f);
     }

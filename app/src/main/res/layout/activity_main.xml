@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F111A">
+    android:background="@color/background_dark">
 
     <!-- Barra Superior / Toolbar estilo PIC k150 -->
     <com.google.android.material.appbar.AppBarLayout
@@ -53,7 +53,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/str_preparando_depe"
-            android:textColor="#E0E0E0"
+            android:textColor="@color/text_primary"
             android:textSize="16sp" />
     </LinearLayout>
 
@@ -63,41 +63,49 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:orientation="vertical"
-        android:padding="12dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp"
         android:visibility="gone"
         app:layout_constraintTop_toBottomOf="@+id/appBarLayout"
         app:layout_constraintBottom_toTopOf="@+id/adContainer"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <LinearLayout
+        <com.diamon.curso.ui.views.MaxHeightScrollView
+            android:id="@+id/scrollControls"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:scrollbars="none"
+            android:overScrollMode="never"
+            android:fillViewport="false">
 
-            <TextView
-                android:id="@+id/tvStatus"
+            <LinearLayout
+                android:id="@+id/layoutControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/str_estado_usb_desc"
-                android:textColor="#4CAF50"
-                android:textSize="16sp"
+                android:textColor="@color/success"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="4dp" />
 
             <Button
+                    style="@style/Widget.FlashSPITool.Button"
                 android:id="@+id/btnConnect"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="38dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="2dp"
                 app:backgroundTint="@color/btn_tint_blue"
                 android:textColor="@color/btn_text_color"
                 android:text="@string/str_detectar_y_cone"
-                android:layout_marginBottom="3dp" />
+                android:layout_marginBottom="4dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -106,16 +114,12 @@
                 android:layout_marginBottom="4dp">
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnProbe"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:enabled="false"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     app:backgroundTint="@color/btn_tint_blue"
                     android:textColor="@color/btn_text_color"
                     android:text="@string/str_identificar_chi" />
@@ -125,16 +129,12 @@
                     android:layout_height="wrap_content"/>
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnVerify"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:enabled="false"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     app:backgroundTint="@color/btn_tint_green"
                     android:textColor="@color/btn_text_color"
                     android:text="@string/str_verificar_rom" />
@@ -147,19 +147,14 @@
                 android:layout_marginBottom="4dp">
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnRead"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:layout_weight="1"
                     android:enabled="false"
                     app:backgroundTint="@color/btn_tint_blue"
                     android:textColor="@color/btn_text_color"
-                    android:textSize="14sp"
                     android:text="@string/str_leer_backup" />
 
                 <Space
@@ -167,19 +162,14 @@
                     android:layout_height="wrap_content"/>
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnWrite"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:layout_weight="1"
                     android:enabled="false"
                     app:backgroundTint="@color/btn_tint_red"
                     android:textColor="@color/btn_text_color"
-                    android:textSize="14sp"
                     android:text="@string/str_flashear_rom" />
             </LinearLayout>
 
@@ -190,18 +180,13 @@
                 android:layout_marginBottom="4dp">
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnImport"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:layout_weight="1"
                     app:backgroundTint="@color/btn_tint_grey"
                     android:textColor="@color/btn_text_color"
-                    android:textSize="14sp"
                     android:text="@string/str_cargar_rom" />
 
                 <Space
@@ -209,18 +194,13 @@
                     android:layout_height="wrap_content"/>
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnExport"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:layout_weight="1"
                     app:backgroundTint="@color/btn_tint_grey"
                     android:textColor="@color/btn_text_color"
-                    android:textSize="14sp"
                     android:text="@string/str_guardar_rom" />
             </LinearLayout>
 
@@ -231,15 +211,11 @@
                 android:layout_marginBottom="4dp">
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnEraseChip"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:enabled="false"
                     android:text="@string/str_borrar_chip"
                     app:backgroundTint="@color/btn_tint_red"
@@ -250,15 +226,11 @@
                     android:layout_height="wrap_content"/>
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button"
                     android:id="@+id/btnQuickClear"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:minHeight="38dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:text="@string/str_borrar_rom"
                     app:backgroundTint="@color/btn_tint_grey"
                     android:textColor="@color/btn_text_color" />
@@ -271,19 +243,20 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:background="#1B1E2B"
-                android:paddingStart="10dp"
-                android:paddingEnd="4dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="2dp"
-                android:layout_marginBottom="4dp">
+                android:background="@drawable/bg_panel_row"
+                android:foreground="?attr/selectableItemBackground"
+                android:paddingStart="12dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:layout_marginBottom="6dp">
 
                 <TextView
                     android:id="@+id/tvChipLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/str_chip_model_label"
-                    android:textColor="#90CAF9"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -295,21 +268,17 @@
                     android:layout_marginStart="8dp"
                     android:layout_marginEnd="4dp"
                     android:text="@string/str_chip_auto"
-                    android:textColor="#80D8FF"
+                    android:textColor="@color/terminal_accent"
                     android:textSize="13sp"
                     android:textStyle="bold"
                     android:singleLine="true"
                     android:ellipsize="middle" />
 
                 <Button
+                    style="@style/Widget.FlashSPITool.Button.Small"
                     android:id="@+id/btnSetChip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="32dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
                     android:text="@string/str_btn_set_chip"
@@ -324,10 +293,72 @@
                     android:layout_height="32dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@android:drawable/ic_menu_close_clear_cancel"
-                    app:tint="#EF5350"
+                    app:tint="@color/error"
                     android:contentDescription="@string/str_clear_chip"
                     android:visibility="gone" />
             </LinearLayout>
+
+            <!-- Selector de ROM activa (permite trabajar con varios archivos) -->
+            <LinearLayout
+                android:id="@+id/layoutActiveFile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_panel_row"
+                android:foreground="?attr/selectableItemBackground"
+                android:paddingStart="12dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:layout_marginBottom="6dp">
+
+                <TextView
+                    android:id="@+id/tvActiveFileLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/str_active_rom_label"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvActiveFile"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="4dp"
+                    tools:text="bios.bin"
+                    android:textColor="@color/success"
+                    android:textSize="13sp"
+                    android:fontFamily="monospace"
+                    android:singleLine="true"
+                    android:ellipsize="middle" />
+
+                <Button
+                    style="@style/Widget.FlashSPITool.Button.Small"
+                    android:id="@+id/btnSelectRom"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="@string/str_btn_select_file"
+                    android:textColor="@color/btn_text_color"
+                    app:backgroundTint="@color/btn_tint_grey"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/cbVerifyWrite"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="32dp"
+                android:text="@string/str_verificar_escritura"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:checked="false"
+                android:layout_marginBottom="2dp"/>
 
             <!-- ── Anuncio Nativo Google AdMob (Políticas 2026 y tema integrado) ── -->
             <com.google.android.material.card.MaterialCardView
@@ -339,7 +370,7 @@
                 app:cardBackgroundColor="@color/surface_dark"
                 app:cardCornerRadius="8dp"
                 app:strokeWidth="1dp"
-                app:strokeColor="#30363D">
+                app:strokeColor="@color/stroke_subtle">
 
                 <com.google.android.gms.ads.nativead.NativeAdView
                     android:id="@+id/nativeAdView"
@@ -382,10 +413,12 @@
                                     android:text="@string/ad_badge"
                                     android:textSize="9sp"
                                     android:textStyle="bold"
-                                    android:textColor="#FFFFFF"
+                                    android:textColor="@color/white"
                                     android:background="@drawable/badge_ad"
-                                    android:paddingHorizontal="4dp"
-                                    android:paddingVertical="1dp"
+                                    android:paddingStart="4dp"
+                                    android:paddingEnd="4dp"
+                                    android:paddingTop="1dp"
+                                    android:paddingBottom="1dp"
                                     android:layout_marginEnd="4dp" />
 
                                 <TextView
@@ -429,118 +462,204 @@
                             android:layout_height="30dp"
                             android:minHeight="30dp"
                             android:layout_marginStart="6dp"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:paddingTop="0dp"
+                            android:paddingBottom="0dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:textSize="10sp"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/white"
                             app:backgroundTint="@color/primary"
                             app:cornerRadius="6dp" />
                     </LinearLayout>
                 </com.google.android.gms.ads.nativead.NativeAdView>
             </com.google.android.material.card.MaterialCardView>
 
-            <EditText
-                android:id="@+id/etCustomCommand"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:gravity="center_vertical"
-                android:hint="@string/str_hint_comando"
-                android:inputType="text"
-                android:maxLines="2"
-                android:ellipsize="none"
-                android:background="#1B1E2B"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:textColorHint="#757575"
-                android:textColor="#4DB6AC"
-                android:textSize="14sp"
-                android:layout_marginBottom="3dp" />
+            </LinearLayout>
+        </com.diamon.curso.ui.views.MaxHeightScrollView>
 
-            <CheckBox
-                android:id="@+id/cbVerifyWrite"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/str_verificar_escritura"
-                android:textColor="#E0E0E0"
-                android:checked="false"
-                android:layout_marginBottom="2dp"/>
-
-            <Button
-                android:id="@+id/btnRunCustomCommand"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="38dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="2dp"
-                android:text="@string/str_ejecutar_instru"
-                app:backgroundTint="@color/btn_tint_blue"
-                android:textColor="@color/btn_text_color"
-                android:layout_marginBottom="2dp" />
-                
-        </LinearLayout>
-
-        <LinearLayout
+        <!-- Terminal interactiva: barra de acciones + consola + entrada -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginBottom="2dp">
+            android:layout_height="36dp"
+            android:scrollbars="none"
+            android:overScrollMode="never"
+            android:background="@color/terminal_toolbar_bg"
+            android:layout_marginBottom="3dp">
 
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp">
 
-                <TextView
-                    android:id="@+id/tvOperationStatus"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/str_terminal_salida"
-                    android:textColor="#B0BEC5"
-                    android:textStyle="bold"
-                    android:textSize="13sp"
-                    android:layout_gravity="center_vertical"
-                    android:singleLine="true"
-                    android:ellipsize="end" />
+                <ImageButton
+                    android:id="@+id/btnToggleControls"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_controls_collapse"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_controls_hide"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
 
-                <Button
+                <ImageButton
                     android:id="@+id/btnAbort"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/str_detener"
-                    android:textColor="@color/btn_text_color"
-                    app:backgroundTint="@color/btn_tint_darkred"
-                    android:minHeight="0dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_stop"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_abort"
                     android:visibility="gone"
+                    app:tint="@color/error"
+                    android:layout_marginStart="2dp"
                     android:layout_marginEnd="4dp" />
+                <ImageButton
+                    android:id="@+id/btnHistoryPrev"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_arrow_up"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_prev"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
 
-                <Button
-                    android:id="@+id/btnClearLogs"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/str_limpiar"
-                    android:minHeight="0dp"
-                    android:paddingTop="4dp"
-                    android:paddingBottom="4dp"/>
+                <ImageButton
+                    android:id="@+id/btnHistoryNext"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_arrow_down"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_next"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnArrowLeft"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_arrow_left"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_left"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnArrowRight"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_arrow_right"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_right"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnTab"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_tab"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_tab"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnDelete"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_delete"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_delete"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnPaste"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_paste"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_paste"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnCopyLog"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_copy"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_copy"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
+                <ImageButton
+                    android:id="@+id/btnTerminalClear"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:scaleType="centerInside"
+                    android:padding="5dp"
+                    android:focusable="false"
+                    android:src="@drawable/ic_clear"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/terminal_cd_clear"
+                    app:tint="@color/terminal_green"
+                    android:layout_marginStart="1dp"
+                    android:layout_marginEnd="2dp" />
+
             </LinearLayout>
-        </LinearLayout>
+        </HorizontalScrollView>
 
-        <!-- Terminal de Logs -->
+        <!-- Consola de Terminal -->
         <com.diamon.curso.ui.views.LogScrollView
             android:id="@+id/scrollLog"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1.0"
-            android:background="#0A0E17"
+            android:background="@color/terminal_black"
             android:padding="8dp"
             android:saveEnabled="false"
             android:descendantFocusability="blocksDescendants">
@@ -552,13 +671,67 @@
                 android:fontFamily="monospace"
                 android:saveEnabled="false"
                 android:textIsSelectable="true"
-                android:lineSpacingExtra="3dp"
+                android:lineSpacingExtra="2dp"
                 android:longClickable="true"
-                android:textColor="#00FF00"
-                android:textSize="13sp"
-                android:text="@string/str__log_" />
+                android:textColor="@color/terminal_green"
+                android:textSize="12sp"
+                android:text="@string/terminal_welcome" />
 
         </com.diamon.curso.ui.views.LogScrollView>
+
+        <!-- Barra de Entrada de Comandos de la Terminal -->
+        <LinearLayout
+            android:id="@+id/layoutCommandInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:background="@drawable/bg_terminal_input"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:layout_marginTop="4dp">
+
+            <TextView
+                android:id="@+id/tvPrompt"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/terminal_prompt"
+                android:textColor="@color/terminal_green"
+                android:fontFamily="monospace"
+                android:textStyle="bold"
+                android:textSize="14sp"
+                android:layout_marginEnd="8dp" />
+
+            <EditText
+                android:id="@+id/etCommand"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/terminal_green"
+                android:hint="@string/terminal_hint"
+                android:textColorHint="#8094A3B8"
+                android:background="@null"
+                android:imeOptions="actionSend|flagNoExtractUi"
+                android:inputType="textNoSuggestions|textVisiblePassword"
+                android:fontFamily="monospace"
+                android:textSize="14sp"
+                android:maxLines="1" />
+
+            <ImageButton
+                android:id="@+id/btnSend"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:padding="7dp"
+                android:scaleType="centerInside"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:src="@drawable/ic_send"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/terminal_cd_send"
+                app:tint="@color/terminal_green" />
+        </LinearLayout>
 
     </LinearLayout>
 

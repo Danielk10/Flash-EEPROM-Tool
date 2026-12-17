@@ -4,12 +4,12 @@
     <string name="str_selecciona_dos_">Select two files to compare</string>
     <string name="str_archivo_a">File A</string>
     <string name="str_archivo_b">File B</string>
-    <string name="str_seleccionar_dis">Select Base Device:</string>
-    <string name="str_ajustes_manuale">Manual Parameter Settings (-p):</string>
+    <string name="str_seleccionar_dis">Base programmer</string>
+    <string name="str_ajustes_manuale">Programmer parameters (-p)</string>
     <string name="str_guardar_configu">Save Configuration</string>
-    <string name="str_hardware_soport">Hardware Supported in this build:</string>
+    <string name="str_hardware_soport">Supported in this build</string>
     <string name="str_asm106x_atavia_">asm106x, atavia, buspirate_spi, ch341a_spi, ch347_spi, dediprog, developerbox, digilent_spi, dirtyjtag_spi, drkaiser, dummy, ft2232_spi, gfxnvidia, internal, it8212, jlink_spi, linux_mtd, linux_spi, mediatek_i2c_spi, mstarddc_spi, nicintel, nicintel_eeprom, nicintel_spi, nv_sma_spi, ogp_spi, parade_lspcon, pickit2_spi, pony_spi, raiden_debug_spi, realtek_mst_i2c_spi, satasii, serprog, spidriver, stlinkv3_spi, usbblaster_spi</string>
-    <string name="str_hardware_no_sop">Hardware NOT SUPPORTED or Excluded:</string>
+    <string name="str_hardware_no_sop">Not supported or excluded</string>
     <string name="str_atahpt_atapromi">atahpt, atapromise, ft232r_spi, ni845x_spi, nic3com, nicnatsemi, nicrealtek, rayer_spi, satamv</string>
     <string name="str_cargando_archiv">Loading file...</string>
     <string name="str_preparando_depe">Preparing native dependencies...</string>
@@ -23,10 +23,6 @@
     <string name="str_guardar_rom">Save ROM</string>
     <string name="str_borrar_chip">Erase Chip</string>
     <string name="str_borrar_rom">Clear Files</string>
-    <string name="str_ejecutar_instru">Execute Console Instruction</string>
-    <string name="str_terminal_salida">Terminal</string>
-    <string name="str_limpiar">Clear</string>
-    <string name="str__log_">--- Log ---</string>
     <string name="str_00000000">00000000</string>
     <string name="str___"> | </string>
     <string name="str_ff_ff_ff_ff_ff_">FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF </string>
@@ -44,14 +40,11 @@
     <string name="str_error">Error</string>
     <string name="str_cancelar">Cancel</string>
     <string name="str_no_file_manager">No file manager found. Please install a file manager app (e.g. Files by Google) and try again.</string>
-    <string name="str_detener">Stop</string>
     <string name="str_file_a">File A: %1$s</string>
     <string name="str_file_b">File B: %1$s</string>
     <string name="str_err_load_file_a">Error loading File A: %1$s</string>
     <string name="str_err_load_file_b">Error loading File B: %1$s</string>
-    <string name="str_load_both_files">Load both files to compare.</string>
-    <string name="str_files_identical">✅ Identical files — 0 differences.</string>
-    <string name="str_files_different">⚠ %1$d bytes different (%2$.1f%%) out of %3$d total bytes.</string>
+    <string name="str_load_both_files">Load both files to compare them.</string>
     <string name="str_err_no_data_visualize">Error: No data to visualize.\nRead a chip or import a file.</string>
     <string name="str_err_load_data">Error loading data: %1$s</string>
     <string name="str_err_hex_no_records">HEX file does not contain valid data records.</string>
@@ -78,7 +71,6 @@
     <string name="str_pinout_spi_bus">SPI Bus Serial Peripheral Interface</string>
     <string name="str_pinout_lpc_bus">LPC/FWH Bus BIOS Chips</string>
     <string name="str_bios_internal">bios.bin (internal)</string>
-    <string name="str_compare_summary">A: %1$s (%2$d bytes) vs B: %3$s (%4$d bytes)</string>
     <string name="str_err_open_file">Could not open the file.</string>
     <string name="str_hex_detected">Intel HEX detected | Range: 0x%1$08X - 0x%2$08X</string>
     <string name="str_source_label">\nSource: %1$s</string>
@@ -98,7 +90,6 @@
     <string name="str_log_write_command_help">Write a command to execute. E.g.: flashrom --version or flashrom -p ch341a_spi -r bios.bin</string>
     <string name="str_log_warn_no_usb">[WARNING] The command uses \'-p\' but no USB is connected.</string>
     <string name="str_log_dummy_ok">If you are using \'dummy\', that is fine. For real hardware, connect the programmer first.</string>
-    <string name="str_log_terminal_reset">Terminal reset.</string>
     <string name="str_usb_device">USB Device</string>
     <string name="str_usb_device_attached">USB device attached</string>
     <string name="str_unknown_manufacturer">Unknown manufacturer</string>
@@ -126,7 +117,6 @@
     <string name="str_pinout_lpc_desc_lad">LAD0-3 = Multiplexed Data/Address Bus (4 bits)</string>
     <string name="str_pinout_lpc_desc_frame">LFRAME# = LPC cycle start active low</string>
     <string name="str_pinout_lpc_desc_clk">LCLK    = Clock typically 33 MHz</string>
-    <string name="str_hint_comando">E.g. flashrom --version | flashrom -p ch341a_spi -L</string>
     <string name="str_err_flashrom_running">A flashrom operation is already running. Please abort or wait for it to finish.</string>
     <string name="str_err_missing_flashrom_prefix">Error: The command must start with \'flashrom\'. E.g.: flashrom -p ch341a_spi -r bios.bin</string>
     <string name="str_log_starting_pty">Starting PTY↔USB bridge for %1$s...</string>
@@ -146,10 +136,9 @@
     <string name="str_err_critical_flashrom_missing">Critical failure: \'flashrom\' binary not found. (%1$s)</string>
     <string name="str_err_logical_usb_lost">Logical error: USB FD lost.</string>
     <string name="str_log_verify_disabled">Verification disabled: Skipping verification step (-n)</string>
-    <string name="str_log_writing_flash_op">Writing flash</string>
     <string name="str_verificar_escritura">Verify Write</string>
-    <string name="str_export_dir_saved">Export directory configured and saved.</string>
-    <string name="str_export_dir_limited">Directory configured (no extended persistence).</string>
+    <string name="str_export_dir_saved">Working folder configured and saved.</string>
+    <string name="str_export_dir_limited">Folder configured (no extended persistence).</string>
     <string name="str_no_log_to_copy">No text in the log to copy.</string>
     <string name="str_clipboard_error">Could not access clipboard.</string>
     <string name="str_export_success_log">Files serprog_arduino.ino and serprog_arduino.hex successfully exported to Downloads folder.</string>
@@ -162,11 +151,11 @@
     <string name="str_dummy_opt_probe">Identify emulated chip</string>
     <string name="str_dummy_opt_select">Select predefined chip</string>
     <string name="str_dummy_opt_info">Valid emulation chips</string>
-    <string name="str_about_html">&lt;h2&gt;Flash SPI Tool&lt;/h2&gt;&lt;p&gt;Advanced application for reading, verifying, and writing Firmware in &lt;b&gt;SPI Flash Memories&lt;/b&gt; using the native &lt;b&gt;flashrom&lt;/b&gt; engine.&lt;/p&gt;&lt;hr/&gt;&lt;h3&gt;Memory and Chip Compatibility&lt;/h3&gt;&lt;p&gt;&lt;b&gt;✔ Supported Chips:&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;SPI Flash Memories (25xx series):&lt;/b&gt; Winbond (W25Q, W25X), Macronix (MX25L), GigaDevice (GD25Q), Spansion/Cypress (S25FL), EON (EN25), etc.&lt;br/&gt;• SPI, LPC, FWH, and MTD bus chips officially supported by flashrom.&lt;/p&gt;&lt;p&gt;&lt;b&gt;❌ Unsupported Memories (24C series I2C EEPROMs):&lt;/b&gt;&lt;br/&gt;• The &lt;b&gt;24C series EEPROMs&lt;/b&gt; (24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, etc.) use the &lt;b&gt;I2C&lt;/b&gt; protocol (2 wires: SDA and SCL), not SPI.&lt;br/&gt;• &lt;b&gt;flashrom&lt;/b&gt; operates exclusively on the SPI bus via the &lt;code&gt;ch341a_spi&lt;/code&gt; driver and &lt;b&gt;does not support the I2C protocol&lt;/b&gt;.&lt;br/&gt;• Furthermore, 24C EEPROMs lack a universal electronic identification command (JEDEC ID 0x9F), which is why chip detection will always report that the IC was not detected.&lt;/p&gt;&lt;hr/&gt;&lt;h3&gt;CH341A Programmer Configuration&lt;/h3&gt;&lt;p&gt;• &lt;b&gt;Programmer Mode (Jumper on pins 1-2):&lt;/b&gt; Required for the app to recognize the device as a USB programmer (VID 0x1A86, PID 0x5512). In this mode, the SPI interface operates for the 25xx series.&lt;br/&gt;• &lt;b&gt;Serial TTL/UART Mode (Jumper on pins 2-3):&lt;/b&gt; The hardware switches to COM serial port mode (PID 0x5523) and will not work for programming Flash memories.&lt;br/&gt;• &lt;b&gt;ZIF Socket:&lt;/b&gt; Even though the physical CH341A board has silk-screened markings for 24xx and 25xx, with this app, chips must only be inserted into the &lt;b&gt;25 SPI FLASH&lt;/b&gt; section.&lt;/p&gt;&lt;hr/&gt;&lt;h3&gt;Licenses and Open Source Libraries&lt;/h3&gt;&lt;p&gt;&lt;b&gt;Project License:&lt;/b&gt; GNU GPLv3.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Dependencies and Libraries:&lt;/b&gt;&lt;br/&gt;• &lt;a href=\"https://github.com/flashrom/flashrom\"&gt;flashrom&lt;/a&gt; (GPL-2.0)&lt;br/&gt;• &lt;a href=\"https://github.com/mik3y/usb-serial-for-android\"&gt;usb-serial-for-android&lt;/a&gt; (MIT)&lt;br/&gt;• &lt;a href=\"https://github.com/libusb/libusb\"&gt;libusb&lt;/a&gt; (LGPL-2.1+)&lt;br/&gt;• &lt;a href=\"https://github.com/pciutils/pciutils\"&gt;pciutils&lt;/a&gt; (GPL-2.0+)&lt;br/&gt;• &lt;a href=\"https://developer.intra2net.com/git/libftdi\"&gt;libftdi&lt;/a&gt; (LGPL-2.1+)&lt;br/&gt;• &lt;a href=\"https://gitlab.zapb.de/libjaylink/libjaylink\"&gt;libjaylink&lt;/a&gt; (GPL-2.0+)&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Contributors &amp; Special Thanks:&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;fsvip&lt;/b&gt; — CH347F / CH347 hardware specifications and testing&lt;br/&gt;• &lt;b&gt;mingming987&lt;/b&gt; — FT232H (FT2232) hardware testing and multi-chip ambiguity reports&lt;br/&gt;&lt;br/&gt;&lt;b&gt;My Apps on Google Play:&lt;/b&gt;&lt;br/&gt;• &lt;a href=\"https://play.google.com/store/apps/details?id=com.diamon.pic\"&gt;PIC K150 Programming&lt;/a&gt; — PIC programmer via Android with P018A protocol&lt;br/&gt;• &lt;a href=\"https://play.google.com/store/apps/details?id=com.diamon.ptc\"&gt;C PIC Compiler&lt;/a&gt; — C compiler GUI for PIC microcontrollers&lt;br/&gt;• &lt;a href=\"https://play.google.com/store/apps/details?id=com.diamon.mini\"&gt;EEPROM Flasher&lt;/a&gt; — EEPROM and flash memory programmer for Android&lt;br/&gt;&lt;/p&gt;</string>
+    <string name="str_about_html"><![CDATA[<h3>Overview</h3><p><b>Flash SPI Tool</b> is a professional Android utility for reading, verifying, erasing and writing flash memory with the native <b>flashrom</b> engine over USB OTG, without root access.</p><h3>Supported Memories</h3><p><b>SPI flash (25xx series):</b> Winbond W25Q/W25X, Macronix MX25L, GigaDevice GD25Q, Spansion/Cypress S25FL, EON EN25 and compatible chips.<br/><b>Other buses:</b> LPC, FWH and MTD devices supported by flashrom.</p><h3>Not Supported: 24C I2C EEPROMs</h3><p><b>24C series EEPROMs</b> (24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256 and similar) use the <b>I2C</b> protocol (SDA/SCL), not SPI. flashrom does not program these devices and they lack the JEDEC ID command (0x9F), so chip detection reports them as not found.</p><h3>CH341A Quick Checklist</h3><p><b>Programmer mode:</b> jumper on pins 1–2 (USB VID 0x1A86, PID 0x5512) for 25xx SPI flash.<br/><b>Serial TTL/UART mode:</b> jumper on pins 2–3 (PID 0x5523) is not used for flash programming.<br/><b>ZIF socket:</b> insert chips only in the <b>25 SPI FLASH</b> section, never in 24xx.</p><h3>License and Open Source Components</h3><p><b>Project license:</b> GNU GPLv3.<br/><b>Core libraries:</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>Contributors:</b><br/>• <b>fsvip</b> — CH347F/CH347 hardware specifications and testing<br/>• <b>mingming987</b> — FT232H (FT2232) hardware testing and multi-chip ambiguity reports</p><h3>More Apps on Google Play</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — PIC programmer for Android with the P018A protocol<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — C compiler GUI for PIC microcontrollers<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — EEPROM and flash memory programmer for Android</p>]]></string>
     <string name="donate_thank_you_title">Thank You So Much! ❤️</string>
     <string name="donate_thank_you_message">Your support means a lot! Thank you for backing Flash SPI Tool.</string>
-    <string name="str_hint_programmer_param">e.g. ch341a_spi or ft2232_spi:type=2232H</string>
-    <string name="str_menu_working_dir">Save/Load Path</string>
+    <string name="str_hint_programmer_param">Example: ch341a_spi or ft2232_spi:type=2232H</string>
+    <string name="str_menu_working_dir">Working folder</string>
     <string name="str_external_file">External file: %1$s</string>
     <string name="str_err_file_too_large_diff">File is too large (&gt;64MB). Cannot compare in memory.</string>
     <string name="str_billing_connecting">Connecting to Google Play... Please try again in a few seconds.</string>
@@ -195,9 +184,6 @@
     <string name="str_log_usb_disconnected">USB device disconnected.</string>
     <string name="str_log_device_bind_failed">%1$s failed to bind to app (openDevice == null)</string>
     <string name="str_log_auto_config_prog">Auto-configuration: Programmer automatically changed to \'%1$s\'</string>
-    <string name="str_log_err_no_data_read">Error: No data read from chip yet.</string>
-    <string name="str_log_use_read_backup_first">Use \'Read Chip\' first to read chip contents.</string>
-    <string name="str_log_save_rom_expl">(The \'Save ROM\' button exports READ data, not imported files.)</string>
     <string name="str_log_err_file_not_exist">Error: File \'%1$s\' does not exist. Read chip first.</string>
     <string name="str_log_backup_success">Success: \'%1$s\' backed up successfully to selected folder.</string>
     <string name="str_log_backup_error">Error saving file: %1$s</string>
@@ -234,14 +220,16 @@
     <string name="str_err_usb_host_not_supported">USB Host service is not supported or available on this device.</string>
     <string name="pro_access_title">⭐ %1$s Pro</string>
     <string name="pro_access_subtitle">Unlock advanced technical suite for %1$s</string>
-    <string name="pro_feature_antibrick_vault">Antibrick Safety Vault and Pre-Flash Backup</string>
-    <string name="pro_feature_crypto_checker">Cryptographic Integrity Verifier MD5, SHA-256 and CRC32</string>
-    <string name="pro_feature_live_hex_editor">Live Hexadecimal Editor &amp; In-Place Byte Patching</string>
+    <string name="pro_feature_antibrick_vault">Antibrick Safety Vault, Pre-Flash Backup and 1-Click Rollback</string>
+    <string name="pro_feature_crypto_checker">Cryptographic Integrity Verifier: MD5, SHA-1, SHA-256 and CRC32</string>
+    <string name="pro_feature_live_hex_editor">Live Hexadecimal Editor: 8/16/32-bit Patching, Undo/Redo, Save &amp; Flash</string>
     <string name="pro_feature_intel_gbe_mac">Intel GbE LAN MAC Injector with 0xBABA Checksum</string>
     <string name="pro_feature_msdm_extractor">Windows OEM Digital License Key Extractor from MSDM ACPI</string>
     <string name="pro_feature_spi_registers">1-Click SPI Status Register Unlock for SR1, SR2 and SR3</string>
-    <string name="pro_feature_delta_flashing">High-Speed Selective 4KB Sector Delta Flashing</string>
+    <string name="pro_feature_sha256_compare">Multi-Dump SHA-256 Verification for Stable Reads</string>
+    <string name="pro_feature_quad_enable">Quad Enable (Bit QE) Configuration and Verification in SR2</string>
     <string name="pro_feature_zero_ads">Ad-free for life</string>
+    <string name="pro_price_fallback">$5.00</string>
     <string name="pro_btn_watch_rewarded_video">🎬 Watch Video - 15 min Free Pass</string>
     <string name="pro_loading_rewarded_video">🎬 Loading video…</string>
     <string name="pro_pass_activated_toast">⭐ %1$s Pro pass activated for 15 min!</string>
@@ -253,30 +241,26 @@
     <string name="ad_loading_rewarded_video_toast">Loading rewarded video... Please try again in a few seconds.</string>
     <string name="pro_pass_expired">Expired</string>
     <string name="menu_pro_mode">⭐ Pro Mode</string>
-    <string name="menu_pro_permanent">👑 Permanent Pro</string>
+    <string name="menu_pro_permanent">Permanent Pro</string>
     <string name="menu_pro_timer">⭐ Pro %1$s</string>
     <string name="str_scanning_sectors">Scanning sectors…</string>
     <string name="str_ok">OK</string>
     <string name="str_btn_apply">Apply</string>
     <string name="str_btn_undo">Undo</string>
     <string name="str_btn_redo">Redo</string>
-    <string name="menu_hex_patch_gbe">🌐 Inject Intel GbE MAC</string>
-    <string name="menu_hex_extract_msdm">🔑 Extract MSDM Key</string>
-    <string name="menu_hex_verify_integrity">🔒 Verify Integrity</string>
-    <string name="menu_hex_export_file">📥 Export to Storage</string>
+    <string name="menu_hex_patch_gbe">Inject Intel GbE MAC</string>
+    <string name="menu_hex_extract_msdm">Extract MSDM Key</string>
+    <string name="menu_hex_verify_integrity">Verify Integrity</string>
+    <string name="menu_hex_export_file">Export to Storage</string>
     <string name="str_btn_export_storage">Export to Storage</string>
-    <string name="menu_hex_undo">↩️ Undo</string>
-    <string name="menu_hex_save_and_flash">💾 Save &amp; Flash</string>
+    <string name="menu_hex_undo">Undo</string>
+    <string name="menu_hex_save_and_flash">Save &amp; Flash</string>
     <string name="str_menu_save_mods">💾 Save (%1$d)</string>
     <string name="str_toast_mod_undone">Modification undone (%1$d remaining)</string>
-    <string name="str_edit_byte_title">✏️ Edit Byte: 0x%1$08X [%2$d]</string>
-    <string name="str_byte_original">Original: 0x%1$02X (%2$d)\n</string>
-    <string name="str_byte_current">Current:  0x%1$02X (%2$d)   Bin: %3$s   ASCII: \'%4$c\'</string>
     <string name="str_byte_word16_header">• 16-bit Word:\n</string>
     <string name="str_byte_dword32_header">• 32-bit Dword:\n</string>
     <string name="str_byte_endian_val">   LE: 0x%1$04X (%2$d)  |  BE: 0x%3$04X (%4$d)\n</string>
     <string name="str_byte_dword_endian_val">   LE: 0x%1$08X (%2$d)\n   BE: 0x%3$08X (%4$d)</string>
-    <string name="str_new_hex_value_label">New Hex Value (00 - FF):</string>
     <string name="str_byte_modified_success">Byte modified successfully</string>
     <string name="str_invalid_hex">Invalid hexadecimal: %1$s</string>
     <string name="str_no_dump_loaded">No dump loaded</string>
@@ -319,9 +303,9 @@
     <string name="str_btn_save_only">Save Only</string>
     <string name="str_toast_changes_saved">Changes saved to %1$s</string>
     <string name="str_toast_save_error">Error saving: %1$s</string>
-    <string name="menu_emergency_rollback">🚨 Emergency Rollback</string>
-    <string name="menu_unlock_status_registers">🔓 Unlock SPI Registers (SR1/SR2/SR3)</string>
-    <string name="menu_quad_enable">⚡ Enable/Verify Quad Enable (Bit QE)</string>
+    <string name="menu_emergency_rollback">Emergency Rollback</string>
+    <string name="menu_unlock_status_registers">Unlock SPI Registers (SR1, SR2, SR3)</string>
+    <string name="menu_quad_enable">Enable and Verify Quad Enable (Bit QE)</string>
     <string name="str_log_hex_flash_requested">[HEX EDITOR] 🔥 SPI chip write requested from Hex Viewer.</string>
     <string name="str_log_vault_snapshot_saved">[SAFETY VAULT] 🛡️ Automatic pre-flash snapshot saved: %1$s</string>
     <string name="str_log_vault_snapshot_error">[SAFETY VAULT] ⚠️ Error creating snapshot: %1$s</string>
@@ -342,17 +326,17 @@
     <string name="str_log_configuring_spi_sr">[HARDWARE SPI] ⚡ Configuring and unlocking SPI registers...</string>
     <string name="str_btn_check_wp_status">Check WP Status</string>
     <string name="str_log_querying_wp_status">[HARDWARE SPI] 🔍 Checking status and protection registers (flashrom --wp-status)...</string>
-    <string name="menu_verify_integrity">🔒 Verify Integrity MD5 / SHA-256</string>
+    <string name="menu_verify_integrity">Verify Integrity MD5 and SHA-256</string>
     <string name="str_diff_summary_hashes">File A: %1$s (%2$d B) | MD5: %3$s\nFile B: %4$s (%5$d B) | MD5: %6$s</string>
-    <string name="str_diff_different_sizes">⚠️ Different sizes and hashes:\nFile A: %1$d B (MD5: %5$s)\nFile B: %2$d B (MD5: %6$s)\nDifferences: %3$d bytes (%4$.1f%%)</string>
-    <string name="str_files_identical_with_hash">✅ Files 100%% identical (Same size and MD5 hash: %1$s)</string>
-    <string name="str_files_different_with_hash">❌ Files are different (%1$d different bytes, %2$.2f%% of %3$d B)\nMD5 A: %4$s\nMD5 B: %5$s</string>
-    <string name="str_chip_model_label">Chip (-c):</string>
-    <string name="str_chip_auto">Auto (Detect)</string>
-    <string name="str_btn_set_chip">Set (-c)</string>
-    <string name="str_clear_chip">Clear Chip Model (Reset to Auto)</string>
-    <string name="str_dialog_set_chip_title">Flash Chip Model (-c)</string>
-    <string name="str_dialog_set_chip_msg">Specify the exact chip model for flashrom (the -c parameter). Leave empty for auto-detect.</string>
+    <string name="str_diff_different_sizes">Different sizes and hashes\nFile A: %1$d B · MD5 %5$s\nFile B: %2$d B · MD5 %6$s\nDifferences: %3$d bytes (%4$.1f%%)</string>
+    <string name="str_files_identical_with_hash">Files are identical (same size and MD5 hash: %1$s)</string>
+    <string name="str_files_different_with_hash">Files are different\n%1$d different bytes (%2$.2f%% of %3$d B)\nMD5 A: %4$s\nMD5 B: %5$s</string>
+    <string name="str_chip_model_label">Chip:</string>
+    <string name="str_chip_auto">Auto-detect</string>
+    <string name="str_btn_set_chip">Select</string>
+    <string name="str_clear_chip">Reset chip model to auto-detect</string>
+    <string name="str_dialog_set_chip_title">Flash chip model</string>
+    <string name="str_dialog_set_chip_msg">Specify the exact chip model for flashrom. Leave empty for automatic detection.</string>
     <string name="str_chip_model_hint">e.g. W25Q64JV-.Q</string>
     <string name="str_btn_auto_chip">Reset to Auto</string>
     <string name="str_chip_set_toast">Chip model set: %1$s</string>
@@ -376,16 +360,110 @@
     <string name="str_unexported_read_save_first">Save first</string>
 
     <!-- SHA-256 checksums -->
-    <string name="str_sha256_match">SHA-256: identical</string>
-    <string name="str_sha256_differ">SHA-256: DIFFERENT</string>
     <string name="str_sha256_screen_title">SHA-256 Checksums</string>
-    <string name="str_sha256_add">ADD DUMPS</string>
-    <string name="str_sha256_clear">CLEAR</string>
-    <string name="str_sha256_empty">Add two or more dumps to check whether they are identical.</string>
-    <string name="str_sha256_need_more">Add another dump to compare against.</string>
-    <string name="str_sha256_hashing">Hashing...</string>
+    <string name="str_sha256_add">Add dumps</string>
+    <string name="str_sha256_clear">Clear</string>
+    <string name="str_sha256_empty">Add two or more dumps to verify that they are identical.</string>
+    <string name="str_sha256_need_more">Add another dump to compare.</string>
+    <string name="str_sha256_hashing">Computing SHA-256...</string>
     <string name="str_sha256_unreadable">could not be read</string>
-    <string name="str_sha256_all_match">All %1$d dumps identical</string>
-    <string name="str_sha256_groups">%1$d dumps, %2$d different hashes</string>
+    <string name="str_sha256_all_match">All %1$d dumps are identical</string>
+    <string name="str_sha256_groups">%1$d dumps · %2$d different hashes</string>
     <string name="str_sha256_menu">SHA-256 Checksums</string>
+
+    <!-- Interactive terminal -->
+    <string name="terminal_welcome">Flash SPI Tool Terminal — type \'help\' to list commands.</string>
+    <string name="terminal_hint">flashrom -p ch341a_spi -L · help</string>
+    <string name="terminal_prompt">$</string>
+    <string name="terminal_cd_prev">Previous command</string>
+    <string name="terminal_cd_next">Next command</string>
+    <string name="terminal_cd_left">Move cursor left</string>
+    <string name="terminal_cd_right">Move cursor right</string>
+    <string name="terminal_cd_tab">Insert tab</string>
+    <string name="terminal_cd_delete">Backspace</string>
+    <string name="terminal_cd_paste">Paste</string>
+    <string name="terminal_cd_copy">Copy log</string>
+    <string name="terminal_cd_abort">Abort process</string>
+    <string name="terminal_cd_send">Send command</string>
+    <string name="terminal_interactive_not_supported">Interactive command \'%1$s\' is not supported in this embedded terminal. Use a non-interactive option (for example -d or --help) or redirect its input.</string>
+    <string name="terminal_shell_aborted">Command aborted by user.</string>
+    <string name="terminal_cd_clear">Clear terminal</string>
+
+    <!-- Active ROM / workspace files -->
+    <string name="str_active_rom_label">ROM:</string>
+    <string name="str_btn_select_file">Select</string>
+    <string name="str_workspace_files_title">Workspace files</string>
+    <string name="str_import_files">Import</string>
+    <string name="str_btn_read_to_file">Read to file...</string>
+    <string name="str_read_to_file_title">Read chip to file</string>
+    <string name="str_read_to_file_hint">Output filename (e.g. dump1.bin)</string>
+    <string name="str_rom_missing">missing</string>
+    <string name="str_rom_selected">Active ROM: %1$s</string>
+    <string name="str_invalid_filename">Invalid filename.</string>
+    <string name="str_log_no_active_file">Error: Active ROM file \'%1$s\' does not exist.</string>
+    <string name="str_log_import_multiple">Importing %1$d files...</string>
+    <string name="str_log_import_summary">%1$d of %2$d files imported successfully.</string>
+    <string name="str_log_read_to_file">Reading chip to \'%1$s\'...</string>
+
+    <!-- Menus -->
+    <string name="menu_workspace_files">Workspace files</string>
+    <string name="menu_tools">Tools</string>
+    <string name="menu_settings_section">Settings</string>
+    <!-- Flashrom foreground service notification -->
+    <string name="flashrom_notification_channel">Flashrom operations</string>
+    <string name="flashrom_notification_channel_description">Keeps flashrom running in the foreground so Android does not stop long read, write, verify or erase operations</string>
+    <string name="flashrom_notification_title">Flashrom operation</string>
+    <string name="flashrom_notification_running">Flashrom is running. Keep the programmer connected.</string>
+    <string name="flashrom_notification_reading">Reading chip... Keep the programmer connected.</string>
+    <string name="flashrom_notification_writing">Writing chip... Do not disconnect the programmer.</string>
+    <string name="flashrom_notification_verifying">Verifying chip... Keep the programmer connected.</string>
+    <string name="flashrom_notification_erasing">Erasing chip... Do not disconnect the programmer.</string>
+    <!-- Multi-file advanced flashrom operations -->
+    <string name="menu_multi_file">Multi-file and Regions (flashrom)</string>
+    <string name="dialog_multi_file_title">Flashrom multi-file operation</string>
+    <string name="multi_op_read">Read regions to files (-r)</string>
+    <string name="multi_op_write">Write regions from files (-w)</string>
+    <string name="multi_op_verify">Verify regions against files (-v)</string>
+    <string name="multi_op_extract">Extract regions to files (-x)</string>
+    <string name="multi_select_layout_title">Select layout file (-l)</string>
+    <string name="multi_layout_manual">Enter layout path manually...</string>
+    <string name="multi_layout_manual_title">Layout file path (-l)</string>
+    <string name="multi_layout_manual_hint">e.g. layout.txt</string>
+    <string name="multi_layout_invalid">Invalid layout file: %1$s</string>
+    <string name="multi_regions_title">Regions in layout</string>
+    <string name="multi_regions_help">Select the regions to include and the workspace file for each one. flashrom receives one -i region:file per selected region.</string>
+    <string name="multi_region_file_hint">File for region</string>
+    <string name="multi_btn_run">Run flashrom</string>
+    <string name="multi_no_regions_selected">Select at least one region.</string>
+    <string name="multi_file_missing">File not found for region \'%1$s\': %2$s</string>
+    <string name="multi_extract_confirm">Extract regions</string>
+    <string name="multi_extract_message">flashrom will create one file per region in the current workspace (%1$d regions): %2$s</string>
+    <string name="str_log_multi_output_active">[ROM] %1$d region files generated. Active ROM: %2$s</string>
+    <!-- Hex viewer industry-standard controls -->
+    <string name="hex_viewer_legend">Offset · Raw hex bytes · ASCII column</string>
+    <string name="hex_endian_short_le">LE</string>
+    <string name="hex_endian_short_be">BE</string>
+    <string name="hex_endian_toggle_desc">Toggle editor endianness (Little-endian / Big-endian)</string>
+    <string name="hex_editor_mode_header">Edit at 0x%1$08X [%2$d]</string>
+    <string name="hex_editor_width_label">Width:</string>
+    <string name="hex_editor_width_8">8-bit</string>
+    <string name="hex_editor_width_16">16-bit</string>
+    <string name="hex_editor_width_32">32-bit</string>
+    <string name="hex_editor_endian_label">Byte order:</string>
+    <string name="hex_editor_endian_le">Little-endian (LE)</string>
+    <string name="hex_editor_endian_be">Big-endian (BE)</string>
+    <string name="hex_editor_value_pair">Original: 0x%1$s (%2$d)\nCurrent:  0x%3$s (%4$d)\n</string>
+    <string name="hex_editor_binary_ascii">Binary: %1$s   ASCII: \'%2$s\'</string>
+    <string name="hex_editor_new_value_label">New hex value (%1$d-bit %2$s):</string>
+    <string name="hex_editor_not_enough_bytes">Not enough bytes at the end of the file for this width.</string>
+    <string name="hex_editor_out_of_range">Value out of range for the selected width.</string>
+    <string name="hex_editor_apply_desc">Edit %1$d-bit %2$s at 0x%3$08X</string>
+    <string name="hex_editor_selected_mode">Selected: %1$d-bit %2$s</string>
+    <string name="str_chip_dialog_save">Save</string>
+    <string name="terminal_controls_show">Show controls</string>
+    <string name="terminal_controls_hide">Hide controls</string>
+    <string name="str_active_file_format">%1$s · %2$s</string>
+    <string name="str_default_layout_file">layout.txt</string>
+    <string name="str_terminal_usage_file">Usage: %1$s &lt;file&gt;</string>
+    <string name="str_about_version">Version %1$s · Build %2$d</string>
 </resources>

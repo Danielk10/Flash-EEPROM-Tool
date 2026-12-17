@@ -55,6 +55,7 @@ public class HexDiffActivity extends AppCompatActivity {
                             btnLoadFile1.setText(getString(R.string.str_file_a, nameA));
                             tryCompare();
                         } catch (Exception e) {
+                            tvDiffSummary.setTextColor(getColor(R.color.error));
                             tvDiffSummary.setText(getString(R.string.str_err_load_file_a, e.getMessage()));
                         }
                     }
@@ -73,6 +74,7 @@ public class HexDiffActivity extends AppCompatActivity {
                             btnLoadFile2.setText(getString(R.string.str_file_b, nameB));
                             tryCompare();
                         } catch (Exception e) {
+                            tvDiffSummary.setTextColor(getColor(R.color.error));
                             tvDiffSummary.setText(getString(R.string.str_err_load_file_b, e.getMessage()));
                         }
                     }
@@ -128,17 +130,7 @@ public class HexDiffActivity extends AppCompatActivity {
         File biosFile = new File(getFilesDir(), "bios.bin");
         if (biosFile.exists()) {
             try {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    dataA = java.nio.file.Files.readAllBytes(biosFile.toPath());
-                } else {
-                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream((int) biosFile.length());
-                    try (java.io.FileInputStream fis = new java.io.FileInputStream(biosFile)) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = fis.read(buf)) != -1) bos.write(buf, 0, n);
-                    }
-                    dataA = bos.toByteArray();
-                }
+                dataA = com.diamon.curso.utils.FileManager.readAllBytes(biosFile);
                 nameA = getString(R.string.str_bios_internal);
                 btnLoadFile1.setText(getString(R.string.str_file_a, nameA));
             } catch (Exception ignored) {
@@ -171,6 +163,7 @@ public class HexDiffActivity extends AppCompatActivity {
 
     private void tryCompare() {
         if (dataA == null || dataB == null) {
+            tvDiffSummary.setTextColor(getColor(R.color.text_primary));
             tvDiffSummary.setText(R.string.str_load_both_files);
             return;
         }
@@ -184,6 +177,7 @@ public class HexDiffActivity extends AppCompatActivity {
         final IntegrityManager.HashResult hashA = IntegrityManager.computeHashes(dataA);
         final IntegrityManager.HashResult hashB = IntegrityManager.computeHashes(dataB);
 
+        tvDiffSummary.setTextColor(getColor(R.color.text_primary));
         tvDiffSummary.setText(getString(R.string.str_diff_summary_hashes,
                 nameA, dataA.length, hashA.getMd5(),
                 nameB, dataB.length, hashB.getMd5()));
@@ -201,7 +195,7 @@ public class HexDiffActivity extends AppCompatActivity {
 
                 if (sameSize && sameMd5 && diffCount == 0) {
                     tvDiffStats.setText(getString(R.string.str_files_identical_with_hash, hashA.getMd5()));
-                    tvDiffStats.setTextColor(0xFF4CAF50);
+                    tvDiffStats.setTextColor(getColor(R.color.success));
                 } else {
                     double pct = (diffCount * 100.0) / Math.max(1, maxLen);
                     if (!sameSize) {
@@ -211,7 +205,7 @@ public class HexDiffActivity extends AppCompatActivity {
                         tvDiffStats.setText(getString(R.string.str_files_different_with_hash,
                                 (int) diffCount, pct, (int) maxLen, hashA.getMd5(), hashB.getMd5()));
                     }
-                    tvDiffStats.setTextColor(0xFFFF5252);
+                    tvDiffStats.setTextColor(getColor(R.color.error));
                 }
 
                 if (diffHeatmapView != null) {
@@ -359,11 +353,11 @@ public class HexDiffActivity extends AppCompatActivity {
 
             // Resaltar filas con diferencias
             if (rowHasDiff) {
-                holder.tvHex.setTextColor(0xFFFF5252); // Rojo
-                holder.tvAddress.setTextColor(0xFFFF9800); // Naranja
+                holder.tvHex.setTextColor(holder.itemView.getContext().getColor(R.color.error));
+                holder.tvAddress.setTextColor(holder.itemView.getContext().getColor(R.color.warning));
             } else {
-                holder.tvHex.setTextColor(0xFFE0E0E0); // Normal
-                holder.tvAddress.setTextColor(0xFF2196F3); // Azul normal
+                holder.tvHex.setTextColor(holder.itemView.getContext().getColor(R.color.text_primary));
+                holder.tvAddress.setTextColor(holder.itemView.getContext().getColor(R.color.hex_address));
             }
         }
 

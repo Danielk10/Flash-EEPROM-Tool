@@ -1,6 +1,6 @@
-# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.27
+# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.34
 
-Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.27** (versionCode 113).
+Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.34** (versionCode 120).
 
 El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, o **Macronix MX25L128** de 16 MB con `--mx25l128`) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H**.
 
@@ -167,6 +167,14 @@ cd ~/Flash-EEPROM-Tool/emulador_flashrom
 ```
 
 El script compila el emulador si hace falta y prueba **Serprog, Bus Pirate, SPIDriver, CH341A y FTDI FT232H**. La salida correcta termina con cinco `✅ [ÉXITO]` y `=== FIN DE LAS PRUEBAS ===`.
+
+Para validar las operaciones avanzadas con archivo de layout y múltiples regiones (`-l`, varios `-i`, `-r`, `-w`, `-v` y `-x`):
+
+```bash
+./test_multifile_regions.sh
+```
+
+La salida correcta termina con cuatro `✅ [ÉXITO]` y `=== FIN: OPERACIONES MULTIARCHIVO VALIDADAS ===`.
 
 ### A. Emulación de CH341A (Modo USB Directo)
 El controlador de CH341A se comunica mediante transferencias USB. Nuestro `libusb` intercepta el socket UNIX generado por el emulador y simula los endpoints USB.

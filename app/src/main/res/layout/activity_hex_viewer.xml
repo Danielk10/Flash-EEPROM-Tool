@@ -1,33 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/hexViewerRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#121212"
+    android:background="@color/background_dark"
     android:padding="8dp">
 
-    <TextView
-        android:id="@+id/tvHexSummary"
+    <LinearLayout
+        android:id="@+id/hexHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/str_cargando_archiv"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:layout_marginBottom="8dp"/>
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_panel_row"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:layout_marginBottom="8dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvHexSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/str_cargando_archiv"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvHexLegend"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/hex_viewer_legend"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:fontFamily="monospace"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnHexEndianToggle"
+            style="@style/Widget.FlashSPITool.Button.Small"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="48dp"
+            android:text="@string/hex_endian_short_le"
+            android:textColor="@color/btn_text_color"
+            app:backgroundTint="@color/btn_tint_grey"
+            android:contentDescription="@string/hex_endian_toggle_desc"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
 
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="#1E1E1E">
+        android:background="@drawable/bg_panel_row"
+        android:padding="4dp"
+        android:scrollbars="none">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerHex"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
             android:scrollbars="vertical" />
-            
     </HorizontalScrollView>
 </LinearLayout>

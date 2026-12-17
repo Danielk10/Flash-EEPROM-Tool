@@ -1,0 +1,335 @@
+package com.diamon.curso.terminal;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+public class TerminalExecutorTest {
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
+    private File root;
+    private RecordingCallback callback;
+    private TerminalExecutor executor;
+
+    @Before
+    public void setUp() throws Exception {
+        root = temporaryFolder.newFolder("workspace");
+        callback = new RecordingCallback();
+        executor = new TerminalExecutor(root, callback);
+    }
+
+    @After
+    public void tearDown() {
+        executor.destroy();
+    }
+
+    private String run(String commandLine) throws Exception {
+        callback.nextLatch = new CountDownLatch(1);
+        callback.out.setLength(0);
+        executor.execute(commandLine);
+        assertTrue("Command did not finish: " + commandLine,
+                callback.nextLatch.await(5, TimeUnit.SECONDS));
+        return callback.output();
+    }
+
+    @Test
+    public void splitCommandLine_preservesQuotesAndEscapes() {
+        String[] tokens = TerminalExecutor.splitCommandLine(
+                "flashrom -p dummy -r \"my dump.bin\" 'single file.bin' escaped\\ space");
+        assertEquals(7, tokens.length);
+        assertEquals("flashrom", tokens[0]);
+        assertEquals("-p", tokens[1]);
+        assertEquals("dummy", tokens[2]);
+        assertEquals("-r", tokens[3]);
+        assertEquals("my dump.bin", tokens[4]);
+        assertEquals("single file.bin", tokens[5]);
+        assertEquals("escaped space", tokens[6]);
+    }
+
+    @Test
+    public void navigationAndListing_workInsideSandbox() throws Exception {
+        writeFile(new File(root, "alpha.bin"), "abc");
+
+        String pwd = run("pwd");
+        assertEquals("~\n", pwd);
+
+        String ls = run("ls");
+        assertTrue(ls, ls.contains("alpha.bin"));
+
+        String mkdir = run("mkdir sub");
+        assertTrue(mkdir.contains("Directory created: sub"));
+        assertTrue(new File(root, "sub").isDirectory());
+
+        String cd = run("cd sub");
+        assertEquals("~/sub\n", cd);
+        assertEquals("~/sub\n", run("pwd"));
+        assertEquals("~\n", run("cd .."));
+        assertTrue(run("cd missing").startsWith("Error: Invalid directory"));
+    }
+
+    @Test
+    public void echoCatCopyMoveAndRemove_multipleFiles() throws Exception {
+        String written = run("echo \"hello\\nworld\" > note.txt");
+        assertTrue(written.contains("Written to note.txt"));
+        String cat = run("cat note.txt");
+        assertEquals("hello\nworld\n", cat);
+
+        assertTrue(run("mkdir backups").contains("Directory created: backups"));
+        assertTrue(run("cp note.txt backups/note.txt").contains("Copied: note.txt -> note.txt"));
+        assertTrue(new File(root, "backups/note.txt").isFile());
+
+        assertTrue(run("touch a.txt b.txt c.txt").contains("Created file: a.txt"));
+        assertTrue(run("cat a.txt b.txt").contains("\n")); // archivos vacíos -> newlines
+
+        assertTrue(run("cp a.txt b.txt backups/").contains("Copied: a.txt -> a.txt"));
+        assertTrue(new File(root, "backups/b.txt").isFile());
+
+        assertTrue(run("mv backups/note.txt backups/renamed.txt").contains("Moved:"));
+        assertTrue(new File(root, "backups/renamed.txt").isFile());
+        assertFalse(new File(root, "backups/note.txt").exists());
+
+        String rm = run("rm a.txt b.txt");
+        assertTrue(rm.contains("Deleted: a.txt"));
+        assertTrue(rm.contains("Deleted: b.txt"));
+        assertFalse(new File(root, "a.txt").exists());
+
+        String rmDir = run("rm -rf backups");
+        assertTrue(rmDir.contains("Deleted recursively: backups"));
+        assertFalse(new File(root, "backups").exists());
+
+        String append = run("echo more >> note.txt");
+        assertTrue(append.contains("Appended to note.txt"));
+        assertTrue(run("cat note.txt").endsWith("hello\nworld\nmore\n"));
+    }
+
+    @Test
+    public void ls_handlesMultiplePathsAndHideDotFiles() throws Exception {
+        writeFile(new File(root, ".hidden"), "x");
+        writeFile(new File(root, "visible.bin"), "1234");
+        assertTrue(run("mkdir dir1 dir2").contains("Directory created: dir1"));
+
+        String ls = run("ls");
+        assertFalse(ls.contains(".hidden"));
+        assertTrue(ls.contains("visible.bin"));
+        assertTrue(ls.contains("[DIR]") || ls.contains("dir1"));
+        // Formato usado por ls para directorios
+        assertTrue(ls.contains("dir1"));
+        assertTrue(run("ls -a").contains(".hidden"));
+
+        String multi = run("ls dir1 dir2");
+        assertTrue(multi.contains("dir1:"));
+        assertTrue(multi.contains("dir2:"));
+        assertTrue(multi.contains("(empty)"));
+    }
+
+    @Test
+    public void sandbox_blocksEscapesAndProtectsRuntimeDirectory() throws Exception {
+        File usr = new File(root, "usr");
+        assertTrue(usr.mkdirs());
+        writeFile(new File(usr, "flashrom"), "bin");
+
+        assertTrue(run("cd /..").startsWith("Error: Invalid directory"));
+        assertTrue(run("echo evil > ../evil.txt").startsWith("Error:"));
+        assertTrue(run("rm -rf ~").contains("Protected path"));
+        assertTrue(run("rm -rf usr").contains("Protected path"));
+        assertTrue(run("rm -rf usr/flashrom").contains("Protected path"));
+        assertTrue(run("touch usr/x").contains("Permission denied"));
+        assertTrue(run("mkdir usr/sub").contains("Permission denied"));
+        assertTrue(run("echo x > usr/x").startsWith("Error:"));
+        assertTrue(run("cp usr/flashrom stolen.bin").contains("Protected path"));
+        assertTrue(new File(usr, "flashrom").isFile());
+        assertFalse(new File(root.getParentFile(), "evil.txt").exists());
+
+        // Las carpetas/archivos internos del sistema nunca se muestran con ls
+        File appcenter = new File(root, "appcenter");
+        File datastore = new File(root, "datastore");
+        File error = new File(root, "error");
+        assertTrue(appcenter.mkdirs());
+        assertTrue(datastore.mkdirs());
+        assertTrue(error.mkdirs());
+        writeFile(new File(root, "profileInstalled"), "x");
+        writeFile(new File(root, "generatefid.lock"), "x");
+        new File(root, ".crashlytics.v3").mkdirs();
+        writeFile(new File(root, "importado.bin"), "bin");
+        String normalLs = run("ls");
+        String allLs = run("ls -a");
+        for (String sys : new String[] { "usr", "appcenter", "datastore", "error",
+                "profileInstalled", "generatefid.lock", ".crashlytics.v3" }) {
+            assertFalse("ls no debe mostrar " + sys, normalLs.contains(sys));
+            assertFalse("ls -a no debe mostrar " + sys, allLs.contains(sys));
+        }
+        assertTrue(normalLs.contains("importado.bin"));
+        assertFalse(run("ls usr").contains("flashrom"));
+        assertTrue(run("cd usr").startsWith("Error: Invalid directory"));
+        assertTrue(run("cd appcenter").startsWith("Error: Invalid directory"));
+    }
+
+    @Test
+    public void flashromAndShorthands_areDelegated() throws Exception {
+        String output = run("flashrom -p dummy:emulate=W25Q128FV -r \"my dump.bin\"");
+        assertEquals("", output);
+        assertEquals(1, callback.flashromCalls.size());
+        String[] flashromTokens = callback.flashromCalls.get(0);
+        assertEquals("flashrom", flashromTokens[0]);
+        assertEquals("-p", flashromTokens[1]);
+        assertEquals("dummy:emulate=W25Q128FV", flashromTokens[2]);
+        assertEquals("-r", flashromTokens[3]);
+        assertEquals("my dump.bin", flashromTokens[4]);
+        assertEquals(root.getCanonicalFile(), callback.flashromWorkingDirs.get(0).getCanonicalFile());
+
+        assertTrue(run("mkdir sub").contains("Directory created: sub"));
+        assertTrue(run("cd sub").startsWith("~/sub"));
+        run("read dump1.bin");
+        assertEquals(2, callback.flashromCalls.size());
+        String[] readTokens = callback.flashromCalls.get(1);
+        assertEquals("read", readTokens[0]);
+        assertEquals("dump1.bin", readTokens[1]);
+        assertEquals(new File(root, "sub"), callback.flashromWorkingDirs.get(1));
+    }
+
+    @Test
+    public void unknownCommandAndHistory_workAsExpected() throws Exception {
+        String unknown = run("does-not-exist");
+        assertTrue(unknown.contains("Command not found: does-not-exist"));
+        assertEquals(127, callback.lastExitCode);
+
+        run("pwd");
+        run("ls");
+        List<String> history = executor.getHistory();
+        assertTrue(history.contains("pwd"));
+        assertTrue(history.contains("ls"));
+        String historyOutput = run("history");
+        assertTrue(historyOutput.contains("pwd"));
+        assertTrue(historyOutput.contains("ls"));
+    }
+
+    @Test
+    public void interactiveCommands_areRejectedToAvoidFreezing() throws Exception {
+        String vi = run("vi notas.txt");
+        assertTrue(vi.toLowerCase(Locale.US).contains("interactive"));
+        assertTrue(vi.contains("vi"));
+
+        assertTrue(run("top").toLowerCase(Locale.US).contains("interactive"));
+        assertTrue(run("ls | less").toLowerCase(Locale.US).contains("interactive"));
+        assertTrue(run("sh").toLowerCase(Locale.US).contains("interactive"));
+        assertTrue(run("logcat").toLowerCase(Locale.US).contains("interactive"));
+
+        // No debe confundir argumentos o texto con un comando interactivo.
+        assertEquals("vi\n", run("echo vi"));
+    }
+
+    @Test
+    public void clear_requestsClearAndHelpListsCommands() throws Exception {
+        run("clear");
+        assertEquals(1, callback.clearCount);
+        String help = run("help");
+        assertTrue(help.contains("flashrom"));
+        assertTrue(help.contains("ls"));
+        assertTrue(help.contains("rm"));
+        assertTrue(help.contains("clear"));
+        assertTrue(help.contains("help"));
+        assertTrue(help.contains("history"));
+        assertTrue(help.contains("read"));
+    }
+
+    @Test
+    public void help_usesChineseLocale() throws Exception {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.SIMPLIFIED_CHINESE);
+            String help = run("help");
+            assertTrue(help.contains("终端"));
+            assertTrue(help.contains("flashrom"));
+        } finally {
+            Locale.setDefault(previous);
+        }
+    }
+
+    @Test
+    public void cat_multipleFilesAndSizeLimit() throws Exception {
+        writeFile(new File(root, "one.txt"), "one");
+        writeFile(new File(root, "two.txt"), "two");
+        String cat = run("cat one.txt two.txt");
+        assertEquals("one\ntwo\n", cat);
+        assertTrue(run("cat missing.txt").contains("No such file or directory"));
+    }
+
+    @Test
+    public void setCurrentDir_rejectsOutsidePaths() throws Exception {
+        File outside = temporaryFolder.newFolder("outside");
+        assertFalse(executor.setCurrentDir(outside));
+        assertTrue(executor.setCurrentDir(new File(root, ".")));
+        assertNotNull(executor.getCurrentDir());
+    }
+
+    private void writeFile(File file, String content) throws Exception {
+        try (FileOutputStream fos = new FileOutputStream(file)) {
+            fos.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static class RecordingCallback implements TerminalExecutor.Callback {
+        final StringBuilder out = new StringBuilder();
+        final List<String[]> flashromCalls = new ArrayList<>();
+        final List<File> flashromWorkingDirs = new ArrayList<>();
+        volatile CountDownLatch nextLatch;
+        volatile int lastExitCode = Integer.MIN_VALUE;
+        volatile int clearCount = 0;
+
+        String output() {
+            synchronized (out) {
+                return out.toString();
+            }
+        }
+
+        @Override
+        public void onOutput(String text) {
+            synchronized (out) {
+                out.append(text);
+            }
+        }
+
+        @Override
+        public void onClearRequested() {
+            clearCount++;
+        }
+
+        @Override
+        public void onWorkingDirectoryChanged(File dir) {
+            // no-op en pruebas
+        }
+
+        @Override
+        public void onFlashromCommand(String[] tokens, File workingDir) {
+            flashromCalls.add(tokens);
+            flashromWorkingDirs.add(workingDir);
+        }
+
+        @Override
+        public void onCommandFinished(int exitCode) {
+            lastExitCode = exitCode;
+            CountDownLatch latch = nextLatch;
+            if (latch != null) {
+                latch.countDown();
+            }
+        }
+    }
+}

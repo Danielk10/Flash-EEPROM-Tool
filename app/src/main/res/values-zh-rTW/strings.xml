@@ -4,12 +4,12 @@
     <string name="str_selecciona_dos_">選擇兩個要比較的檔案</string>
     <string name="str_archivo_a">檔案 A</string>
     <string name="str_archivo_b">檔案 B</string>
-    <string name="str_seleccionar_dis">選擇基礎裝置：</string>
-    <string name="str_ajustes_manuale">手動參數設定 (-p)：</string>
+    <string name="str_seleccionar_dis">基礎燒錄器</string>
+    <string name="str_ajustes_manuale">燒錄器參數 (-p)</string>
     <string name="str_guardar_configu">儲存設定</string>
-    <string name="str_hardware_soport">此版本支援的硬體：</string>
+    <string name="str_hardware_soport">此版本支援</string>
     <string name="str_asm106x_atavia_">asm106x, atavia, buspirate_spi, ch341a_spi, ch347_spi, dediprog, developerbox, digilent_spi, dirtyjtag_spi, drkaiser, dummy, ft2232_spi, gfxnvidia, internal, it8212, jlink_spi, linux_mtd, linux_spi, mediatek_i2c_spi, mstarddc_spi, nicintel, nicintel_eeprom, nicintel_spi, nv_sma_spi, ogp_spi, parade_lspcon, pickit2_spi, pony_spi, raiden_debug_spi, realtek_mst_i2c_spi, satasii, serprog, spidriver, stlinkv3_spi, usbblaster_spi</string>
-    <string name="str_hardware_no_sop">不支援或排除的硬體：</string>
+    <string name="str_hardware_no_sop">不支援或已排除</string>
     <string name="str_atahpt_atapromi">atahpt, atapromise, ft232r_spi, ni845x_spi, nic3com, nicnatsemi, nicrealtek, rayer_spi, satamv</string>
     <string name="str_cargando_archiv">正在載入檔案...</string>
     <string name="str_preparando_depe">正在準備原生相依元件...</string>
@@ -23,10 +23,6 @@
     <string name="str_guardar_rom">儲存 ROM</string>
     <string name="str_borrar_chip">清除晶片</string>
     <string name="str_borrar_rom">清理檔案</string>
-    <string name="str_ejecutar_instru">執行主控台指令</string>
-    <string name="str_terminal_salida">終端機</string>
-    <string name="str_limpiar">清除</string>
-    <string name="str__log_">--- 記錄 ---</string>
     <string name="str_00000000">00000000</string>
     <string name="str___"> | </string>
     <string name="str_ff_ff_ff_ff_ff_">FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF </string>
@@ -42,14 +38,11 @@
     <string name="str_error">錯誤</string>
     <string name="str_cancelar">取消</string>
     <string name="str_no_file_manager">找不到檔案管理員。請安裝一個（例如 Google 檔案）後再試。</string>
-    <string name="str_detener">停止</string>
     <string name="str_file_a">檔案 A：%1$s</string>
     <string name="str_file_b">檔案 B：%1$s</string>
     <string name="str_err_load_file_a">載入檔案 A 失敗：%1$s</string>
     <string name="str_err_load_file_b">載入檔案 B 失敗：%1$s</string>
     <string name="str_load_both_files">請載入兩個檔案以進行比較。</string>
-    <string name="str_files_identical">✅ 檔案完全一致 — 0 處差異。</string>
-    <string name="str_files_different">⚠ 總計 %3$d 位元組中有 %1$d 位元組不同 (%2$.1f%%)。</string>
     <string name="str_err_no_data_visualize">錯誤：沒有可檢視的資料。
 請先讀取晶片或匯入檔案。</string>
     <string name="str_err_load_data">載入資料出錯：%1$s</string>
@@ -81,7 +74,6 @@
     <string name="str_pinout_spi_bus">SPI 序列週邊介面匯流排</string>
     <string name="str_pinout_lpc_bus">LPC/FWH 匯流排 BIOS 晶片</string>
     <string name="str_bios_internal">bios.bin (內部)</string>
-    <string name="str_compare_summary">A：%1$s (%2$d 位元組) 比對 B：%3$s (%4$d 位元組)</string>
     <string name="str_err_open_file">無法開啟檔案。</string>
     <string name="str_hex_detected">檢測到 Intel HEX | 範圍：0x%1$08X - 0x%2$08X</string>
     <string name="str_source_label">
@@ -102,7 +94,6 @@
     <string name="str_log_write_command_help">請輸入要執行的指令。例如：flashrom --version 或 flashrom -p ch341a_spi -r bios.bin</string>
     <string name="str_log_warn_no_usb">[警告] 指令使用了 \'-p\' 但未連接 USB 裝置。</string>
     <string name="str_log_dummy_ok">如果使用 \'dummy\' 虛擬模式則無需連接硬體。對於真實硬體，請先連接燒錄器。</string>
-    <string name="str_log_terminal_reset">終端機已重設。</string>
     <string name="str_usb_device">USB 裝置</string>
     <string name="str_usb_device_attached">已接入 USB 裝置</string>
     <string name="str_unknown_manufacturer">未知製造商</string>
@@ -152,7 +143,6 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_pinout_lpc_desc_lad">LAD0-3 = 多工資料/位址匯流排 (4位元)</string>
     <string name="str_pinout_lpc_desc_frame">LFRAME# = LPC 週期開始 (低電位有效)</string>
     <string name="str_pinout_lpc_desc_clk">LCLK    = 時脈訊號 (通常為 33 MHz)</string>
-    <string name="str_hint_comando">例如 flashrom --version | flashrom -p ch341a_spi -L</string>
     <string name="str_err_flashrom_running">正在執行 flashrom 操作。請中止或等待其完成。</string>
     <string name="str_err_missing_flashrom_prefix">錯誤：指令必須以 \'flashrom\' 開頭。例如：flashrom -p ch341a_spi -r bios.bin</string>
     <string name="str_log_starting_pty">正在為 %1$s 啟動 PTY↔USB 橋接...</string>
@@ -172,10 +162,9 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_err_critical_flashrom_missing">嚴重錯誤：未找到 \'flashrom\' 二進位檔案。(%1$s)</string>
     <string name="str_err_logical_usb_lost">邏輯錯誤：USB 檔案描述元已失效。</string>
     <string name="str_log_verify_disabled">校驗已停用：略過校驗步驟 (-n)</string>
-    <string name="str_log_writing_flash_op">正在寫入快閃記憶體</string>
     <string name="str_verificar_escritura">寫入後校驗</string>
-    <string name="str_export_dir_saved">匯出目錄已設定並儲存。</string>
-    <string name="str_export_dir_limited">目錄已設定（無永久擴充授權）。</string>
+    <string name="str_export_dir_saved">工作資料夾已設定並儲存。</string>
+    <string name="str_export_dir_limited">資料夾已設定（無永久擴充授權）。</string>
     <string name="str_no_log_to_copy">沒有可複製的記錄文字。</string>
     <string name="str_clipboard_error">無法存取系統剪貼簿。</string>
     <string name="str_export_success_log">檔案 serprog_arduino.ino 和 serprog_arduino.hex 已成功匯出到「下載」資料夾。</string>
@@ -188,11 +177,11 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_dummy_opt_probe">識別模擬晶片</string>
     <string name="str_dummy_opt_select">選擇預定義晶片</string>
     <string name="str_dummy_opt_info">支援模擬的晶片列表</string>
-    <string name="str_about_html"><![CDATA[<h2>Flash SPI Tool</h2><p>使用原生 <b>flashrom</b> 引擎在 <b>SPI 快閃記憶體</b> 中讀取、校驗和寫入韌體的高階應用程式。</p><hr/><h3>記憶體與晶片相容性</h3><p><b>✔ 支援的晶片：</b><br/>• <b>SPI 快閃記憶體（25xx 系列）：</b>Winbond（W25Q、W25X）、Macronix（MX25L）、GigaDevice（GD25Q）、Spansion/Cypress（S25FL）、EON（EN25）等。<br/>• flashrom 官方支援的 SPI、LPC、FWH 和 MTD 匯流排晶片。</p><p><b>❌ 不支援的記憶體（24C 系列 I2C EEPROM）：</b><br/>• <b>24C 系列 EEPROM</b>（24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256 等）使用 <b>I2C</b> 通訊協定（2 條線：SDA 和 SCL），而不是 SPI。<br/>• <b>flashrom</b> 僅透過 <code>ch341a_spi</code> 驅動程式在 SPI 匯流排上運作，<b>不支援 I2C 通訊協定</b>。<br/>• 此外，24C EEPROM 缺少通用的電子識別指令（JEDEC ID 0x9F），因此晶片檢測將始終回報未檢測到晶片。</p><hr/><h3>CH341A 燒錄器配置</h3><p>• <b>燒錄器模式（跳線在 1-2 腳）：</b>應用程式將裝置識別為 USB 燒錄器（VID 0x1A86，PID 0x5512）所必需的。在此模式下，SPI 介面對 25xx 系列起作用。<br/>• <b>串列埠 TTL/UART 模式（跳線在 2-3 腳）：</b>硬體切換為 COM 串列埠模式（PID 0x5523），無法用於燒錄快閃記憶體。<br/>• <b>ZIF 鎖緊插座：</b>儘管實體 CH341A 板上網印有 24xx 和 25xx 標記，但在本應用程式中，晶片必須僅插入 <b>25 SPI FLASH</b> 區域。</p><hr/><h3>授權條款與開源庫</h3><p><b>專案授權條款：</b>GNU GPLv3。<br/><br/><b>相依性與函式庫：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)<br/><br/><b>貢獻者與特別致謝：</b><br/>• <b>fsvip</b> — CH347F / CH347 硬體規格與測試<br/>• <b>mingming987</b> — FT232H（FT2232）硬體測試與多晶片歧義問題回報<br/><br/><b>我的 Google Play 應用程式：</b><br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基於 P018A 通訊協定的 PIC 燒錄器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 編譯器圖形介面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和 Flash 記憶體燒錄器<br/></p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基於原生 <b>flashrom</b> 引擎的 Android 專業工具，可透過 USB OTG 讀取、校驗、抹除和寫入快閃記憶體，無需 root 權限。</p><h3>支援的記憶體</h3><p><b>SPI 快閃記憶體（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及相容晶片。<br/><b>其他匯流排：</b>flashrom 支援的 LPC、FWH 和 MTD 晶片。</p><h3>不支援：24C I2C EEPROM</h3><p><b>24C 系列 EEPROM</b>（24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256 等）使用 <b>I2C</b> 通訊協定（SDA/SCL），而非 SPI。flashrom 不支援此類裝置，而且它們沒有 JEDEC ID 指令（0x9F），因此晶片偵測會回報找不到晶片。</p><h3>CH341A 快速檢查</h3><p><b>燒錄器模式：</b>跳線接 1–2 腳（USB VID 0x1A86，PID 0x5512），用於 25xx SPI 快閃記憶體。<br/><b>序列埠 TTL/UART 模式：</b>跳線接 2–3 腳（PID 0x5523），不可用於燒錄快閃記憶體。<br/><b>ZIF 插座：</b>晶片只能插入 <b>25 SPI FLASH</b> 區域，切勿插入 24xx 區域。</p><h3>授權條款與開源元件</h3><p><b>專案授權條款：</b>GNU GPLv3。<br/><b>核心函式庫：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>貢獻者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬體規格與測試<br/>• <b>mingming987</b> — FT232H（FT2232）硬體測試與多晶片識別問題回報</p><h3>更多 Google Play 應用程式</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基於 P018A 通訊協定的 PIC 燒錄器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 編譯器圖形介面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和快閃記憶體燒錄器</p>]]></string>
     <string name="donate_thank_you_title">非常感謝您的支持！❤️</string>
     <string name="donate_thank_you_message">您的支持對我們意義重大！感謝您支持 Flash SPI Tool 的開發。</string>
-    <string name="str_hint_programmer_param">例如 ch341a_spi 或 ft2232_spi:type=2232H</string>
-    <string name="str_menu_working_dir">儲存/載入工作路徑</string>
+    <string name="str_hint_programmer_param">範例：ch341a_spi 或 ft2232_spi:type=2232H</string>
+    <string name="str_menu_working_dir">工作資料夾</string>
     <string name="str_external_file">外部檔案：%1$s</string>
     <string name="str_err_file_too_large_diff">檔案過大 (&gt;16MB)，無法在記憶體中進行比對。</string>
     <string name="str_billing_connecting">正在連線至 Google Play... 請稍後再試。</string>
@@ -222,9 +211,6 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_log_usb_disconnected">USB 裝置已中斷連線。</string>
     <string name="str_log_device_bind_failed">%1$s 無法綁定至應用程式 (openDevice == null)</string>
     <string name="str_log_auto_config_prog">自動設定：燒錄器已自動變更為 \'%1$s\'</string>
-    <string name="str_log_err_no_data_read">錯誤：尚未從晶片讀取任何資料。</string>
-    <string name="str_log_use_read_backup_first">請先點擊「讀取晶片」以擷取晶片內容。</string>
-    <string name="str_log_save_rom_expl">（「儲存 ROM」按鈕用於匯出已讀取的資料，並非匯入的檔案。）</string>
     <string name="str_log_err_file_not_exist">錯誤：檔案 \'%1$s\' 不存在。請先讀取晶片。</string>
     <string name="str_log_backup_success">成功：\'%1$s\' 已成功備份至所選目錄。</string>
     <string name="str_log_backup_error">儲存檔案出錯：%1$s</string>
@@ -261,14 +247,16 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_err_usb_host_not_supported">此裝置不支援或未開放 USB Host 服務。</string>
     <string name="pro_access_title">⭐ %1$s 專業版</string>
     <string name="pro_access_subtitle">解除鎖定 %1$s 的高階技術工具套件</string>
-    <string name="pro_feature_antibrick_vault">防變磚安全保險箱與燒錄前自動快照備份</string>
-    <string name="pro_feature_crypto_checker">密碼學雜湊完整性校驗 MD5、SHA-256 和 CRC32</string>
-    <string name="pro_feature_live_hex_editor">即時十六進位編輯器與原地修補位元組</string>
+    <string name="pro_feature_antibrick_vault">防變磚安全保險箱：燒錄前自動備份與一鍵緊急復原</string>
+    <string name="pro_feature_crypto_checker">密碼學完整性校驗：MD5、SHA-1、SHA-256 與 CRC32</string>
+    <string name="pro_feature_live_hex_editor">即時十六進位編輯器：8/16/32 位元修補、復原/重做、儲存並燒錄</string>
     <string name="pro_feature_intel_gbe_mac">Intel GbE 乙太網路卡 MAC 注入與 0xBABA 校驗和修正</string>
     <string name="pro_feature_msdm_extractor">從 MSDM ACPI 表擷取 Windows OEM 數位啟動金鑰</string>
-    <string name="pro_feature_spi_registers">一鍵解除鎖定 SPI 狀態暫存器 (SR1、SR2 和 SR3 寫入保護)</string>
-    <string name="pro_feature_delta_flashing">高速 4KB 磁區增量差分極速燒錄</string>
+    <string name="pro_feature_spi_registers">一鍵解除鎖定 SPI 狀態暫存器 SR1、SR2 和 SR3</string>
+    <string name="pro_feature_sha256_compare">多傾印 SHA-256 校驗，驗證讀取穩定性</string>
+    <string name="pro_feature_quad_enable">SR2 中 Quad Enable (QE 位元) 的設定與校驗</string>
     <string name="pro_feature_zero_ads">終身徹底免除廣告</string>
+    <string name="pro_price_fallback">$5.00</string>
     <string name="pro_btn_watch_rewarded_video">🎬 觀看影片 - 免費取得 15 分鐘通行證</string>
     <string name="pro_pass_activated_toast">⭐ %1$s 專業版通行證已啟用 15 分鐘！</string>
     <string name="pro_ads_not_available">目前暫無可用的獎勵影片</string>
@@ -279,26 +267,22 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="ad_loading_rewarded_video_toast">正在載入獎勵影片... 請稍候再試。</string>
     <string name="pro_pass_expired">已過期</string>
     <string name="menu_pro_mode">⭐ 專業版模式</string>
-    <string name="menu_pro_permanent">👑 永久專業版</string>
+    <string name="menu_pro_permanent">永久專業版</string>
     <string name="menu_pro_timer">⭐ 專業版 %1$s</string>
     <string name="str_scanning_sectors">正在掃描磁區…</string>
     <string name="str_ok">確定</string>
     <string name="str_btn_apply">套用</string>
     <string name="str_btn_undo">復原</string>
     <string name="str_btn_redo">重做</string>
-    <string name="menu_hex_patch_gbe">🌐 注入 Intel GbE MAC</string>
-    <string name="menu_hex_extract_msdm">🔑 擷取 MSDM 金鑰</string>
-    <string name="menu_hex_verify_integrity">🔒 校驗雜湊完整性</string>
-    <string name="menu_hex_export_file">📥 匯出至外部儲存空間</string>
+    <string name="menu_hex_patch_gbe">注入 Intel GbE MAC</string>
+    <string name="menu_hex_extract_msdm">擷取 MSDM 金鑰</string>
+    <string name="menu_hex_verify_integrity">校驗雜湊完整性</string>
+    <string name="menu_hex_export_file">匯出至外部儲存空間</string>
     <string name="str_btn_export_storage">匯出至儲存空間</string>
-    <string name="menu_hex_undo">↩️ 復原</string>
-    <string name="menu_hex_save_and_flash">💾 儲存並燒錄</string>
+    <string name="menu_hex_undo">復原</string>
+    <string name="menu_hex_save_and_flash">儲存並燒錄</string>
     <string name="str_menu_save_mods">💾 儲存 (%1$d)</string>
     <string name="str_toast_mod_undone">修改已復原 (剩餘 %1$d 處)</string>
-    <string name="str_edit_byte_title">✏️ 編輯位元組：0x%1$08X [%2$d]</string>
-    <string name="str_byte_original">原始值：0x%1$02X (%2$d)
-</string>
-    <string name="str_byte_current">目前值：0x%1$02X (%2$d)   二進位：%3$s   ASCII：\'%4$c\'</string>
     <string name="str_byte_word16_header">• 16 位元字 (Word)：
 </string>
     <string name="str_byte_dword32_header">• 32 位元雙字 (Dword)：
@@ -307,7 +291,6 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
 </string>
     <string name="str_byte_dword_endian_val">   小端序 LE: 0x%1$08X (%2$d)
    大端序 BE: 0x%3$08X (%4$d)</string>
-    <string name="str_new_hex_value_label">新十六進位數值 (00 - FF)：</string>
     <string name="str_byte_modified_success">位元組修改成功</string>
     <string name="str_invalid_hex">無效的十六進位數值：%1$s</string>
     <string name="str_no_dump_loaded">未載入韌體 Dump</string>
@@ -362,9 +345,9 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_btn_save_only">僅儲存</string>
     <string name="str_toast_changes_saved">修改已儲存至 %1$s</string>
     <string name="str_toast_save_error">儲存出錯：%1$s</string>
-    <string name="menu_emergency_rollback">🚨 緊急復原</string>
-    <string name="menu_unlock_status_registers">🔓 解除鎖定 SPI 狀態暫存器 (SR1/SR2/SR3)</string>
-    <string name="menu_quad_enable">⚡ 啟用/校驗 Quad Enable (QE 位元)</string>
+    <string name="menu_emergency_rollback">緊急復原</string>
+    <string name="menu_unlock_status_registers">解除鎖定 SPI 狀態暫存器 (SR1、SR2、SR3)</string>
+    <string name="menu_quad_enable">啟用並校驗 Quad Enable (QE 位元)</string>
     <string name="str_log_hex_flash_requested">[十六進位編輯] 🔥 使用者從十六進位檢視器請求寫入 SPI 晶片。</string>
     <string name="str_log_vault_snapshot_saved">[安全保險箱] 🛡️ 燒錄前自動快照已儲存：%1$s</string>
     <string name="str_log_vault_snapshot_error">[安全保險箱] ⚠️ 建立快照出錯：%1$s</string>
@@ -399,23 +382,18 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_log_configuring_spi_sr">[硬體 SPI] ⚡ 正在設定並解除鎖定 SPI 暫存器...</string>
     <string name="str_btn_check_wp_status">查看 WP 狀態</string>
     <string name="str_log_querying_wp_status">[硬體 SPI] 🔍 正在查詢狀態與保護暫存器 (flashrom --wp-status)...</string>
-    <string name="menu_verify_integrity">🔒 完整性校驗 MD5 / SHA-256</string>
+    <string name="menu_verify_integrity">完整性校驗 MD5 與 SHA-256</string>
     <string name="str_diff_summary_hashes">檔案 A：%1$s (%2$d B) | MD5：%3$s
 檔案 B：%4$s (%5$d B) | MD5：%6$s</string>
-    <string name="str_diff_different_sizes">⚠️ 大小與雜湊均不同：
-檔案 A：%1$d B (MD5：%5$s)
-檔案 B：%2$d B (MD5：%6$s)
-差異：%3$d 位元組 (%4$.1f%%)</string>
-    <string name="str_files_identical_with_hash">✅ 檔案 100%% 完全相同 (大小一致且 MD5 雜湊相同：%1$s)</string>
-    <string name="str_files_different_with_hash">❌ 檔案存在差異 (%1$d 個不同位元組，佔 %3$d B 的 %2$.2f%%)
-MD5 A：%4$s
-MD5 B：%5$s</string>
-    <string name="str_chip_model_label">晶片 (-c):</string>
-    <string name="str_chip_auto">自動 (自動檢測)</string>
-    <string name="str_btn_set_chip">設定 (-c)</string>
-    <string name="str_clear_chip">清除晶片型號 (重置為自動)</string>
-    <string name="str_dialog_set_chip_title">快閃記憶體晶片型號 (-c)</string>
-    <string name="str_dialog_set_chip_msg">為 flashrom 指定確切的晶片型號 (-c 參數)。留空則自動檢測。</string>
+    <string name="str_diff_different_sizes">大小與雜湊不同\n檔案 A：%1$d B · MD5 %5$s\n檔案 B：%2$d B · MD5 %6$s\n差異：%3$d 位元組 (%4$.1f%%)</string>
+    <string name="str_files_identical_with_hash">檔案完全相同（大小和 MD5 雜湊一致：%1$s）</string>
+    <string name="str_files_different_with_hash">檔案不同\n%1$d 個不同位元組（佔 %3$d B 的 %2$.2f%%）\nMD5 A：%4$s\nMD5 B：%5$s</string>
+    <string name="str_chip_model_label">晶片：</string>
+    <string name="str_chip_auto">自動檢測</string>
+    <string name="str_btn_set_chip">選擇</string>
+    <string name="str_clear_chip">將晶片型號重置為自動檢測</string>
+    <string name="str_dialog_set_chip_title">快閃記憶體晶片型號</string>
+    <string name="str_dialog_set_chip_msg">為 flashrom 指定確切的晶片型號。留空則自動檢測。</string>
     <string name="str_chip_model_hint">例如 W25Q64JV-.Q</string>
     <string name="str_btn_auto_chip">重置為自動</string>
     <string name="str_chip_set_toast">已設定晶片型號：%1$s</string>
@@ -443,16 +421,109 @@ MD5 B：%5$s</string>
     <string name="str_unexported_read_save_first">先儲存</string>
 
     <!-- SHA-256 checksums -->
-    <string name="str_sha256_match">SHA-256：相同</string>
-    <string name="str_sha256_differ">SHA-256：不同</string>
     <string name="str_sha256_screen_title">SHA-256 校驗和</string>
     <string name="str_sha256_add">新增傾印</string>
     <string name="str_sha256_clear">清除</string>
-    <string name="str_sha256_empty">新增兩個或更多傾印以檢查它們是否相同。</string>
+    <string name="str_sha256_empty">新增兩個或更多傾印，以驗證它們是否完全相同。</string>
     <string name="str_sha256_need_more">再新增一個傾印以進行比較。</string>
-    <string name="str_sha256_hashing">正在計算…</string>
+    <string name="str_sha256_hashing">正在計算 SHA-256…</string>
     <string name="str_sha256_unreadable">無法讀取</string>
-    <string name="str_sha256_all_match">全部 %1$d 個傾印相同</string>
-    <string name="str_sha256_groups">%1$d 個傾印，%2$d 個不同雜湊</string>
+    <string name="str_sha256_all_match">全部 %1$d 個傾印完全相同</string>
+    <string name="str_sha256_groups">%1$d 個傾印 · %2$d 個不同雜湊</string>
     <string name="str_sha256_menu">SHA-256 校驗和</string>
+    <!-- Interactive terminal -->
+    <string name="terminal_welcome">Flash SPI Tool 終端機 — 輸入 \'help\' 查看指令列表。</string>
+    <string name="terminal_hint">flashrom -p ch341a_spi -L · help</string>
+    <string name="terminal_prompt">$</string>
+    <string name="terminal_cd_prev">上一條指令</string>
+    <string name="terminal_cd_next">下一條指令</string>
+    <string name="terminal_cd_left">游標左移</string>
+    <string name="terminal_cd_right">游標右移</string>
+    <string name="terminal_cd_tab">插入定位字元</string>
+    <string name="terminal_cd_delete">退格</string>
+    <string name="terminal_cd_paste">貼上</string>
+    <string name="terminal_cd_copy">複製日誌</string>
+    <string name="terminal_cd_abort">中止程序</string>
+    <string name="terminal_cd_send">傳送指令</string>
+    <string name="terminal_interactive_not_supported">內嵌終端機不支援互動式指令「%1$s」。請使用非互動選項（例如 -d 或 --help），或重新導向其輸入。</string>
+    <string name="terminal_shell_aborted">指令已被使用者中止。</string>
+    <string name="terminal_cd_clear">清除終端機</string>
+
+    <!-- Active ROM / workspace files -->
+    <string name="str_active_rom_label">ROM：</string>
+    <string name="str_btn_select_file">選擇</string>
+    <string name="str_workspace_files_title">工作區檔案</string>
+    <string name="str_import_files">匯入</string>
+    <string name="str_btn_read_to_file">讀取至檔案...</string>
+    <string name="str_read_to_file_title">讀取晶片至檔案</string>
+    <string name="str_read_to_file_hint">輸出檔名（例如 dump1.bin）</string>
+    <string name="str_rom_missing">遺失</string>
+    <string name="str_rom_selected">目前 ROM：%1$s</string>
+    <string name="str_invalid_filename">檔案名稱無效。</string>
+    <string name="str_log_no_active_file">錯誤：目前 ROM 檔案 \'%1$s\' 不存在。</string>
+    <string name="str_log_import_multiple">正在匯入 %1$d 個檔案...</string>
+    <string name="str_log_import_summary">已成功匯入 %1$d/%2$d 個檔案。</string>
+    <string name="str_log_read_to_file">正在將晶片讀取至 \'%1$s\'...</string>
+
+    <!-- Menus -->
+    <string name="menu_workspace_files">工作區檔案</string>
+    <string name="menu_tools">工具</string>
+    <string name="menu_settings_section">設定</string>
+    <!-- Flashrom foreground service notification -->
+    <string name="flashrom_notification_channel">Flashrom 操作</string>
+    <string name="flashrom_notification_channel_description">讓 flashrom 在前景執行，避免 Android 終止長時間的讀取、寫入、驗證或擦除操作</string>
+    <string name="flashrom_notification_title">Flashrom 操作</string>
+    <string name="flashrom_notification_running">Flashrom 正在執行。請保持燒錄器連線。</string>
+    <string name="flashrom_notification_reading">正在讀取晶片... 請保持燒錄器連線。</string>
+    <string name="flashrom_notification_writing">正在寫入晶片... 請勿中斷燒錄器。</string>
+    <string name="flashrom_notification_verifying">正在驗證晶片... 請保持燒錄器連線。</string>
+    <string name="flashrom_notification_erasing">正在擦除晶片... 請勿中斷燒錄器。</string>
+    <!-- Multi-file advanced flashrom operations -->
+    <string name="menu_multi_file">多檔案與分割區 (flashrom)</string>
+    <string name="dialog_multi_file_title">Flashrom 多檔案操作</string>
+    <string name="multi_op_read">讀取分割區至檔案 (-r)</string>
+    <string name="multi_op_write">從檔案寫入分割區 (-w)</string>
+    <string name="multi_op_verify">驗證分割區檔案 (-v)</string>
+    <string name="multi_op_extract">擷取分割區至檔案 (-x)</string>
+    <string name="multi_select_layout_title">選擇版面配置檔案 (-l)</string>
+    <string name="multi_layout_manual">手動輸入版面配置路徑...</string>
+    <string name="multi_layout_manual_title">版面配置檔案路徑 (-l)</string>
+    <string name="multi_layout_manual_hint">例如 layout.txt</string>
+    <string name="multi_layout_invalid">無效的版面配置檔案：%1$s</string>
+    <string name="multi_regions_title">版面配置中的分割區</string>
+    <string name="multi_regions_help">選擇要包含的分割區及其對應的工作區檔案。每個選中的分割區都會向 flashrom 傳遞一個 -i 分割區:檔案。</string>
+    <string name="multi_region_file_hint">分割區對應檔案</string>
+    <string name="multi_btn_run">執行 flashrom</string>
+    <string name="multi_no_regions_selected">請至少選擇一個分割區。</string>
+    <string name="multi_file_missing">分割區 \'%1$s\' 的檔案不存在：%2$s</string>
+    <string name="multi_extract_confirm">擷取分割區</string>
+    <string name="multi_extract_message">flashrom 將在目前工作區為每個分割區建立一個檔案（%1$d 個分割區）：%2$s</string>
+    <string name="str_log_multi_output_active">[ROM] 已產生 %1$d 個分割區檔案。目前 ROM：%2$s</string>
+    <!-- Hex viewer industry-standard controls -->
+    <string name="hex_viewer_legend">位移 · 原始十六進位位元組 · ASCII 欄</string>
+    <string name="hex_endian_short_le">LE</string>
+    <string name="hex_endian_short_be">BE</string>
+    <string name="hex_endian_toggle_desc">切換編輯器位元組順序（Little-endian / Big-endian）</string>
+    <string name="hex_editor_mode_header">編輯 0x%1$08X [%2$d]</string>
+    <string name="hex_editor_width_label">寬度：</string>
+    <string name="hex_editor_width_8">8 位元</string>
+    <string name="hex_editor_width_16">16 位元</string>
+    <string name="hex_editor_width_32">32 位元</string>
+    <string name="hex_editor_endian_label">位元組順序：</string>
+    <string name="hex_editor_endian_le">Little-endian (LE)</string>
+    <string name="hex_editor_endian_be">Big-endian (BE)</string>
+    <string name="hex_editor_value_pair">原始：0x%1$s (%2$d)\n目前：0x%3$s (%4$d)\n</string>
+    <string name="hex_editor_binary_ascii">二進位：%1$s   ASCII：\'%2$s\'</string>
+    <string name="hex_editor_new_value_label">新十六進位值（%1$d 位元 %2$s）：</string>
+    <string name="hex_editor_not_enough_bytes">檔案結尾沒有足夠的位元組用於此寬度。</string>
+    <string name="hex_editor_out_of_range">數值超出所選寬度的範圍。</string>
+    <string name="hex_editor_apply_desc">編輯 0x%3$08X 處的 %1$d 位元 %2$s</string>
+    <string name="hex_editor_selected_mode">已選擇：%1$d 位元 %2$s</string>
+    <string name="str_chip_dialog_save">儲存</string>
+    <string name="terminal_controls_show">顯示控制面板</string>
+    <string name="terminal_controls_hide">隱藏控制面板</string>
+    <string name="str_active_file_format">%1$s · %2$s</string>
+    <string name="str_default_layout_file">layout.txt</string>
+    <string name="str_terminal_usage_file">用法：%1$s &lt;檔案&gt;</string>
+    <string name="str_about_version">版本 %1$s · 建置 %2$d</string>
 </resources>

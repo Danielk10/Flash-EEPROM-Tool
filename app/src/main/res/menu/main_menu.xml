@@ -1,72 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    
+
     <item
         android:id="@+id/action_pro_status"
         android:title="@string/menu_pro_mode"
         app:showAsAction="always" />
 
     <item
-        android:id="@+id/action_emergency_rollback"
-        android:title="@string/menu_emergency_rollback"
+        android:id="@+id/action_workspace_files"
+        android:title="@string/menu_workspace_files"
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/action_unlock_status_registers"
-        android:title="@string/menu_unlock_status_registers"
+        android:id="@+id/action_multi_file"
+        android:title="@string/menu_multi_file"
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/action_quad_enable"
-        android:title="@string/menu_quad_enable"
-        app:showAsAction="never" />
+        android:id="@+id/menu_tools"
+        android:title="@string/menu_tools"
+        app:showAsAction="never">
+        <menu>
+            <item
+                android:id="@+id/action_hex_viewer"
+                android:title="@string/str_visor_hexadecim"
+                app:showAsAction="never" />
 
+            <item
+                android:id="@+id/action_hex_diff"
+                android:title="@string/str_comparar_hex"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_sha256"
+                android:title="@string/str_sha256_menu"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_verify_integrity"
+                android:title="@string/menu_verify_integrity"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_dummy_test"
+                android:title="@string/str_dummy_test_mode"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_pinouts"
+                android:title="@string/str_pinouts_de_hard"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_emergency_rollback"
+                android:title="@string/menu_emergency_rollback"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_unlock_status_registers"
+                android:title="@string/menu_unlock_status_registers"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_quad_enable"
+                android:title="@string/menu_quad_enable"
+                app:showAsAction="never" />
+        </menu>
+    </item>
 
     <item
-        android:id="@+id/action_verify_integrity"
-        android:title="@string/menu_verify_integrity"
-        app:showAsAction="never" />
+        android:id="@+id/menu_settings_section"
+        android:title="@string/menu_settings_section"
+        app:showAsAction="never">
+        <menu>
+            <item
+                android:id="@+id/action_programmer_settings"
+                android:title="@string/str_configuracin_de"
+                app:showAsAction="never" />
 
-    <item
-        android:id="@+id/action_hex_viewer"
-        android:title="@string/str_visor_hexadecim"
-        app:showAsAction="never" />
+            <item
+                android:id="@+id/action_set_working_dir"
+                android:title="@string/str_menu_working_dir"
+                app:showAsAction="never" />
 
-    <item
-        android:id="@+id/action_hex_diff"
-        android:title="@string/str_comparar_hex"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_sha256"
-        android:title="@string/str_sha256_menu"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_programmer_settings"
-        android:title="@string/str_configuracin_de"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_set_working_dir"
-        android:title="@string/str_menu_working_dir"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_dummy_test"
-        android:title="@string/str_dummy_test_mode"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_pinouts"
-        android:title="@string/str_pinouts_de_hard"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_export_serprog"
-        android:title="@string/menu_export_serprog"
-        app:showAsAction="never" />
+            <item
+                android:id="@+id/action_export_serprog"
+                android:title="@string/menu_export_serprog"
+                app:showAsAction="never" />
+        </menu>
+    </item>
 
     <item
         android:id="@+id/action_policy"
@@ -78,7 +101,6 @@
         android:title="@string/menu_privacy_options"
         android:visible="false"
         app:showAsAction="never" />
-
 
     <item
         android:id="@+id/action_about"

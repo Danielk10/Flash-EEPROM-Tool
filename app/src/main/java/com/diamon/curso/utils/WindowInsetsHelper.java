@@ -1,6 +1,7 @@
 package com.diamon.curso.utils;
 
 import android.app.Activity;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.View;
 
@@ -47,15 +48,25 @@ public final class WindowInsetsHelper {
         }
         final int actionBarPad = measuredActionBar;
 
+        // Desde Android 15 (API 35) edge-to-edge es obligatorio. En API 24-34
+        // el sistema ya coloca el contenido debajo de barras y ActionBar, así
+        // que solo se aplica el padding base para no duplicar espacio.
+        final boolean edgeToEdge = Build.VERSION.SDK_INT >= 35;
+
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            if (!edgeToEdge) {
+                v.setPadding(basePad, basePad, basePad, basePad);
+                return WindowInsetsCompat.CONSUMED;
+            }
             Insets bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars()
                             | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             v.setPadding(
                     bars.left + basePad,
                     bars.top + actionBarPad + basePad,
                     bars.right + basePad,
-                    bars.bottom + basePad);
+                    Math.max(bars.bottom, ime.bottom) + basePad);
             return WindowInsetsCompat.CONSUMED;
         });
 

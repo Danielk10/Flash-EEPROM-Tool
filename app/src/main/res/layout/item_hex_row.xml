@@ -13,7 +13,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
-        android:textColor="#2196F3"
+        android:textColor="@color/hex_address"
         android:textSize="14sp"
         android:text="@string/str_00000000" />
 
@@ -21,7 +21,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
-        android:textColor="#757575"
+        android:textColor="@color/hex_separator"
         android:textSize="14sp"
         android:text="@string/str___" />
 
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
-        android:textColor="#E0E0E0"
+        android:textColor="@color/text_primary"
         android:textSize="14sp"
         android:text="@string/str_ff_ff_ff_ff_ff_" />
 
@@ -38,7 +38,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
-        android:textColor="#757575"
+        android:textColor="@color/hex_separator"
         android:textSize="14sp"
         android:text="@string/str__" />
 
@@ -47,7 +47,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
-        android:textColor="#4CAF50"
+        android:textColor="@color/hex_ascii"
         android:textSize="14sp"
         android:text="@string/str_str" />
 

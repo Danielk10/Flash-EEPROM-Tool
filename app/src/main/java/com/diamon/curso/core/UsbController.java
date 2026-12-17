@@ -12,6 +12,7 @@ import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import androidx.core.content.IntentCompat;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.diamon.curso.R;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -329,7 +330,7 @@ public class UsbController {
             labels[i] = formatUsbDeviceLabel(candidates.get(i));
         }
 
-        new android.app.AlertDialog.Builder(activity)
+        new MaterialAlertDialogBuilder(activity)
                 .setTitle(activity.getString(R.string.str_select_usb_device))
                 .setItems(labels, (dialog, which) -> requestUsbPermission(candidates.get(which)))
                 .setNegativeButton(activity.getString(R.string.str_cancelar), null)

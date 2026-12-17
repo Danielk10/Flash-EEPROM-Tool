@@ -433,6 +433,44 @@ public class BillingManagerTest {
     }
 
     @Test
+    public void isEmulatorSignature_detectsCommonEmulators() {
+        assertTrue(BillingManager.isEmulatorSignature(
+                "google/sdk_gphone64_x86_64/emu64x:11/RQ2A/1234:userdebug/dev-keys",
+                "sdk_gphone64_x86_64", "sdk_gphone64_x86_64", "ranchu"));
+        assertTrue(BillingManager.isEmulatorSignature(
+                "generic_x86_64", "Android SDK built for x86_64", "sdk_phone_x86_64", "goldfish"));
+        assertFalse(BillingManager.isEmulatorSignature(
+                "google/husky/husky:14/AP1A/1234:user/release-keys",
+                "Pixel 8 Pro", "husky", "husky"));
+        assertFalse(BillingManager.isEmulatorSignature(null, null, null, null));
+    }
+
+    @Test
+    public void launchPurchaseFlow_whenEmulator_doesNotLaunchFlow() {
+        billingManager.setEmulatorOverride(true);
+        Activity mockActivity = mock(Activity.class);
+        when(mockBillingClient.isReady()).thenReturn(true);
+        ProductDetails mockDetails = mock(ProductDetails.class);
+        when(mockDetails.zza()).thenReturn("dummy_product_json");
+        billingManager.setRemoveAdsDetails(mockDetails);
+
+        assertFalse(billingManager.launchPurchaseFlow(mockActivity));
+        verify(mockBillingClient, never()).launchBillingFlow(any(), any());
+        verify(mockListener).onBillingError(anyString());
+    }
+
+    @Test
+    public void launchPurchaseFlow_productOverload_whenEmulator_doesNotLaunchFlow() {
+        billingManager.setEmulatorOverride(true);
+        Activity mockActivity = mock(Activity.class);
+
+        billingManager.launchPurchaseFlow(mockActivity, BillingManager.PRODUCT_ID_REMOVE_ADS);
+
+        verify(mockBillingClient, never()).launchBillingFlow(any(), any());
+        verify(mockListener).onPurchaseError(anyString());
+    }
+
+    @Test
     public void launchPurchaseFlow_afterDestroy_returnsFalse() {
         when(mockBillingClient.isReady()).thenReturn(true);
         billingManager.destroy();

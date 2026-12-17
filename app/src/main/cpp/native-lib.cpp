@@ -417,6 +417,16 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
         close(pipefds[0]);
         close(pipefds[1]);
 
+        // Entrada estándar a /dev/null: flashrom no debe bloquearse esperando
+        // datos de stdin (por ejemplo "-w -" o cualquier prompt interactivo).
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            if (devnull > STDERR_FILENO) {
+                close(devnull);
+            }
+        }
+
         if (workingDir && strlen(workingDir) > 0) {
             chdir(workingDir);
         }

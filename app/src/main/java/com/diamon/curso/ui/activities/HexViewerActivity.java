@@ -10,12 +10,12 @@ import com.diamon.curso.managers.ProAccessDialog;
 import com.diamon.curso.managers.ProPassManager;
 import com.diamon.curso.utils.WindowInsetsHelper;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -42,15 +42,17 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.diamon.curso.utils.FileManager;
+import com.diamon.curso.utils.HexEndianUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,11 +64,16 @@ import java.util.Locale;
 
 public class HexViewerActivity extends AppCompatActivity {
 
+    private static final String PREFS_HEX = "hex_viewer_prefs";
+    private static final String KEY_HEX_LITTLE_ENDIAN = "editor_little_endian";
+
     private TextView tvHexSummary;
     private RecyclerView recyclerHex;
+    private Button btnHexEndianToggle;
     private HexAdapter hexAdapter;
     private HexDataSource currentDataSource;
     private File currentLoadedFile;
+    private boolean editorLittleEndian = true;
 
     private final PatchTransaction patchTransaction = new PatchTransaction();
     private ProPassManager proPassManager;
@@ -170,6 +177,21 @@ public class HexViewerActivity extends AppCompatActivity {
         tvHexSummary = findViewById(R.id.tvHexSummary);
         recyclerHex = findViewById(R.id.recyclerHex);
         recyclerHex.setLayoutManager(new LinearLayoutManager(this));
+        btnHexEndianToggle = findViewById(R.id.btnHexEndianToggle);
+        editorLittleEndian = getSharedPreferences(PREFS_HEX, MODE_PRIVATE)
+                .getBoolean(KEY_HEX_LITTLE_ENDIAN, true);
+        updateEndianToggleButton();
+        if (btnHexEndianToggle != null) {
+            btnHexEndianToggle.setOnClickListener(v -> {
+                editorLittleEndian = !editorLittleEndian;
+                getSharedPreferences(PREFS_HEX, MODE_PRIVATE).edit()
+                        .putBoolean(KEY_HEX_LITTLE_ENDIAN, editorLittleEndian).apply();
+                updateEndianToggleButton();
+                Toast.makeText(this, editorLittleEndian
+                        ? R.string.hex_editor_endian_le : R.string.hex_editor_endian_be,
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
 
         patchTransaction.addListener(tx -> runOnUiThread(this::invalidateOptionsMenu));
 
@@ -264,7 +286,7 @@ public class HexViewerActivity extends AppCompatActivity {
                 }
                 currentLoadedFile = cachedFile;
 
-                if (fileName != null && fileName.toLowerCase().endsWith(".hex")) {
+                if (fileName != null && fileName.toLowerCase(java.util.Locale.US).endsWith(".hex")) {
                     parseIntelHex(data, biosSource);
                 } else {
                     displayBinary(new ByteArraySource(data), fileName, biosSource);
@@ -283,19 +305,8 @@ public class HexViewerActivity extends AppCompatActivity {
                 currentLoadedFile = dataFile;
                 fileName = dataFile.getName();
 
-                if (fileName.toLowerCase().endsWith(".hex")) {
-                    byte[] data;
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        data = java.nio.file.Files.readAllBytes(dataFile.toPath());
-                    } else {
-                        ByteArrayOutputStream bos = new ByteArrayOutputStream((int) dataFile.length());
-                        try (FileInputStream fis = new FileInputStream(dataFile)) {
-                            byte[] buf = new byte[8192];
-                            int n;
-                            while ((n = fis.read(buf)) != -1) bos.write(buf, 0, n);
-                        }
-                        data = bos.toByteArray();
-                    }
+                if (fileName.toLowerCase(java.util.Locale.US).endsWith(".hex")) {
+                    byte[] data = FileManager.readAllBytes(dataFile);
                     parseIntelHex(data, biosSource);
                 } else {
                     MappedFileSource mmapSource = new MappedFileSource(dataFile);
@@ -445,101 +456,173 @@ public class HexViewerActivity extends AppCompatActivity {
         showByteEditorDialog(offset);
     }
 
+    private void updateEndianToggleButton() {
+        if (btnHexEndianToggle != null) {
+            btnHexEndianToggle.setText(editorLittleEndian
+                    ? R.string.hex_endian_short_le : R.string.hex_endian_short_be);
+        }
+    }
+
+    private Button createSegmentButton(String text) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(12);
+        button.setAllCaps(false);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(18, 8, 18, 8);
+        button.setTextColor(getColor(R.color.text_primary));
+        return button;
+    }
+
+    private GradientDrawable roundedBackground(int color, int strokeColor) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(8f * getResources().getDisplayMetrics().density);
+        if (strokeColor != 0) {
+            bg.setStroke(Math.max(1, (int) getResources().getDisplayMetrics().density), strokeColor);
+        }
+        return bg;
+    }
+
+    private void styleSegmentButton(Button button, boolean selected) {
+        if (selected) {
+            button.setBackground(roundedBackground(getColor(R.color.secondary), 0));
+            button.setTextColor(getColor(R.color.text_on_accent));
+        } else {
+            button.setBackground(roundedBackground(getColor(R.color.surface_input), getColor(R.color.stroke_subtle)));
+            button.setTextColor(getColor(R.color.text_primary));
+        }
+    }
+
+    private void notifyHexRows(long offset, int width) {
+        if (hexAdapter == null) return;
+        long first = offset / 16;
+        long last = (offset + width - 1) / 16;
+        for (long row = first; row <= last; row++) {
+            hexAdapter.notifyItemChanged((int) row);
+        }
+    }
+
+
+    /**
+     * Editor de precisión estilo hexadecimal profesional: permite editar
+     * valores de 8, 16 y 32 bits respetando el orden de bytes seleccionado
+     * (Little-endian / Big-endian). La vista de la rejilla siempre muestra los
+     * bytes en el orden físico del archivo, que es el estándar de un dump.
+     */
     private void showByteEditorDialog(final long offset) {
         if (currentDataSource == null || offset < 0 || offset >= currentDataSource.size()) return;
 
-        final byte[] quad = new byte[4];
-        currentDataSource.read(offset, quad, 0, 4);
-        final byte origByte = quad[0];
+        final int[] widthHolder = new int[] { 1 };
+        final boolean[] littleHolder = new boolean[] { editorLittleEndian };
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         ScrollView scrollView = new ScrollView(this);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(36, 24, 36, 24);
-        layout.setBackgroundColor(0xFF1E1E2C);
+        layout.setBackgroundColor(getColor(R.color.surface_dark));
 
-        // 1. TÍTULO CON OFFSET HEX Y DECIMAL
         TextView tvTitle = new TextView(this);
-        tvTitle.setText(getString(R.string.str_edit_byte_title, offset, offset));
+        tvTitle.setText(getString(R.string.hex_editor_mode_header, offset, offset));
         tvTitle.setTextSize(18);
-        tvTitle.setTypeface(null, Typeface.BOLD);
-        tvTitle.setTextColor(0xFF00B0FF);
+        tvTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvTitle.setTextColor(getColor(R.color.secondary));
         layout.addView(tvTitle);
 
-        // 2. DETALLE DE VALOR ACTUAL, BINARIO Y ASCII
+        final TextView tvMode = new TextView(this);
+        tvMode.setTextSize(12);
+        tvMode.setTypeface(Typeface.MONOSPACE);
+        tvMode.setTextColor(getColor(R.color.text_secondary));
+        tvMode.setPadding(0, 6, 0, 8);
+        layout.addView(tvMode);
+
         final TextView tvValues = new TextView(this);
-        tvValues.setTextSize(14);
+        tvValues.setTextSize(13);
         tvValues.setTypeface(Typeface.MONOSPACE);
-        tvValues.setTextColor(0xFFE0E0E0);
-        tvValues.setPadding(0, 16, 0, 16);
+        tvValues.setTextColor(getColor(R.color.text_primary));
+        tvValues.setPadding(0, 4, 0, 12);
         layout.addView(tvValues);
 
-        // 3. DESGLOSE LITTLE-ENDIAN / BIG-ENDIAN (16 y 32 bits)
         final TextView tvEndian = new TextView(this);
-        tvEndian.setTextSize(13);
+        tvEndian.setTextSize(12);
         tvEndian.setTypeface(Typeface.MONOSPACE);
-        tvEndian.setTextColor(0xFFB0BEC5);
-        tvEndian.setPadding(0, 0, 0, 16);
+        tvEndian.setTextColor(getColor(R.color.text_secondary));
+        tvEndian.setPadding(0, 0, 0, 12);
         layout.addView(tvEndian);
 
-        // Función de actualización reactiva de textos
-        final Runnable updateDisplays = () -> {
-            byte curByte = patchTransaction.getByte(offset, origByte);
-            String binStr = String.format("%8s", Integer.toBinaryString(curByte & 0xFF)).replace(' ', '0');
-            char asciiChar = (curByte >= 32 && curByte <= 126) ? (char) curByte : '.';
+        // Selector de ancho (8 / 16 / 32 bits)
+        LinearLayout widthRow = new LinearLayout(this);
+        widthRow.setOrientation(LinearLayout.HORIZONTAL);
+        widthRow.setGravity(Gravity.CENTER_VERTICAL);
+        widthRow.setPadding(0, 4, 0, 4);
 
-            StringBuilder sbVal = new StringBuilder();
-            sbVal.append(getString(R.string.str_byte_original, origByte & 0xFF, origByte & 0xFF));
-            sbVal.append(getString(R.string.str_byte_current, curByte & 0xFF, curByte & 0xFF, binStr, asciiChar));
-            tvValues.setText(sbVal.toString());
+        TextView tvWidthLabel = new TextView(this);
+        tvWidthLabel.setText(R.string.hex_editor_width_label);
+        tvWidthLabel.setTextColor(getColor(R.color.text_secondary));
+        tvWidthLabel.setTextSize(12);
+        widthRow.addView(tvWidthLabel);
 
-            // Lectura de 4 bytes con parches aplicados para desglose de endianness
-            byte b0 = curByte;
-            byte b1 = (offset + 1 < currentDataSource.size()) ? patchTransaction.getByte(offset + 1, quad[1]) : 0;
-            byte b2 = (offset + 2 < currentDataSource.size()) ? patchTransaction.getByte(offset + 2, quad[2]) : 0;
-            byte b3 = (offset + 3 < currentDataSource.size()) ? patchTransaction.getByte(offset + 3, quad[3]) : 0;
+        final Button btnW8 = createSegmentButton(getString(R.string.hex_editor_width_8));
+        final Button btnW16 = createSegmentButton(getString(R.string.hex_editor_width_16));
+        final Button btnW32 = createSegmentButton(getString(R.string.hex_editor_width_32));
+        widthRow.addView(btnW8, segmentParams(6));
+        widthRow.addView(btnW16, segmentParams(4));
+        widthRow.addView(btnW32, segmentParams(4));
+        layout.addView(widthRow);
 
-            int le16 = (b0 & 0xFF) | ((b1 & 0xFF) << 8);
-            int be16 = ((b0 & 0xFF) << 8) | (b1 & 0xFF);
-            int le32 = (b0 & 0xFF) | ((b1 & 0xFF) << 8) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 24);
-            int be32 = ((b0 & 0xFF) << 24) | ((b1 & 0xFF) << 16) | ((b2 & 0xFF) << 8) | (b3 & 0xFF);
+        // Selector de orden de bytes (LE / BE)
+        LinearLayout endianRow = new LinearLayout(this);
+        endianRow.setOrientation(LinearLayout.HORIZONTAL);
+        endianRow.setGravity(Gravity.CENTER_VERTICAL);
+        endianRow.setPadding(0, 4, 0, 4);
 
-            StringBuilder sbEnd = new StringBuilder();
-            sbEnd.append(getString(R.string.str_byte_word16_header));
-            sbEnd.append(getString(R.string.str_byte_endian_val, le16, le16, be16, be16));
-            sbEnd.append(getString(R.string.str_byte_dword32_header));
-            sbEnd.append(getString(R.string.str_byte_dword_endian_val, le32, le32, be32, be32));
-            tvEndian.setText(sbEnd.toString());
-        };
+        TextView tvEndianLabel = new TextView(this);
+        tvEndianLabel.setText(R.string.hex_editor_endian_label);
+        tvEndianLabel.setTextColor(getColor(R.color.text_secondary));
+        tvEndianLabel.setTextSize(12);
+        endianRow.addView(tvEndianLabel);
 
-        updateDisplays.run();
+        final Button btnLe = createSegmentButton(getString(R.string.hex_editor_endian_le));
+        final Button btnBe = createSegmentButton(getString(R.string.hex_editor_endian_be));
+        LinearLayout.LayoutParams leLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        leLp.setMargins(6, 0, 4, 0);
+        LinearLayout.LayoutParams beLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        beLp.setMargins(4, 0, 0, 0);
+        endianRow.addView(btnLe, leLp);
+        endianRow.addView(btnBe, beLp);
+        layout.addView(endianRow);
 
-        // 4. CAMPO EDITTEXT PARA NUEVO VALOR EN HEXADECIMAL
         TextView tvInputLabel = new TextView(this);
-        tvInputLabel.setText(R.string.str_new_hex_value_label);
-        tvInputLabel.setTextColor(0xFFFFB300);
-        tvInputLabel.setTextSize(14);
+        tvInputLabel.setTextColor(getColor(R.color.warning));
+        tvInputLabel.setTextSize(13);
+        tvInputLabel.setPadding(0, 14, 0, 4);
         layout.addView(tvInputLabel);
 
         final EditText etNewHex = new EditText(this);
-        etNewHex.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
         etNewHex.setTypeface(Typeface.MONOSPACE);
         etNewHex.setTextSize(18);
-        etNewHex.setTextColor(0xFFFFFFFF);
-        etNewHex.setBackgroundColor(0xFF2B2B3C);
+        etNewHex.setTextColor(getColor(R.color.text_primary));
+        etNewHex.setHintTextColor(getColor(R.color.text_secondary));
+        etNewHex.setBackgroundResource(R.drawable.bg_input_field);
         etNewHex.setPadding(24, 16, 24, 16);
-        etNewHex.setText(String.format(Locale.US, "%02X", patchTransaction.getByte(offset, origByte) & 0xFF));
+        etNewHex.setSingleLine(true);
+        etNewHex.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         layout.addView(etNewHex);
 
-        // 5. FILA DE BOTONES: APLICAR, DESHACER, REHACER
+        // Fila de botones: Aplicar, Deshacer, Rehacer
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setPadding(0, 24, 0, 8);
 
-        Button btnApply = new Button(this);
+        final Button btnApply = new Button(this);
         btnApply.setText(R.string.str_btn_apply);
-        btnApply.setBackgroundColor(0xFF00C853);
+        btnApply.setBackground(roundedBackground(getColor(R.color.success), 0));
         btnApply.setTextColor(Color.WHITE);
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         p1.setMargins(0, 0, 8, 0);
@@ -547,8 +630,8 @@ public class HexViewerActivity extends AppCompatActivity {
 
         final Button btnUndo = new Button(this);
         btnUndo.setText(R.string.str_btn_undo);
-        btnUndo.setBackgroundColor(0xFF455A64);
-        btnUndo.setTextColor(Color.WHITE);
+        btnUndo.setBackground(roundedBackground(getColor(R.color.surface_input), getColor(R.color.stroke_subtle)));
+        btnUndo.setTextColor(getColor(R.color.text_primary));
         btnUndo.setEnabled(patchTransaction.canUndo());
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         p2.setMargins(4, 0, 4, 0);
@@ -556,8 +639,8 @@ public class HexViewerActivity extends AppCompatActivity {
 
         final Button btnRedo = new Button(this);
         btnRedo.setText(R.string.str_btn_redo);
-        btnRedo.setBackgroundColor(0xFF455A64);
-        btnRedo.setTextColor(Color.WHITE);
+        btnRedo.setBackground(roundedBackground(getColor(R.color.surface_input), getColor(R.color.stroke_subtle)));
+        btnRedo.setTextColor(getColor(R.color.text_primary));
         btnRedo.setEnabled(patchTransaction.canRedo());
         LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         p3.setMargins(8, 0, 0, 0);
@@ -568,19 +651,155 @@ public class HexViewerActivity extends AppCompatActivity {
         builder.setView(scrollView);
         builder.setNegativeButton(R.string.str_close, null);
 
+        final Runnable updateToggles = () -> {
+            styleSegmentButton(btnW8, widthHolder[0] == 1);
+            styleSegmentButton(btnW16, widthHolder[0] == 2);
+            styleSegmentButton(btnW32, widthHolder[0] == 4);
+            styleSegmentButton(btnLe, littleHolder[0]);
+            styleSegmentButton(btnBe, !littleHolder[0]);
+        };
+
+        final Runnable[] refresh = new Runnable[1];
+        refresh[0] = () -> {
+            int width = widthHolder[0];
+            boolean little = littleHolder[0];
+            byte[] origBytes = new byte[width];
+            currentDataSource.read(offset, origBytes, 0, width);
+            byte[] currentBytes = new byte[width];
+            for (int i = 0; i < width; i++) {
+                currentBytes[i] = patchTransaction.getByte(offset + i, origBytes[i]);
+            }
+            long origVal = HexEndianUtils.bytesToLong(origBytes, little);
+            long curVal = HexEndianUtils.bytesToLong(currentBytes, little);
+            String origHex = HexEndianUtils.formatHexWidth(origVal, width);
+            String curHex = HexEndianUtils.formatHexWidth(curVal, width);
+
+            StringBuilder sbVal = new StringBuilder();
+            sbVal.append(getString(R.string.hex_editor_value_pair, origHex, origVal, curHex, curVal));
+            StringBuilder ascii = new StringBuilder();
+            for (byte b : currentBytes) {
+                int ub = b & 0xFF;
+                ascii.append((ub >= 32 && ub <= 126) ? (char) ub : '.');
+            }
+            int bits = width * 8;
+            String bin = Long.toBinaryString(curVal);
+            while (bin.length() < bits) bin = "0" + bin;
+            if (bin.length() > bits) bin = bin.substring(bin.length() - bits);
+            sbVal.append(getString(R.string.hex_editor_binary_ascii, bin, ascii.toString()));
+            tvValues.setText(sbVal.toString());
+
+            // Referencia 16/32 bits en ambos órdenes con los bytes circundantes
+            byte[] quad = new byte[4];
+            int got = currentDataSource.read(offset, quad, 0, 4);
+            for (int i = 0; i < 4; i++) {
+                if (i < got) {
+                    quad[i] = patchTransaction.getByte(offset + i, quad[i]);
+                } else {
+                    quad[i] = 0;
+                }
+            }
+            int le16 = (quad[0] & 0xFF) | ((quad[1] & 0xFF) << 8);
+            int be16 = ((quad[0] & 0xFF) << 8) | (quad[1] & 0xFF);
+            long le32 = (quad[0] & 0xFFL) | ((quad[1] & 0xFFL) << 8)
+                    | ((quad[2] & 0xFFL) << 16) | ((quad[3] & 0xFFL) << 24);
+            long be32 = ((quad[0] & 0xFFL) << 24) | ((quad[1] & 0xFFL) << 16)
+                    | ((quad[2] & 0xFFL) << 8) | (quad[3] & 0xFFL);
+
+            StringBuilder sbEnd = new StringBuilder();
+            sbEnd.append(getString(R.string.str_byte_word16_header));
+            sbEnd.append(getString(R.string.str_byte_endian_val, le16, le16, be16, be16));
+            sbEnd.append(getString(R.string.str_byte_dword32_header));
+            sbEnd.append(getString(R.string.str_byte_dword_endian_val, le32, le32, be32, be32));
+            tvEndian.setText(sbEnd.toString());
+
+            String endianShort = getString(little
+                    ? R.string.hex_endian_short_le : R.string.hex_endian_short_be);
+            String endianLong = getString(little
+                    ? R.string.hex_editor_endian_le : R.string.hex_editor_endian_be);
+            tvMode.setText(getString(R.string.hex_editor_selected_mode, bits, endianLong));
+            tvInputLabel.setText(getString(R.string.hex_editor_new_value_label, bits, endianShort));
+            etNewHex.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(width * 2) });
+            etNewHex.setText(HexEndianUtils.formatHexWidth(curVal, width));
+            etNewHex.setSelection(etNewHex.getText().length());
+        };
+
+        updateToggles.run();
+        refresh[0].run();
+
         final AlertDialog dialog = builder.create();
+
+        btnW8.setOnClickListener(v -> {
+            widthHolder[0] = 1;
+            updateToggles.run();
+            refresh[0].run();
+        });
+        btnW16.setOnClickListener(v -> {
+            if (offset + 2 > currentDataSource.size()) {
+                Toast.makeText(this, R.string.hex_editor_not_enough_bytes, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            widthHolder[0] = 2;
+            updateToggles.run();
+            refresh[0].run();
+        });
+        btnW32.setOnClickListener(v -> {
+            if (offset + 4 > currentDataSource.size()) {
+                Toast.makeText(this, R.string.hex_editor_not_enough_bytes, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            widthHolder[0] = 4;
+            updateToggles.run();
+            refresh[0].run();
+        });
+        btnLe.setOnClickListener(v -> {
+            littleHolder[0] = true;
+            editorLittleEndian = true;
+            getSharedPreferences(PREFS_HEX, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_HEX_LITTLE_ENDIAN, true).apply();
+            updateEndianToggleButton();
+            updateToggles.run();
+            refresh[0].run();
+        });
+        btnBe.setOnClickListener(v -> {
+            littleHolder[0] = false;
+            editorLittleEndian = false;
+            getSharedPreferences(PREFS_HEX, MODE_PRIVATE).edit()
+                    .putBoolean(KEY_HEX_LITTLE_ENDIAN, false).apply();
+            updateEndianToggleButton();
+            updateToggles.run();
+            refresh[0].run();
+        });
 
         btnApply.setOnClickListener(v -> {
             String hexStr = etNewHex.getText().toString().trim();
             if (hexStr.isEmpty()) return;
+            int width = widthHolder[0];
+            long maxValue = HexEndianUtils.maxValueForWidth(width);
+            final long value;
             try {
-                int val = Integer.parseInt(hexStr, 16);
-                byte newByte = (byte) (val & 0xFF);
-                patchTransaction.modifyByte(offset, origByte, newByte);
-                updateDisplays.run();
+                value = HexEndianUtils.parseHex(hexStr);
+            } catch (Exception ex) {
+                Toast.makeText(this, getString(R.string.str_invalid_hex, hexStr), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (value < 0 || value > maxValue) {
+                Toast.makeText(this, R.string.hex_editor_out_of_range, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                byte[] origBytes = new byte[width];
+                currentDataSource.read(offset, origBytes, 0, width);
+                byte[] newBytes = HexEndianUtils.longToBytes(value, littleHolder[0], width);
+                String desc = getString(R.string.hex_editor_apply_desc, width * 8,
+                        getString(littleHolder[0]
+                                ? R.string.hex_endian_short_le : R.string.hex_endian_short_be),
+                        offset);
+                patchTransaction.modifyBytes(offset, origBytes, newBytes, desc);
+                refresh[0].run();
+                updateToggles.run();
                 btnUndo.setEnabled(patchTransaction.canUndo());
                 btnRedo.setEnabled(patchTransaction.canRedo());
-                if (hexAdapter != null) hexAdapter.notifyItemChanged((int) (offset / 16));
+                notifyHexRows(offset, width);
                 invalidateOptionsMenu();
                 Toast.makeText(this, R.string.str_byte_modified_success, Toast.LENGTH_SHORT).show();
             } catch (Exception ex) {
@@ -590,8 +809,7 @@ public class HexViewerActivity extends AppCompatActivity {
 
         btnUndo.setOnClickListener(v -> {
             if (patchTransaction.undo()) {
-                updateDisplays.run();
-                etNewHex.setText(String.format(Locale.US, "%02X", patchTransaction.getByte(offset, origByte) & 0xFF));
+                refresh[0].run();
                 btnUndo.setEnabled(patchTransaction.canUndo());
                 btnRedo.setEnabled(patchTransaction.canRedo());
                 if (hexAdapter != null) hexAdapter.notifyDataSetChanged();
@@ -601,8 +819,7 @@ public class HexViewerActivity extends AppCompatActivity {
 
         btnRedo.setOnClickListener(v -> {
             if (patchTransaction.redo()) {
-                updateDisplays.run();
-                etNewHex.setText(String.format(Locale.US, "%02X", patchTransaction.getByte(offset, origByte) & 0xFF));
+                refresh[0].run();
                 btnUndo.setEnabled(patchTransaction.canUndo());
                 btnRedo.setEnabled(patchTransaction.canRedo());
                 if (hexAdapter != null) hexAdapter.notifyDataSetChanged();
@@ -611,6 +828,13 @@ public class HexViewerActivity extends AppCompatActivity {
         });
 
         dialog.show();
+    }
+
+    private LinearLayout.LayoutParams segmentParams(int marginStart) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(marginStart, 0, 0, 0);
+        return lp;
     }
 
     // =========================================================================
@@ -627,16 +851,16 @@ public class HexViewerActivity extends AppCompatActivity {
         final long gbeOffset = (region != null) ? region.getOffset() : 0x1000L;
         final String currentMac = (region != null) ? region.getMacAddress() : "00:1B:21:88:99:AA";
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_gbe_title);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(36, 20, 36, 16);
-        layout.setBackgroundColor(0xFF1E1E2C);
+        layout.setBackgroundColor(getColor(R.color.surface_dark));
 
         TextView tvInfo = new TextView(this);
-        tvInfo.setTextColor(0xFFE0E0E0);
+        tvInfo.setTextColor(getColor(R.color.text_primary));
         tvInfo.setTextSize(13);
         tvInfo.setTypeface(Typeface.MONOSPACE);
         String checksumStatus = (region != null && region.isChecksumValid())
@@ -651,9 +875,9 @@ public class HexViewerActivity extends AppCompatActivity {
 
         final EditText etMac = new EditText(this);
         etMac.setText(currentMac);
-        etMac.setTextColor(0xFF00E5FF);
+        etMac.setTextColor(getColor(R.color.secondary));
         etMac.setTypeface(Typeface.MONOSPACE);
-        etMac.setBackgroundColor(0xFF2B2B3C);
+        etMac.setBackgroundResource(R.drawable.bg_input_field);
         etMac.setPadding(24, 16, 24, 16);
         layout.addView(etMac);
 
@@ -696,7 +920,7 @@ public class HexViewerActivity extends AppCompatActivity {
         byte[] dump = getAllDumpBytes();
         MsdmExtractor.MsdmResult result = MsdmExtractor.extractKey(dump);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_msdm_title);
 
         if (!result.isFound()) {
@@ -712,11 +936,11 @@ public class HexViewerActivity extends AppCompatActivity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(36, 20, 36, 16);
-        layout.setBackgroundColor(0xFF1E1E2C);
+        layout.setBackgroundColor(getColor(R.color.surface_dark));
 
         TextView tvKey = new TextView(this);
         tvKey.setText(productKey);
-        tvKey.setTextColor(0xFF00E676);
+        tvKey.setTextColor(getColor(R.color.success));
         tvKey.setTextSize(20);
         tvKey.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tvKey.setGravity(Gravity.CENTER);
@@ -724,7 +948,7 @@ public class HexViewerActivity extends AppCompatActivity {
         layout.addView(tvKey);
 
         TextView tvDetails = new TextView(this);
-        tvDetails.setTextColor(0xFFB0BEC5);
+        tvDetails.setTextColor(getColor(R.color.text_secondary));
         tvDetails.setTextSize(13);
         tvDetails.setTypeface(Typeface.MONOSPACE);
         String checksumValidStr = result.isChecksumValid() ? getString(R.string.str_status_valid) : getString(R.string.str_status_invalid);
@@ -766,14 +990,14 @@ public class HexViewerActivity extends AppCompatActivity {
         final String clipText = IntegrityManager.getClipboardText(this);
         final IntegrityManager.ClipboardMatchResult matchResult = IntegrityManager.checkClipboardMatch(clipText, hashes);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_integrity_title);
 
         ScrollView sv = new ScrollView(this);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(36, 20, 36, 16);
-        layout.setBackgroundColor(0xFF1E1E2C);
+        layout.setBackgroundColor(getColor(R.color.surface_dark));
 
         // Insignia de coincidencia con portapapeles
         TextView tvBadge = new TextView(this);
@@ -781,16 +1005,16 @@ public class HexViewerActivity extends AppCompatActivity {
         tvBadge.setTypeface(null, Typeface.BOLD);
         tvBadge.setPadding(16, 12, 16, 12);
         if (matchResult.isMatched()) {
-            tvBadge.setBackgroundColor(0xFF1B5E20);
-            tvBadge.setTextColor(0xFF00E676);
+            tvBadge.setBackgroundColor(getColor(R.color.success_bg));
+            tvBadge.setTextColor(getColor(R.color.success));
             tvBadge.setText(getString(R.string.str_integrity_match_success, matchResult.getMatchedAlgorithm()));
         } else if (matchResult.hasClipboardHash()) {
-            tvBadge.setBackgroundColor(0xFFB71C1C);
-            tvBadge.setTextColor(0xFFFF5252);
+            tvBadge.setBackgroundColor(getColor(R.color.error_bg));
+            tvBadge.setTextColor(getColor(R.color.error));
             tvBadge.setText(R.string.str_integrity_mismatch_warning);
         } else {
-            tvBadge.setBackgroundColor(0xFF263238);
-            tvBadge.setTextColor(0xFF90A4AE);
+            tvBadge.setBackgroundColor(getColor(R.color.neutral_bg));
+            tvBadge.setTextColor(getColor(R.color.text_secondary));
             tvBadge.setText(R.string.str_integrity_no_clipboard_hash);
         }
         layout.addView(tvBadge);
@@ -798,7 +1022,7 @@ public class HexViewerActivity extends AppCompatActivity {
         TextView tvHashes = new TextView(this);
         tvHashes.setTextSize(12);
         tvHashes.setTypeface(Typeface.MONOSPACE);
-        tvHashes.setTextColor(0xFFECEFF1);
+        tvHashes.setTextColor(getColor(R.color.text_primary));
         tvHashes.setPadding(0, 16, 0, 16);
         tvHashes.setText(hashes.formatSummary());
         layout.addView(tvHashes);
@@ -850,7 +1074,7 @@ public class HexViewerActivity extends AppCompatActivity {
                 fos.write(fullDump);
             }
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(this);
+            AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
             builder.setTitle(R.string.str_dialog_save_and_flash_title);
             builder.setMessage(getString(R.string.str_dialog_save_and_flash_msg,
                     patchTransaction.getModifiedCount(), biosFile.getName()));
