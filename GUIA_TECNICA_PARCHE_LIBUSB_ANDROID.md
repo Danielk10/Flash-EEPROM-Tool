@@ -6,7 +6,7 @@
 > **Área:** Biblioteca Nativa `libusb-1.0` / Subsistema Linux USBFS / Android NDK C++  
 > **Herramientas Beneficiadas:** `flashrom`, `ftdi_eeprom`, programadores USB directos (CH341A, CH347, ST-LINK v2/v3, J-Link, FT2232H, Dediprog SF100/SF600).
 
-> **Nota para el emulador local:** esta guía describe el parche de Android (`patch_libusb.py`). Para el emulador x86_64 se usa `emulador_flashrom/patch_libusb_local.py`; `flashrom_local.sh` ya incluye la `libusb` parcheada y `libftdi1` en `local_root/lib`. No mezclar esa librería con la de minipro en `~/native_test_root`.
+> **Nota para el emulador local:** esta guía describe el parche de Android (integrado en `build_libusb_custom.sh`). Para el emulador x86_64 se usa `emulador_flashrom/patch_libusb_local.py`; `flashrom_local.sh` ya incluye la `libusb` parcheada y `libftdi1` en `local_root/lib`. No mezclar esa librería con la de minipro en `~/native_test_root`.
 
 ---
 
@@ -46,7 +46,7 @@ Al anular el puntero del contexto (`*ctx = NULL`):
 
 ## 3. El Parche Actual: Inicialización Fantasma y Cirugía Quirúrgica
 
-En **Flash SPI Tool v1.9.2**, el parche a `libusb-1.0` (aplicado por [`patch_libusb.py`](file:///home/danielpdiamon/Flash-EEPROM-Tool/patch_libusb.py)) no anula la inicialización, sino que permite que `libusb` reserve su memoria, construya sus estructuras y prepare su entorno por completo. La intervención se realiza quirúrgicamente en cuatro puntos clave:
+En **Flash SPI Tool v1.9.2**, el parche a `libusb-1.0` (integrado en [`build_libusb_custom.sh`](file:///home/danielpdiamon/Flash-EEPROM-Tool/build_libusb_custom.sh)) no anula la inicialización, sino que permite que `libusb` reserve su memoria, construya sus estructuras y prepare su entorno por completo. La intervención se realiza quirúrgicamente en cuatro puntos clave:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐

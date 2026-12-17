@@ -2,7 +2,7 @@
 
 > **Estado:** propuesta de diseño. No implementada todavía.
 >
-> **Ámbito:** `patch_libusb.py`, `build_libusb_custom.sh` y la integración Java/Kotlin
+> **Ámbito:** `build_libusb_custom.sh` (con el parche de libusb integrado) y la integración Java/Kotlin
 > que inyecta descriptores USB en la app Android.
 >
 > **Objetivo:** que el mismo `libusb-1.0.so` parcheado pueda exponer **varios
@@ -59,7 +59,7 @@ reporta 1.0.30, pero el binario se compiló desde **master**, no desde la etique
 el script antiguo hacía `git clone` sin fijar versión. En master (agosto de 2026)
 renombraron `DEVICE_CTX` a `usbi_device_ctx`, y por eso el parche compilaba.
 
-El `patch_libusb.py` actual ya usa `DEVICE_CTX(dev)`, que existe tanto en
+El parche integrado en `build_libusb_custom.sh` ya usa `DEVICE_CTX(dev)`, que existe tanto en
 `v1.0.30` como en master (allí queda como alias de `usbi_device_ctx`). Con ese
 cambio el parche compila contra la etiqueta y contra master. Además, los scripts
 ahora fijan el commit de master que usa la app

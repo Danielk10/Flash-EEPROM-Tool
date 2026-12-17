@@ -20,7 +20,7 @@ Al evitar la inicialización, toda la infraestructura de memoria de `libusb` jam
 
 ## 3. El Parche Actual (Inicialización Fantasma y Cirugía de Precisión)
 
-El diseño del parche implementado en `patch_libusb.py` permite que `libusb` reserve su memoria, construya sus estructuras y prepare su entorno por completo. La intervención solo ocurre en los puntos críticos de fallo:
+El diseño del parche integrado en `build_libusb_custom.sh` permite que `libusb` reserve su memoria, construya sus estructuras y prepare su entorno por completo. La intervención solo ocurre en los puntos críticos de fallo:
 
 ### A. Ignorar el fallo de Netlink (`core.c`)
 Justo en el instante en que `libusb` intenta usar `netlink` y falla por culpa de SELinux en Android, la variable `r` devuelve el código de error. El parche inyecta el siguiente código:
