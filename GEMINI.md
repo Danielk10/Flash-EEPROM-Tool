@@ -40,9 +40,18 @@ Después de una compilación exitosa, el archivo APK generado se encontrará en 
 /tmp/flashrom/outputs/apk/debug/app-debug.apk
 ```
 
-## 4. Notas de Versión para Google Play (Bilingüe Obligatorio)
+## 4. Notas de Versión y Publicación en Google Play (28 idiomas obligatorio)
 
-Siempre que se prepare un lanzamiento o se suba una actualización a **Google Play**, es obligatorio generar y proporcionar las notas de versión estructuradas tanto en **Español** (`es-419` / `es-ES`) como en **Inglés** (`en-US`), usando viñetas concisas (`- Elemento`) compatibles con el límite de caracteres de Google Play Console.
+Siempre que se prepare un lanzamiento o se suba una actualización a **Google Play**, es obligatorio generar las notas de versión para **los 28 idiomas de ficha de la app**, no solo español e inglés. Usa viñetas concisas (`• Elemento` o `- Elemento`) y respeta el límite de **500 caracteres por idioma** (se recomienda no superar 480).
+
+### Idiomas obligatorios de las notas de versión en Google Play
+
+`es-419` (idioma predeterminado de la ficha), `ar`, `cs-CZ`, `da-DK`, `de-DE`, `es-ES`, `fi-FI`, `fr-FR`, `hi-IN`, `hu-HU`, `id`, `it-IT`, `iw-IL`, `ja-JP`, `ko-KR`, `nl-NL`, `no-NO`, `pl-PL`, `pt-BR`, `ro`, `ru-RU`, `sk`, `sv-SE`, `th`, `tr-TR`, `uk`, `vi`, `zh-CN`.
+
+- No dejar ningún idioma vacío en Play Console; las notas deben ser traducciones reales del mismo conjunto de cambios.
+- El archivo `RELEASE_NOTES_vX.Y.Z.md` del repositorio se mantiene bilingüe (Español / Inglés) para GitHub y documentación; las notas de Play Console se generan para los 28 idiomas.
+- Se pueden cargar mediante la API de Play Console (`~/play_manager/play_api.py` o script auxiliar con la cuenta de servicio): primero validar en modo simulación (`dry-run`) y comprobar longitudes/idiomas; al guardar, verificar que el release siga en estado `draft` y que no se haya enviado a revisión ni cambiado el estado a `completed`/`inProgress` sin aprobación del dueño.
+- Al publicar una versión con nuevos permisos o servicios en primer plano, actualizar también **Contenido de la app → Permisos sensibles y APIs → Servicios en primer plano** con la justificación y el video correspondiente, además de revisar Seguridad de datos y la declaración de anuncios.
 
 ### Ciclo de vida de las notas de versión
 
