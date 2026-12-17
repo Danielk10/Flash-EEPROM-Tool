@@ -481,6 +481,7 @@
 
         <!-- Terminal interactiva: barra de acciones + consola + entrada -->
         <HorizontalScrollView
+            android:id="@+id/terminalToolbar"
             android:layout_width="match_parent"
             android:layout_height="36dp"
             android:scrollbars="none"

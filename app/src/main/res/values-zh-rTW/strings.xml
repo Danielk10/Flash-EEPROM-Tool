@@ -479,7 +479,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="flashrom_notification_verifying">正在驗證晶片... 請保持燒錄器連線。</string>
     <string name="flashrom_notification_erasing">正在擦除晶片... 請勿中斷燒錄器。</string>
     <!-- Multi-file advanced flashrom operations -->
-    <string name="menu_multi_file">多檔案與分割區 (flashrom)</string>
+    <string name="menu_multi_file">多檔案與分割區</string>
     <string name="dialog_multi_file_title">Flashrom 多檔案操作</string>
     <string name="multi_op_read">讀取分割區至檔案 (-r)</string>
     <string name="multi_op_write">從檔案寫入分割區 (-w)</string>

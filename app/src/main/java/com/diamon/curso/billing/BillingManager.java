@@ -88,6 +88,7 @@ public class BillingManager implements PurchasesUpdatedListener {
     @Nullable
     private ProductDetails removeAdsDetails;
     private final Map<String, ProductDetails> availableProducts = new HashMap<>();
+    private final List<Runnable> purchaseSuccessCallbacks = new ArrayList<>();
     private boolean isServiceConnected = false;
     private boolean isAdsRemovedCached = false;
     private long lastLaunchTimeMs = 0L;
@@ -383,6 +384,41 @@ public class BillingManager implements PurchasesUpdatedListener {
     /**
      * Lanza la compra del producto Pro principal "remove_ads_pro" (o disponible).
      */
+    /**
+     * Registra una acción de un solo uso que se ejecutará cuando se confirme
+     * una compra permanente (para desbloquear inmediatamente la herramienta
+     * Pro que el usuario intentó abrir). No se ejecuta si la compra se cancela.
+     */
+    public void addPurchaseSuccessCallback(@Nullable Runnable callback) {
+        if (callback == null) return;
+        synchronized (purchaseSuccessCallbacks) {
+            purchaseSuccessCallbacks.add(callback);
+        }
+    }
+
+    private void notifyPurchaseSuccessCallbacks() {
+        final List<Runnable> callbacks;
+        synchronized (purchaseSuccessCallbacks) {
+            if (purchaseSuccessCallbacks.isEmpty()) return;
+            callbacks = new ArrayList<>(purchaseSuccessCallbacks);
+            purchaseSuccessCallbacks.clear();
+        }
+        Runnable action = () -> {
+            for (Runnable callback : callbacks) {
+                try {
+                    callback.run();
+                } catch (Exception e) {
+                    Log.w(TAG, "Error ejecutando callback de compra", e);
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run();
+        } else {
+            mainHandler.post(action);
+        }
+    }
+
     public boolean launchPurchaseFlow(@NonNull Activity activity) {
         if (destroyed) {
             return false;
@@ -623,6 +659,7 @@ public class BillingManager implements PurchasesUpdatedListener {
                     if (listener != null) {
                         listener.onPurchaseSuccess(prodId);
                     }
+                    notifyPurchaseSuccessCallbacks();
                 }
             } else if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) {
                 Log.d(TAG, "Purchase is pending. Pro will be unlocked once confirmed.");
@@ -648,6 +685,9 @@ public class BillingManager implements PurchasesUpdatedListener {
                     BillingListener currentListener = listener;
                     if (!destroyed && currentListener != null) {
                         currentListener.onPurchaseSuccess(prodId);
+                    }
+                    if (!destroyed) {
+                        notifyPurchaseSuccessCallbacks();
                     }
                 });
             } else {

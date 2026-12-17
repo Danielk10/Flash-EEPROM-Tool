@@ -172,7 +172,12 @@ public class HexViewerActivity extends AppCompatActivity {
 
         proPassManager = new ProPassManager(this);
         proPassManager.setOnPassRestoredListener(expireTime -> runOnUiThread(this::invalidateOptionsMenu));
-        billingManager = new BillingManager(this, null);
+        billingManager = new BillingManager(this, new BillingManager.BillingListener() {
+            @Override
+            public void onPurchaseSuccess(String productId) {
+                runOnUiThread(() -> invalidateOptionsMenu());
+            }
+        });
 
         tvHexSummary = findViewById(R.id.tvHexSummary);
         recyclerHex = findViewById(R.id.recyclerHex);

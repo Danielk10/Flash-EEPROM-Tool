@@ -15,6 +15,7 @@ def main():
     parser.add_argument('--release_notes_en', default='', help='Structured release notes for English (en-US) using multiline bullet points (- Item)')
     parser.add_argument('--release_notes_zh', default='', help='Structured release notes for Chinese Simplified (zh-CN) using multiline bullet points (- Item)')
     parser.add_argument('--release_notes_zh_tw', default='', help='Structured release notes for Chinese Traditional (zh-TW) using multiline bullet points (- Item)')
+    parser.add_argument('--release_notes_json', default='', help='Ruta a JSON {"lang": "texto"} con notas para todos los idiomas de la ficha (máx. 500 caracteres por idioma)')
     parser.add_argument('--status', default='completed', choices=['draft', 'inProgress', 'halted', 'completed'], help='Release status for the Play track (default: completed)')
     parser.add_argument('--dry_run', action='store_true', help='Validate upload and track assignment without committing')
 
@@ -42,18 +43,31 @@ def main():
         print(f"Successfully uploaded AAB with version code: {version_code}")
 
         release_notes_list = []
-        if args.release_notes:
-            release_notes_list.append({'language': 'es-419', 'text': args.release_notes})
-            release_notes_list.append({'language': 'es-ES', 'text': args.release_notes})
+        if args.release_notes_json:
+            import json
+            with open(args.release_notes_json, encoding='utf-8') as notes_file:
+                notes_map = json.load(notes_file)
+            if not isinstance(notes_map, dict) or not notes_map:
+                raise SystemExit('El JSON de notas debe ser un objeto {idioma: texto} no vacío')
+            for language, text in notes_map.items():
+                if not isinstance(text, str) or not text.strip():
+                    raise SystemExit(f'Nota vacía para {language}')
+                if len(text) > 500:
+                    raise SystemExit(f'Nota demasiado larga para {language}: {len(text)} > 500')
+                release_notes_list.append({'language': language, 'text': text})
+        else:
+            if args.release_notes:
+                release_notes_list.append({'language': 'es-419', 'text': args.release_notes})
+                release_notes_list.append({'language': 'es-ES', 'text': args.release_notes})
 
-        en_notes = args.release_notes_en if args.release_notes_en else args.release_notes
-        if en_notes:
-            release_notes_list.append({'language': 'en-US', 'text': en_notes})
+            en_notes = args.release_notes_en if args.release_notes_en else args.release_notes
+            if en_notes:
+                release_notes_list.append({'language': 'en-US', 'text': en_notes})
 
-        if args.release_notes_zh:
-            release_notes_list.append({'language': 'zh-CN', 'text': args.release_notes_zh})
-            zh_tw = args.release_notes_zh_tw if args.release_notes_zh_tw else args.release_notes_zh
-            release_notes_list.append({'language': 'zh-TW', 'text': zh_tw})
+            if args.release_notes_zh:
+                release_notes_list.append({'language': 'zh-CN', 'text': args.release_notes_zh})
+                zh_tw = args.release_notes_zh_tw if args.release_notes_zh_tw else args.release_notes_zh
+                release_notes_list.append({'language': 'zh-TW', 'text': zh_tw})
 
         new_release = {
             'name': f"Release {version_code}",

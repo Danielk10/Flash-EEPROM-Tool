@@ -9,6 +9,7 @@ import com.diamon.curso.core.SpiSpeed;
 import com.diamon.curso.core.UsbController;
 import com.diamon.curso.core.FlashromExecutor;
 import com.diamon.curso.core.FlashromLayout;
+import com.diamon.curso.core.ProToolPolicy;
 import com.diamon.curso.core.FlashromOperationService;
 import com.diamon.curso.terminal.TerminalExecutor;
 import com.diamon.curso.ui.views.PinoutView;
@@ -135,6 +136,10 @@ public class MainActivity extends AppCompatActivity {
     private LogScrollView scrollLog;
     private TextView tvStatus, tvLog, tvLoadingText;
     private android.widget.FrameLayout adContainer;
+    private View appBarLayout;
+    private View terminalToolbar;
+    private View layoutCommandInput;
+    private int lastImeBottom = 0;
 
     private TextView tvActiveFile;
     private Button btnSelectRom;
@@ -404,8 +409,12 @@ public class MainActivity extends AppCompatActivity {
         btnSetChip = findViewById(R.id.btnSetChip);
         btnClearChip = findViewById(R.id.btnClearChip);
 
+        appBarLayout = findViewById(R.id.appBarLayout);
+        adContainer = findViewById(R.id.adContainer);
         layoutControls = findViewById(R.id.layoutControls);
         scrollControls = findViewById(R.id.scrollControls);
+        terminalToolbar = findViewById(R.id.terminalToolbar);
+        layoutCommandInput = findViewById(R.id.layoutCommandInput);
         etCommand = findViewById(R.id.etCommand);
         tvPrompt = findViewById(R.id.tvPrompt);
         btnSend = findViewById(R.id.btnSend);
@@ -854,18 +863,6 @@ public class MainActivity extends AppCompatActivity {
                     }
                     File active = requireActiveWorkspaceFile();
                     if (active == null) return;
-                    if (proPassManager != null && proPassManager.isProActive(billingManager)) {
-                        if (active.exists() && active.length() > 0) {
-                            try {
-                                SafetyVaultManager vault = SafetyVaultManager.getInstance(MainActivity.this);
-                                String targetChip = (selectedChip != null && !selectedChip.trim().isEmpty()) ? selectedChip.trim() : selectedProgrammer;
-                                SafetyVaultManager.VaultBackup backup = vault.createPreFlashSnapshot(active, targetChip);
-                                log(getString(R.string.str_log_vault_snapshot_saved, backup.getFile().getName()));
-                            } catch (Exception ex) {
-                                log(getString(R.string.str_log_vault_snapshot_error, ex.getMessage()));
-                            }
-                        }
-                    }
                     executeFlashromTask("-p", selectedProgrammer, "-w", lastReadFile);
                 }));
 
@@ -1400,8 +1397,58 @@ public class MainActivity extends AppCompatActivity {
                     barras.top,
                     Math.max(barras.right, recorte.right),
                     Math.max(Math.max(barras.bottom, recorte.bottom), ime.bottom));
+            final int imeBottom = ime.bottom;
+            lastImeBottom = imeBottom;
+            v.post(() -> adjustControlsForIme(imeBottom, v));
             return windowInsets;
         });
+    }
+
+    /**
+     * Cuando el teclado (IME) está visible reduce la altura máxima del panel
+     * de controles para reservar espacio a la barra de entrada y al historial
+     * de la terminal. El panel sigue visible (no se oculta automáticamente) y
+     * puede desplazarse; al cerrar el teclado recupera su altura normal.
+     */
+    private void adjustControlsForIme(int imeBottom, View root) {
+        if (scrollControls == null || root == null) return;
+        ViewGroup.LayoutParams lp = scrollControls.getLayoutParams();
+        if (lp == null) return;
+        if (imeBottom <= 0) {
+            if (lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                scrollControls.setLayoutParams(lp);
+            }
+            return;
+        }
+        if (scrollControls.getVisibility() != View.VISIBLE) return;
+        int density = (int) getResources().getDisplayMetrics().density;
+        int rootHeight = root.getHeight() > 0
+                ? root.getHeight()
+                : getResources().getDisplayMetrics().heightPixels;
+        int appBarHeight = appBarLayout != null && appBarLayout.getHeight() > 0
+                ? appBarLayout.getHeight() : 64 * density;
+        int adHeight = adContainer != null && adContainer.getVisibility() == View.VISIBLE
+                && adContainer.getHeight() > 0 ? adContainer.getHeight() : 0;
+        int mainPad = layoutMainUI != null
+                ? layoutMainUI.getPaddingTop() + layoutMainUI.getPaddingBottom() : 0;
+        int toolbarHeight = terminalToolbar != null && terminalToolbar.getHeight() > 0
+                ? terminalToolbar.getHeight() : 39 * density;
+        int inputHeight = layoutCommandInput != null && layoutCommandInput.getHeight() > 0
+                ? layoutCommandInput.getHeight() : 48 * density;
+        int available = rootHeight - root.getPaddingTop() - root.getPaddingBottom()
+                - appBarHeight - adHeight - mainPad;
+        int minLog = 64 * density;
+        int cap = available - toolbarHeight - inputHeight - minLog;
+        if (cap < 56 * density) {
+            minLog = 32 * density;
+            cap = available - toolbarHeight - inputHeight - minLog;
+        }
+        cap = Math.max(40 * density, Math.min(cap, 220 * density));
+        if (lp.height != cap) {
+            lp.height = cap;
+            scrollControls.setLayoutParams(lp);
+        }
     }
 
     /** Oculta las barras del sistema en modo inmersivo, igual que PIC k150. */
@@ -1508,10 +1555,17 @@ public class MainActivity extends AppCompatActivity {
             log(getString(R.string.str_err_flashrom_running));
             return;
         }
-        if (args == null) {
-            args = new String[0];
+        final String[] originalArgs = args == null ? new String[0] : Arrays.copyOf(args, args.length);
+        // Las operaciones que modifican la protección de escritura (SR1/SR2/SR3)
+        // son herramientas Pro; se exige Pro activo aunque se escriban en la terminal.
+        if (ProToolPolicy.requiresPro(originalArgs)
+                && (proPassManager == null || !proPassManager.isProActive(billingManager))) {
+            handleProFeature(getString(R.string.menu_unlock_status_registers),
+                    () -> executeCustomFlashromArgs(originalArgs, workDir));
+            return;
         }
-        args = expandFlashromPaths(args);
+        args = expandFlashromPaths(originalArgs);
+        args = applyVerifyWritePreference(args);
         if (hasReadToBiosArg(args)) {
             clearTransientRomState(false);
         }
@@ -1576,6 +1630,7 @@ public class MainActivity extends AppCompatActivity {
         }
         File operationDir = (workDir != null && workDir.isDirectory()) ? workDir : getFilesDir();
         operationWorkingDir = operationDir;
+        maybeCreatePreFlashSnapshot(args, operationDir);
         flashromNotificationText = describeFlashromOperation(args);
         log("$ flashrom " + android.text.TextUtils.join(" ", args));
         // Arrancar el servicio en primer plano mientras la app aún es visible;
@@ -1737,6 +1792,7 @@ public class MainActivity extends AppCompatActivity {
         resolvedArgs = finalArgsList.toArray(new String[0]);
         File operationDir = (workDir != null && workDir.isDirectory()) ? workDir : getFilesDir();
         operationWorkingDir = operationDir;
+        maybeCreatePreFlashSnapshot(resolvedArgs, operationDir);
         flashromNotificationText = describeFlashromOperation(resolvedArgs);
         FlashromOperationService.start(this, flashromNotificationText);
 
@@ -1750,15 +1806,39 @@ public class MainActivity extends AppCompatActivity {
      * ejecución (programadores USB, serie y modo dummy).
      */
     private String[] applyVerifyWritePreference(String[] args) {
-        if (cbVerifyWrite == null || cbVerifyWrite.isChecked()) {
-            return args;
-        }
-        List<String> list = new ArrayList<>(Arrays.asList(args));
-        if (list.contains("-w") && !list.contains("-n") && !list.contains("--noverify")) {
-            list.add("-n");
+        boolean verifyWrite = cbVerifyWrite != null && cbVerifyWrite.isChecked();
+        String[] result = FlashromExecutor.applyVerifyWritePreference(args, verifyWrite);
+        if (!verifyWrite && result != null && args != null && result.length > args.length) {
             log(getString(R.string.str_log_verify_disabled));
         }
-        return list.toArray(new String[0]);
+        return result;
+    }
+
+    /**
+     * Si el usuario tiene Pro activo (compra permanente o pase de video) y la
+     * operación es una escritura, guarda un snapshot automático en la bóveda
+     * Antibrick. Se aplica a todas las rutas: GUI, terminal, atajos y regiones.
+     */
+    private void maybeCreatePreFlashSnapshot(String[] args, File workDir) {
+        if (proPassManager == null || !proPassManager.isProActive(billingManager)) return;
+        if (!ProToolPolicy.isWriteOperation(args)) return;
+        if (isDummyProgrammer()) return;
+        String relativePath = ProToolPolicy.findWriteSourcePath(args);
+        if (relativePath == null) return;
+        File source = new File(relativePath);
+        if (!source.isAbsolute() && workDir != null) {
+            source = new File(workDir, relativePath);
+        }
+        if (!source.exists() || !source.isFile() || source.length() <= 0) return;
+        try {
+            SafetyVaultManager vault = SafetyVaultManager.getInstance(this);
+            String targetChip = (selectedChip != null && !selectedChip.trim().isEmpty())
+                    ? selectedChip.trim() : selectedProgrammer;
+            SafetyVaultManager.VaultBackup backup = vault.createPreFlashSnapshot(source, targetChip);
+            log(getString(R.string.str_log_vault_snapshot_saved, backup.getFile().getName()));
+        } catch (Exception ex) {
+            log(getString(R.string.str_log_vault_snapshot_error, ex.getMessage()));
+        }
     }
 
     private boolean isDummyProgrammer() {
@@ -1984,6 +2064,12 @@ public class MainActivity extends AppCompatActivity {
         }
         updateControlsToggleIcon();
         if (show) {
+            if (lastImeBottom > 0) {
+                View root = findViewById(R.id.main);
+                if (root != null) {
+                    root.post(() -> adjustControlsForIme(lastImeBottom, root));
+                }
+            }
             if (etCommand != null) {
                 etCommand.clearFocus();
                 android.view.inputmethod.InputMethodManager imm =
@@ -2212,10 +2298,6 @@ public class MainActivity extends AppCompatActivity {
         String action = opFlag;
         if (fileArg != null && !fileArg.isEmpty()) {
             action = action + " " + fileArg;
-        }
-        if ("-w".equals(opFlag) && cbVerifyWrite != null && !cbVerifyWrite.isChecked()) {
-            action = action + " -n";
-            log(getString(R.string.str_log_verify_disabled));
         }
         String cmd = buildDummyCmd(chipName, size, chipFlag, action);
         executeCustomFlashromCommand(cmd);
@@ -3275,12 +3357,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if ("-w".equals(action)) {
-            if (cbVerifyWrite != null && !cbVerifyWrite.isChecked()) {
-                action = "-w bios.bin -n";
-                log(getString(R.string.str_log_verify_disabled));
-            } else {
-                action = "-w bios.bin";
-            }
+            action = "-w bios.bin";
         }
 
         if (userBios.exists() && userBios.length() > 0) {
@@ -3334,10 +3411,7 @@ public class MainActivity extends AppCompatActivity {
                             break;
                         case 1: // Escribir (+ verificar según casilla)
                             ensureDummyTestFile(size);
-                            String writeAction = (cbVerifyWrite != null && !cbVerifyWrite.isChecked()) ? "-w bios_test.bin -n" : "-w bios_test.bin";
-                            if (cbVerifyWrite != null && !cbVerifyWrite.isChecked()) {
-                                log(getString(R.string.str_log_verify_disabled));
-                            }
+                            String writeAction = "-w bios_test.bin";
                             executeCustomFlashromCommand(buildDummyCmd(chipName, size, chipFlag, writeAction));
                             break;
                         case 2: // Borrar chip emulado

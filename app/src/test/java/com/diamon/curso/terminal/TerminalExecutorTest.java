@@ -222,6 +222,22 @@ public class TerminalExecutorTest {
     }
 
     @Test
+    public void flashromNativeFlags_areDelegatedWithoutRejection() throws Exception {
+        run("flashrom -p dummy:emulate=W25Q128FV --wp-status");
+        run("flashrom -p dummy --flash-name --flash-size");
+        run("flashrom -p dummy -l layout.txt -i r1:part.bin -r");
+        run("flashrom -p dummy -w bios.bin -n --progress");
+        run("flashrom --help");
+        run("flashrom -L");
+        assertEquals(6, callback.flashromCalls.size());
+        String[] wp = callback.flashromCalls.get(0);
+        assertEquals("--wp-status", wp[3]);
+        assertEquals("--flash-name", callback.flashromCalls.get(1)[3]);
+        assertEquals("-l", callback.flashromCalls.get(2)[3]);
+        assertEquals("-n", callback.flashromCalls.get(3)[5]);
+    }
+
+    @Test
     public void interactiveCommands_areRejectedToAvoidFreezing() throws Exception {
         String vi = run("vi notas.txt");
         assertTrue(vi.toLowerCase(Locale.US).contains("interactive"));

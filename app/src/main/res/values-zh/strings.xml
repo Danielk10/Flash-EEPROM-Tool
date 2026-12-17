@@ -479,7 +479,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="flashrom_notification_verifying">正在校验芯片... 请保持编程器连接。</string>
     <string name="flashrom_notification_erasing">正在擦除芯片... 请勿断开编程器。</string>
     <!-- Multi-file advanced flashrom operations -->
-    <string name="menu_multi_file">多文件与分区 (flashrom)</string>
+    <string name="menu_multi_file">多文件与分区</string>
     <string name="dialog_multi_file_title">Flashrom 多文件操作</string>
     <string name="multi_op_read">读取分区到文件 (-r)</string>
     <string name="multi_op_write">从文件写入分区 (-w)</string>

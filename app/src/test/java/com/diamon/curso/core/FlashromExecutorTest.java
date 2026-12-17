@@ -99,4 +99,37 @@ public class FlashromExecutorTest {
         assertFalse(info.multipleChipsFound);
         assertTrue(info.suggestedChips.isEmpty());
     }
+
+    @Test
+    public void applyVerifyWritePreference_checkedKeepsVerifyEnabled() {
+        String[] args = { "-p", "dummy", "-w", "bios.bin" };
+        String[] result = FlashromExecutor.applyVerifyWritePreference(args, true);
+        assertArrayEquals(args, result);
+        assertFalse(java.util.Arrays.asList(result).contains("-n"));
+    }
+
+    @Test
+    public void applyVerifyWritePreference_uncheckedAddsNoVerifyOnWrite() {
+        String[] args = { "-p", "dummy", "-w", "bios.bin" };
+        String[] result = FlashromExecutor.applyVerifyWritePreference(args, false);
+        assertTrue(java.util.Arrays.asList(result).contains("-n"));
+    }
+
+    @Test
+    public void applyVerifyWritePreference_uncheckedLongWriteAddsNoVerify() {
+        String[] args = { "-p", "dummy", "--write", "bios.bin" };
+        String[] result = FlashromExecutor.applyVerifyWritePreference(args, false);
+        assertTrue(java.util.Arrays.asList(result).contains("-n"));
+    }
+
+    @Test
+    public void applyVerifyWritePreference_respectsExplicitNoVerifyAndNonWrite() {
+        String[] explicit = { "-p", "dummy", "-w", "bios.bin", "-n" };
+        String[] r1 = FlashromExecutor.applyVerifyWritePreference(explicit, false);
+        assertArrayEquals(explicit, r1);
+
+        String[] read = { "-p", "dummy", "-r", "bios.bin" };
+        String[] r2 = FlashromExecutor.applyVerifyWritePreference(read, false);
+        assertArrayEquals(read, r2);
+    }
 }

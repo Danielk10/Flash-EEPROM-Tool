@@ -419,7 +419,7 @@
     <string name="flashrom_notification_verifying">Verificando chip... Mantén el programador conectado.</string>
     <string name="flashrom_notification_erasing">Borrando chip... No desconectes el programador.</string>
     <!-- Multi-file advanced flashrom operations -->
-    <string name="menu_multi_file">Multiarchivo y regiones (flashrom)</string>
+    <string name="menu_multi_file">Multiarchivo y regiones</string>
     <string name="dialog_multi_file_title">Operación multiarchivo de flashrom</string>
     <string name="multi_op_read">Leer regiones a archivos (-r)</string>
     <string name="multi_op_write">Escribir regiones desde archivos (-w)</string>

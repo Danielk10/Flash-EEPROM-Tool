@@ -68,6 +68,36 @@ public class FlashromExecutor {
         }
     }
 
+    /**
+     * Aplica la preferencia "Verificar escritura": si está desactivada y los
+     * argumentos contienen una escritura (-w/--write), añade -n (--noverify)
+     * salvo que el usuario ya haya indicado -n/--noverify explícitamente.
+     * Si está activada deja los argumentos intactos para que flashrom verifique.
+     */
+    public static String[] applyVerifyWritePreference(String[] args, boolean verifyWrite) {
+        if (args == null) {
+            return new String[0];
+        }
+        if (verifyWrite) {
+            return args;
+        }
+        List<String> list = new ArrayList<>(java.util.Arrays.asList(args));
+        boolean hasWrite = false;
+        boolean hasNoVerify = false;
+        for (String arg : list) {
+            if ("-w".equals(arg) || "--write".equals(arg) || (arg != null && arg.startsWith("--write="))) {
+                hasWrite = true;
+            }
+            if ("-n".equals(arg) || "--noverify".equals(arg)) {
+                hasNoVerify = true;
+            }
+        }
+        if (hasWrite && !hasNoVerify) {
+            list.add("-n");
+        }
+        return list.toArray(new String[0]);
+    }
+
     /** Comprueba si el comando ya incluye una selección explícita de chip (-c). */
     public static boolean hasChipArgument(String[] args) {
         if (args == null) return false;

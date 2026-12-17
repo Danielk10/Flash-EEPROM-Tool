@@ -238,6 +238,14 @@ public class ProAccessDialog {
                 }
                 boolean launched = billingManager.launchPurchaseFlow(activity);
                 if (launched) {
+                    if (onProUnlocked != null) {
+                        billingManager.addPurchaseSuccessCallback(() -> {
+                            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                                dialog.dismiss();
+                                onProUnlocked.run();
+                            }
+                        });
+                    }
                     dialog.dismiss();
                 } else {
                     int messageRes = billingManager.isPlayInstallAvailable()

@@ -552,4 +552,22 @@ public class BillingManagerTest {
         assertFalse(billingManager.isAdsRemoved());
         verify(mockListener, never()).onAdsRemovedChanged(anyBoolean());
     }
+
+    @Test
+    public void handlePurchase_acknowledgedPurchase_runsOneShotCallbacks() {
+        Purchase purchase = mock(Purchase.class);
+        when(purchase.getProducts()).thenReturn(Collections.singletonList(BillingManager.PRODUCT_ID_REMOVE_ADS));
+        when(purchase.getPurchaseState()).thenReturn(Purchase.PurchaseState.PURCHASED);
+        when(purchase.isAcknowledged()).thenReturn(true);
+
+        final int[] calls = {0};
+        billingManager.addPurchaseSuccessCallback(() -> calls[0]++);
+
+        billingManager.handlePurchase(purchase);
+
+        assertEquals(1, calls[0]);
+        // El callback es de un solo uso: una segunda compra no debe repetirlo.
+        billingManager.handlePurchase(purchase);
+        assertEquals(1, calls[0]);
+    }
 }
