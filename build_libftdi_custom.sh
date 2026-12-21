@@ -189,7 +189,10 @@ fi
 
 echo
 echo "=== API C++ requerida ==="
-if nm -D --defined-only "$FAKE_USR/lib/libftdipp1.so" | grep -q 'set_module_detach_mode'; then
+# Sin tubería directa a grep -q: con pipefail, nm puede morir por SIGPIPE (141)
+# al cerrar grep la entrada antes de terminar de escribir.
+FTDIPP_SYMS="$(nm -D --defined-only "$FAKE_USR/lib/libftdipp1.so")"
+if grep -q 'set_module_detach_mode' <<< "$FTDIPP_SYMS"; then
     echo "Ftdi::Context::set_module_detach_mode presente"
 else
     echo "Error: libftdipp1 no exporta Ftdi::Context::set_module_detach_mode." >&2
