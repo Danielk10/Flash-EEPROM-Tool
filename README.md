@@ -1,13 +1,13 @@
 <div align="center">
 
-# Flash SPI Tool v1.9.35
+# Flash SPI Tool v1.9.36
 
 ### Herramienta profesional para lectura, flasheo y recuperación de memorias Flash SPI, LPC/FWH y EEPROM vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v1.9.35%20(Build%20120)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.35)
+[![Release](https://img.shields.io/badge/Release-v1.9.36%20(Build%20122)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.36)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.35)
+[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.36)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--rc1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
@@ -38,9 +38,9 @@ Diseñada tanto para ingenieros de hardware y laboratorios de reparación técni
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v1.9.35`
-> - **Código de Versión (`versionCode`):** `120`
-> - **Novedad principal:** correcciones de teclado/insets en la terminal, verificación de escritura real al marcar la casilla, comandos nativos completos de flashrom con acceso Pro coherente, desbloqueo inmediato Pro, menú depurado y mejoras de terminal/multirregión/editor hexadecimal/UI; compatibilidad API 24–37.
+> - **Versión de la App:** `v1.9.36`
+> - **Código de Versión (`versionCode`):** `122`
+> - **Novedad principal:** soporte nativo de EEPROM I2C serie 24Cxx (`ch341eeprom`) sobre CH341A en `arm64-v8a` desde la terminal (24C01–24C1024), actualización del motor ARM64 y librerías OpenSSL 4 (`libcrypto.so.4`), emulador I2C 24Cxx con suite `test_ch341eeprom.sh` y localización actualizada en los 5 idiomas.
 > - **Rango de Compatibilidad:** Android 7.0 Nougat (API 24) hasta Android 17 (API 37)
 > - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). La variante de 64 bits usa alineación de páginas de memoria de 16KB para compatibilidad total con Android 15+.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -135,6 +135,7 @@ Estos backends de flashrom no usan USB y, por tanto, no tienen VID:PID ni aparec
 Todas las funciones indispensables para el trabajo con chips flash y recuperación de placas son y seguirán siendo **completamente gratuitas y sin límites de uso**:
 
 - 🔍 **Detección Automática y Sondeo (Probe)**: Identificación exhaustiva de fabricantes y modelos JEDEC mediante comandos `RDID` (`0x9F`), `REMS` (`0x90`) y `RES` (`0xAB`).
+- 💾 **EEPROM I2C 24Cxx (`ch341eeprom`, arm64-v8a)**: Lectura (`-r`), escritura (`-w`), verificación (`-V`) y borrado (`-e`) de EEPROM I2C 24C01–24C1024 sobre el mismo programador CH341A, invocable desde la terminal (p. ej. `ch341eeprom -s 24c256 -r dump.bin`). La variante `armeabi-v7a` (32 bits) aún no incluye `ch341eeprom`.
 - 📥 **Lectura Completa (Read / Dump)**: Volcado íntegro de la memoria SPI hacia el almacenamiento local o hacia una ruta elegida mediante Android Storage Access Framework (SAF).
 - ⚡ **Escritura y Flasheo Seguro (Write / Flash)**: Programación de bloques de memoria con verificación rigurosa byte a byte (`-v`) para certificar que el contenido grabado coincide exactamente con el archivo de origen.
 - 🧹 **Borrado Completo de Chip (`--erase`)**: Limpieza de todos los sectores del silicio a estado inicial (`0xFF`) con confirmación de seguridad previa para prevenir borrados accidentales.
@@ -144,7 +145,7 @@ Todas las funciones indispensables para el trabajo con chips flash y recuperaci�
   - **Cotejo Side-by-Side de Hashes MD5**: Cálculo simultáneo y visualización en paralelo de sumas de verificación MD5 y tamaños exactos en bytes de ambos archivos seleccionados.
   - **Cinta de Calor Visual (`DiffHeatmapView`)**: Mapeo dinámico por sectores de 4 KB con navegación instantánea hacia las diferencias exactas de firmware (`A → B`).
 - 📐 **Guía Interactiva de Pinouts de Hardware**: Diagramas visuales en pantalla con asignación de pines y jumpers para encapsulados **DIP-8**, **SOIC-8** y **WSON-8**, así como diagramas para CH341A, Arduino Serprog, Bus Pirate y SPIDriver.
-- 🎛️ **Terminal Interactiva Integrada**: Consola real en la parte inferior con comandos tipo shell dentro del espacio de trabajo (`ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `cp`, `mv`, `rm`, `echo`, `clear`, `history`, `help`), herramientas nativas del shell de Android (`grep`, `wc`, `sha256sum`, tuberías y redirecciones), historial de comandos, copiar/pegar, atajos de línea y ejecución directa de cualquier comando de flashrom (`flashrom -p ...`) más atajos guiados (`read`, `write`, `verify`, `probe`, `erase`, `chip`, `programmer`). Los comandos interactivos/TUI que bloquearían la consola (`vi`, `top`, `less`, shells interactivos o `logcat` continuo) se rechazan con un aviso, la entrada estándar se redirige a `/dev/null` y el botón **Abortar** también detiene comandos del shell.
+- 🎛️ **Terminal Interactiva Integrada**: Consola real en la parte inferior con comandos tipo shell dentro del espacio de trabajo (`ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `cp`, `mv`, `rm`, `echo`, `clear`, `history`, `help`), herramientas nativas del shell de Android (`grep`, `wc`, `sha256sum`, tuberías y redirecciones), historial de comandos, copiar/pegar, atajos de línea y ejecución directa de cualquier comando de flashrom (`flashrom -p ...`) o `ch341eeprom` (`ch341eeprom -s 24c256 -r dump.bin`, solo arm64-v8a) más atajos guiados (`read`, `write`, `verify`, `probe`, `erase`, `chip`, `programmer`). Los comandos interactivos/TUI que bloquearían la consola (`vi`, `top`, `less`, shells interactivos o `logcat` continuo) se rechazan con un aviso, la entrada estándar se redirige a `/dev/null` y el botón **Abortar** también detiene comandos del shell.
 - 📂 **Espacio de Trabajo Multi-Archivo**: Importación de una o varias ROMs a la vez, selector visual de ROM activa (`bios.bin` o cualquier otro archivo o subcarpeta), lectura del chip a un archivo con nombre personalizado y gestión de archivos del workspace desde el menú **Archivos del espacio de trabajo**. Los archivos y carpetas internos del sistema quedan ocultos en la terminal y en los selectores.
 - 🗂️ **Operaciones Multiarchivo y por Regiones**: Soporte nativo del archivo de layout (`-l layout.txt`) combinado con múltiples `-i región:archivo` para leer (`-r`), escribir (`-w`), verificar (`-v`) o extraer (`-x`) regiones independientes en una sola pasada, con validación automática en el emulador local.
 - 🛰️ **Servicio en Primer Plano**: Las operaciones de lectura, escritura, verificación, borrado y extracción se ejecutan bajo un servicio en primer plano (`FlashromOperationService`) con notificación persistente, evitando que Android interrumpa el proceso nativo de flashrom.
@@ -298,8 +299,9 @@ El repositorio incluye un **emulador local de silicio y hardware multiprotocolo*
    ```bash
    ./test_all_devices.sh
    ./test_multifile_regions.sh
+   CH341EEPROM_BIN=/tmp/opencode/ch341eeprom_local ./test_ch341eeprom.sh
    ```
-   `test_all_devices.sh` comprueba automáticamente los cinco modos. `test_multifile_regions.sh` valida las operaciones con archivo de layout y múltiples regiones (`-r`, `-w`, `-v` y `-x`) sobre un chip virtual de 1 MB. `flashrom_local.sh` ya carga la `libusb` parcheada y `libftdi1` desde `local_root/lib`; **no requiere `LD_LIBRARY_PATH` externo**.
+   `test_all_devices.sh` comprueba automáticamente los cinco modos. `test_multifile_regions.sh` valida las operaciones con archivo de layout y múltiples regiones (`-r`, `-w`, `-v` y `-x`) sobre un chip virtual de 1 MB. `test_ch341eeprom.sh` valida `ch341eeprom` sobre la EEPROM I2C 24Cxx virtual (escritura, verificación correcta/fallida, lectura y borrado en los 11 modelos). `flashrom_local.sh` ya carga la `libusb` parcheada y `libftdi1` desde `local_root/lib`; **no requiere `LD_LIBRARY_PATH` externo**.
 
 Para un desglose paso a paso de las opciones de emulación y validación de protocolos, consulta la [Guía de Uso del Emulador](./GUIA_USO_EMULADOR.md).
 
@@ -339,7 +341,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de Lanzamiento v1.9.35**](./RELEASE_NOTES_v1.9.35.md) | Registro técnico de cambios de la versión 1.9.35 (Build 121): correcciones de terminal/teclado, verificación de escritura, comandos nativos y acceso Pro, además de operaciones multiarchivo/regiones, servicio en primer plano, editor hexadecimal y compatibilidad API 24–37. | Registro de versiones y auditoría de seguridad. |
+| [**Notas de Lanzamiento v1.9.36**](./RELEASE_NOTES_v1.9.36.md) | Registro técnico de cambios de la versión 1.9.36 (Build 122): soporte `ch341eeprom` para EEPROM I2C 24Cxx en `arm64-v8a`, integración en la terminal y `FlashromOperationService`, actualización de librerías ARM64 (`libcrypto.so.4`, `flashrom`, `pyftdi1`), emulador I2C 24Cxx y suite automatizada. | Registro de versiones y auditoría de seguridad. |
 
 ---
 

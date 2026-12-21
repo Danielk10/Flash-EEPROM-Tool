@@ -32,10 +32,10 @@ export CXX="${CXX:-clang++}"
 # ==========================================
 echo "Instalando dependencias de compilación de ch341eeprom..."
 if command -v pkg >/dev/null 2>&1; then
-    pkg install -y clang make git pkg-config
+    pkg install -y clang make git pkg-config patchelf
 fi
 
-for tool in "$CC" make git; do
+for tool in "$CC" make git patchelf; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "Error: falta la herramienta '$tool'." >&2
         exit 1
@@ -79,8 +79,13 @@ COMMON_LDFLAGS="-pie -flto -Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now -L$FAK
 # 5. INSTALACIÓN
 # ==========================================
 echo "Instalando en $DESTDIR..."
-mkdir -p "$FAKE_USR/bin"
+mkdir -p "$FAKE_USR/bin" "$FAKE_USR/include"
 install -m 0755 ch341eeprom "$FAKE_USR/bin/ch341eeprom"
+install -m 0644 ch341eeprom.h "$FAKE_USR/include/ch341eeprom.h"
+
+# Eliminar RUNPATH/RPATH embebido (/data/data/com.termux/...) para que el
+# enlazador dinámico de Android resuelva libusb-1.0.so desde el runtime de la app.
+patchelf --remove-rpath "$FAKE_USR/bin/ch341eeprom"
 
 # ==========================================
 # 6. VERIFICACIÓN FINAL
@@ -99,6 +104,15 @@ readelf -h "$CH341EEPROM_BIN" | grep -E 'Class:|Type:|Machine:' || true
 echo
 echo "=== Dependencias dinámicas ==="
 readelf -d "$CH341EEPROM_BIN" | grep NEEDED || true
+
+echo
+echo "=== Verificación de RPATH/RUNPATH ==="
+if readelf -d "$CH341EEPROM_BIN" | grep -E 'RPATH|RUNPATH' >/dev/null; then
+    echo "Error: ch341eeprom conserva RPATH/RUNPATH embebido." >&2
+    readelf -d "$CH341EEPROM_BIN" | grep -E 'RPATH|RUNPATH' >&2
+    exit 1
+fi
+echo "Sin RPATH/RUNPATH embebido."
 
 echo
 echo "=== Alineación 16KB ==="

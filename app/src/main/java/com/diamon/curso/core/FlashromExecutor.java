@@ -224,6 +224,20 @@ public class FlashromExecutor {
         return currentPid > 0;
     }
 
+    /**
+     * Ejecuta {@code ch341eeprom} (EEPROM I2C 24Cxx sobre CH341A) sin PTY y
+     * con el mismo FD USB inyectado por JNI que usa flashrom para
+     * {@code ch341a_spi}.
+     */
+    public void executeCh341Eeprom(File ch341eepromBin, String[] args, int currentFd, File workingDir) {
+        if (ch341eepromBin == null || !ch341eepromBin.exists()) {
+            String path = ch341eepromBin != null ? ch341eepromBin.getAbsolutePath() : "(missing)";
+            callback.log(context.getString(R.string.str_err_critical_ch341eeprom_missing, path));
+            return;
+        }
+        execute(ch341eepromBin, args, currentFd, false, "ch341a_spi", workingDir);
+    }
+
     public void execute(File flashromBin, String[] args, int currentFd, boolean needsPty, String selectedProgrammer) {
         execute(flashromBin, args, currentFd, needsPty, selectedProgrammer, context.getFilesDir());
     }

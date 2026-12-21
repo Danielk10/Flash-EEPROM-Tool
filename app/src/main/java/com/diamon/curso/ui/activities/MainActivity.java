@@ -587,7 +587,14 @@ public class MainActivity extends AppCompatActivity {
                     // se retiró: solo queda el del visor hexadecimal.
                     File base = (operationWorkingDir != null && operationWorkingDir.isDirectory())
                             ? operationWorkingDir : getFilesDir();
-                    List<File> outputs = FlashromLayout.findReadOutputs(args, base);
+                    List<File> outputs = new ArrayList<>();
+                    for (File candidate : FlashromLayout.findReadOutputs(args, base)) {
+                        // ch341eeprom devuelve exit code 0 incluso si falla; solo
+                        // marcamos como ROM activa un archivo realmente generado.
+                        if (candidate != null && candidate.isFile()) {
+                            outputs.add(candidate);
+                        }
+                    }
                     if (!outputs.isEmpty()) {
                         // En lecturas multiarchivo (-l + varios -i region:file),
                         // el archivo activo pasa a ser el último generado.
@@ -2201,6 +2208,11 @@ public class MainActivity extends AppCompatActivity {
         String cmd = tokens[0].toLowerCase(Locale.US);
         File workDir = (workingDir != null && workingDir.isDirectory()) ? workingDir : getFilesDir();
 
+        if (TerminalExecutor.isCh341EepromCommand(tokens[0])) {
+            handleCh341EepromTerminalCommand(tokens, workDir);
+            return;
+        }
+
         if ("flashrom".equals(cmd) || "./flashrom".equals(cmd) || "flashrom_bin".equals(cmd)) {
             String[] args = tokens.length > 1 ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
             if (args.length == 0) {
@@ -2288,6 +2300,75 @@ public class MainActivity extends AppCompatActivity {
             ensureProgrammerThenRun(() -> executeFlashromTaskInDir(workDir,
                     "-p", selectedProgrammer, op, flashromArg));
         }
+    }
+
+    /**
+     * Ejecuta {@code ch341eeprom} desde la terminal sobre el programador
+     * CH341A USB conectado. El binario solo existe en arm64-v8a; en
+     * armeabi-v7a se informa del soporte pendiente.
+     */
+    private void handleCh341EepromTerminalCommand(String[] tokens, File workingDir) {
+        if (tokens == null || tokens.length == 0) {
+            return;
+        }
+        String[] args = tokens.length > 1
+                ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
+        File ch341eepromBin = AssetHelper.resolveCh341EepromBinary(this);
+        if (ch341eepromBin == null) {
+            log(getString(R.string.str_err_ch341eeprom_unavailable));
+            return;
+        }
+        if (args.length == 0) {
+            log(getString(R.string.str_log_ch341eeprom_usage));
+            return;
+        }
+        boolean needsUsb = false;
+        for (String arg : args) {
+            if ("-r".equals(arg) || "--read".equals(arg)
+                    || "-w".equals(arg) || "--write".equals(arg)
+                    || "-V".equals(arg) || "--verify".equals(arg)
+                    || "-e".equals(arg) || "--erase".equals(arg)) {
+                needsUsb = true;
+                break;
+            }
+        }
+        if (needsUsb && !usbController.isConnected()) {
+            log(getString(R.string.str_err_ch341eeprom_no_usb));
+            return;
+        }
+        if (flashromExecutor.isRunning()) {
+            log(getString(R.string.str_err_ch341eeprom_running));
+            return;
+        }
+        String[] expandedArgs = expandFlashromPaths(args);
+        File operationDir = (workingDir != null && workingDir.isDirectory())
+                ? workingDir : getFilesDir();
+        operationWorkingDir = operationDir;
+        flashromNotificationText = describeCh341EepromOperation(expandedArgs);
+        log("$ ch341eeprom " + android.text.TextUtils.join(" ", expandedArgs));
+        FlashromOperationService.start(this, flashromNotificationText);
+        flashromExecutor.executeCh341Eeprom(ch341eepromBin, expandedArgs,
+                usbController.getCurrentFd(), operationDir);
+    }
+
+    private String describeCh341EepromOperation(String[] args) {
+        if (args != null) {
+            for (String arg : args) {
+                if ("-r".equals(arg) || "--read".equals(arg)) {
+                    return getString(R.string.flashrom_notification_reading);
+                }
+                if ("-w".equals(arg) || "--write".equals(arg)) {
+                    return getString(R.string.flashrom_notification_writing);
+                }
+                if ("-V".equals(arg) || "--verify".equals(arg)) {
+                    return getString(R.string.flashrom_notification_verifying);
+                }
+                if ("-e".equals(arg) || "--erase".equals(arg)) {
+                    return getString(R.string.flashrom_notification_erasing);
+                }
+            }
+        }
+        return getString(R.string.flashrom_notification_running);
     }
 
     private void executeDummyTerminalOp(String opFlag, String fileArg, File workDir) {

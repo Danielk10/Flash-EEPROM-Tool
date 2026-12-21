@@ -287,6 +287,16 @@ public class AssetHelper {
         ok &= linkTool(new File(usrSbin, "pcilmr"), new File(nativeLibDir, "libpcilmr.so"));
         // update-pciids is a bash script in assets, no symlink needed from jniLibs
         ok &= linkTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
+        // ch341eeprom solo está empaquetado para arm64-v8a. En armeabi-v7a
+        // (32 bits) todavía no hay soporte: no es un enlace obligatorio.
+        File ch341EepromNative = new File(nativeLibDir, "libch341eeprom.so");
+        if (ch341EepromNative.exists()) {
+            if (!linkTool(new File(usrBin, "ch341eeprom"), ch341EepromNative)) {
+                Log.w(TAG, "No se pudo enlazar ch341eeprom (arm64) en runtime");
+            }
+        } else {
+            Log.i(TAG, "ch341eeprom no disponible en esta ABI (solo arm64-v8a por ahora)");
+        }
         // libftdi1-config is a shell script extracted from assets (not ELF), no jniLibs link needed
 
         // Sonames esperados por binarios/nativas: apuntan al nombre Android copiable
@@ -310,6 +320,9 @@ public class AssetHelper {
         ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libusb-1.0.so");
         ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libjaylink.so");
         ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libcrypto.so.3");
+        // flashrom 2.0 actualizado enlaza contra OpenSSL 4 (libcrypto.so.4).
+        // En la variante de 32 bits aún no se empaqueta: solo se enlaza si existe.
+        linkOptionalRuntimeSoname(usrLib, nativeLibDir, "libcrypto.so.4");
         ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libz.so.1");
         ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libconfuse.so");
         ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libc++_shared.so");
@@ -353,6 +366,42 @@ public class AssetHelper {
             Log.e(TAG, "Fallo al enlazar soname runtime: " + runtimeSoname);
         }
         return result;
+    }
+
+    /** Enlaza un soname solo si la librería nativa está presente en esta ABI. */
+    private static boolean linkOptionalRuntimeSoname(File usrLib, File nativeLibDir, String runtimeSoname) {
+        File source = resolveNativeLibrary(nativeLibDir, runtimeSoname);
+        if (source == null) {
+            Log.i(TAG, "Soname opcional no presente en esta ABI: " + runtimeSoname);
+            return true;
+        }
+        return linkTool(new File(usrLib, runtimeSoname), source);
+    }
+
+    /** True si ch341eeprom está disponible en esta instalación (arm64-v8a). */
+    public static boolean isCh341EepromAvailable(Context context) {
+        if (context == null) {
+            return false;
+        }
+        File runtimeBin = new File(context.getFilesDir(), "usr/bin/ch341eeprom");
+        if (runtimeBin.exists()) {
+            return true;
+        }
+        File nativeBin = new File(context.getApplicationInfo().nativeLibraryDir, "libch341eeprom.so");
+        return nativeBin.exists();
+    }
+
+    /** Devuelve el binario ch341eeprom runtime o el fallback de jniLibs, o null. */
+    public static File resolveCh341EepromBinary(Context context) {
+        if (context == null) {
+            return null;
+        }
+        File preferred = new File(context.getFilesDir(), "usr/bin/ch341eeprom");
+        if (preferred.exists()) {
+            return preferred;
+        }
+        File fallback = new File(context.getApplicationInfo().nativeLibraryDir, "libch341eeprom.so");
+        return fallback.exists() ? fallback : null;
     }
 
     private static File resolveNativeLibrary(File nativeLibDir, String runtimeSoname) {

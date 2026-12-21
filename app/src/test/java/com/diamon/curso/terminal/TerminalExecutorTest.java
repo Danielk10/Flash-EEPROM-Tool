@@ -238,6 +238,66 @@ public class TerminalExecutorTest {
     }
 
     @Test
+    public void ch341eepromCommands_andAliases_areDelegated() throws Exception {
+        run("ch341eeprom -s 24c256 -r dump.bin");
+        assertEquals(1, callback.flashromCalls.size());
+        assertEquals("ch341eeprom", callback.flashromCalls.get(0)[0]);
+        assertEquals("-s", callback.flashromCalls.get(0)[1]);
+        assertEquals("24c256", callback.flashromCalls.get(0)[2]);
+        assertEquals(root.getCanonicalFile(), callback.flashromWorkingDirs.get(0).getCanonicalFile());
+
+        run("./ch341eeprom -s 24c256 -w eeprom.bin");
+        assertEquals(2, callback.flashromCalls.size());
+        assertEquals("./ch341eeprom", callback.flashromCalls.get(1)[0]);
+
+        run("ch341eeprom_bin -s 24c64 -V eeprom.bin");
+        assertEquals(3, callback.flashromCalls.size());
+        assertEquals("ch341eeprom_bin", callback.flashromCalls.get(2)[0]);
+
+        String abs = new File(root, "tools/ch341eeprom").getAbsolutePath();
+        run(abs + " -s 24c1024 -e");
+        assertEquals(4, callback.flashromCalls.size());
+        assertEquals(abs, callback.flashromCalls.get(3)[0]);
+        assertEquals(root.getCanonicalFile(), callback.flashromWorkingDirs.get(3).getCanonicalFile());
+    }
+
+    @Test
+    public void isCh341EepromCommand_recognizesPackagedNamesOnly() {
+        assertTrue(TerminalExecutor.isCh341EepromCommand("ch341eeprom"));
+        assertTrue(TerminalExecutor.isCh341EepromCommand("./ch341eeprom"));
+        assertTrue(TerminalExecutor.isCh341EepromCommand("/data/data/com.diamon.curso/files/usr/bin/ch341eeprom"));
+        assertTrue(TerminalExecutor.isCh341EepromCommand("ch341eeprom_bin"));
+        assertTrue(TerminalExecutor.isCh341EepromCommand("libch341eeprom.so"));
+        assertFalse(TerminalExecutor.isCh341EepromCommand("flashrom"));
+        assertFalse(TerminalExecutor.isCh341EepromCommand("ch341eeprom.sh"));
+        assertFalse(TerminalExecutor.isCh341EepromCommand(""));
+        assertFalse(TerminalExecutor.isCh341EepromCommand(null));
+    }
+
+    @Test
+    public void help_documentsCh341eepromInAllLocales() throws Exception {
+        Locale previous = Locale.getDefault();
+        Locale[] locales = {
+                Locale.TRADITIONAL_CHINESE,
+                Locale.SIMPLIFIED_CHINESE,
+                Locale.forLanguageTag("es-ES"),
+                Locale.US
+        };
+        try {
+            for (Locale locale : locales) {
+                Locale.setDefault(locale);
+                String help = run("help");
+                assertTrue("ch341eeprom missing in " + locale, help.contains("ch341eeprom"));
+                assertTrue("24c1024 missing in " + locale, help.contains("24c1024"));
+                assertTrue("arm64-v8a missing in " + locale, help.contains("arm64-v8a"));
+                assertTrue("armeabi-v7a missing in " + locale, help.contains("armeabi-v7a"));
+            }
+        } finally {
+            Locale.setDefault(previous);
+        }
+    }
+
+    @Test
     public void interactiveCommands_areRejectedToAvoidFreezing() throws Exception {
         String vi = run("vi notas.txt");
         assertTrue(vi.toLowerCase(Locale.US).contains("interactive"));

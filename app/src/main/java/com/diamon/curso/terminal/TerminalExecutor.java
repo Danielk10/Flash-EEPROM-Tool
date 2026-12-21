@@ -32,8 +32,9 @@ import java.util.concurrent.Executors;
  * rm, cp, mv, echo, clear, history, help) dentro del espacio de trabajo interno
  * de la aplicación y delega en {@code MainActivity} cualquier comando de
  * flashrom ({@code flashrom ...} o los atajos {@code read}, {@code write},
- * {@code verify}, {@code probe}, {@code erase} y {@code chip}), ya que esos
- * procesos necesitan el FD USB inyectado por JNI y el puente PTY.</p>
+ * {@code verify}, {@code probe}, {@code erase} y {@code chip}) o de
+ * {@code ch341eeprom} (EEPROM I2C 24Cxx), ya que esos procesos necesitan el FD
+ * USB inyectado por JNI y el puente PTY cuando corresponde.</p>
  */
 public class TerminalExecutor {
 
@@ -199,8 +200,12 @@ public class TerminalExecutor {
         if (isSystemShellAvailable() && hasShellOperators(commandLine)
                 && !"echo".equals(cmd) && !"flashrom".equals(cmd)
                 && !"./flashrom".equals(cmd) && !"flashrom_bin".equals(cmd)
-                && !isFlashromShortcut(cmd)) {
+                && !isFlashromShortcut(cmd) && !isCh341EepromCommand(tokens[0])) {
             return runSystemShell(commandLine);
+        }
+        if (isCh341EepromCommand(tokens[0])) {
+            post(() -> callback.onFlashromCommand(tokens, currentDir));
+            return 0;
         }
         switch (cmd) {
             case "clear":
@@ -260,6 +265,20 @@ public class TerminalExecutor {
         return "read".equals(cmd) || "write".equals(cmd) || "verify".equals(cmd)
                 || "erase".equals(cmd) || "probe".equals(cmd) || "chip".equals(cmd)
                 || "programmer".equals(cmd);
+    }
+
+    /**
+     * Reconoce el binario nativo ch341eeprom por su nombre o ruta, incluyendo
+     * los alias empaquetados en jniLibs ({@code ch341eeprom_bin},
+     * {@code libch341eeprom.so}).
+     */
+    public static boolean isCh341EepromCommand(String token) {
+        if (token == null || token.trim().isEmpty()) {
+            return false;
+        }
+        String base = new File(token).getName().toLowerCase(Locale.US);
+        return "ch341eeprom".equals(base) || "ch341eeprom_bin".equals(base)
+                || "libch341eeprom.so".equals(base);
     }
 
     private boolean isSystemShellAvailable() {
@@ -1240,6 +1259,15 @@ public class TerminalExecutor {
                         + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
                         + "  flashrom -p <prog> -l layout.txt -x     (extraer regiones)\n"
                         + "  También: --ifd, --fmap-file <f> y --read-repeated=3 <file>\n\n"
+                        + "CH341EEPROM 指令（24Cxx I2C EEPROM，僅 arm64-v8a）：\n"
+                        + "  ch341eeprom -h                          顯示說明與支援的晶片\n"
+                        + "  ch341eeprom -s <型號> -r|-w|-V|-e <檔案>\n"
+                        + "                                  讀取、寫入、驗證或抹除 24C EEPROM\n"
+                        + "  型號：24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
+                        + "        24c128, 24c256, 24c512, 24c1024\n"
+                        + "  其他參數：-v（詳細輸出）、-d（除錯）、-p low|fast|high（速度）、\n"
+                        + "            -c <0-7>（晶片選擇腳）\n"
+                        + "  注意：ch341eeprom 僅封裝於 arm64-v8a；armeabi-v7a（32 位元）尚未支援。\n\n"
                         + "其他原生指令：\n"
                         + "  也可使用 Android shell 工具（grep、wc、sha256sum…）\n"
                         + "  以及管線與重定向（|、>、;、&&）。\n"
@@ -1252,6 +1280,8 @@ public class TerminalExecutor {
                         + "  read dump1.bin\n"
                         + "  flashrom -p ch341a_spi -r dump2.bin\n"
                         + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
+                        + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
+                        + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
                         + "  write dump1.bin\n"
                         + "  echo \"hello\" > notes.txt\n"
                         + "  help\n"
@@ -1294,6 +1324,15 @@ public class TerminalExecutor {
                     + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
                     + "  flashrom -p <prog> -l layout.txt -x     (提取分区)\n"
                     + "  也支持：--ifd、--fmap-file <f> 和 --read-repeated=3 <file>\n\n"
+                    + "CH341EEPROM 命令（24Cxx I2C EEPROM，仅 arm64-v8a）：\n"
+                    + "  ch341eeprom -h                  显示帮助与支持的芯片\n"
+                    + "  ch341eeprom -s <型号> -r|-w|-V|-e <文件>\n"
+                    + "                                  读取、写入、校验或擦除 24C EEPROM\n"
+                    + "  型号：24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
+                    + "        24c128, 24c256, 24c512, 24c1024\n"
+                    + "  其他参数：-v（详细输出）、-d（调试）、-p low|fast|high（速度）、\n"
+                    + "            -c <0-7>（片选）\n"
+                    + "  注意：ch341eeprom 仅在 arm64-v8a 中打包；armeabi-v7a（32 位）暂不支持。\n\n"
                     + "其他原生命令：\n"
                     + "  也可使用 Android shell 工具（grep、wc、sha256sum…）\n"
                     + "  以及管道与重定向（|、>、;、&&）。\n"
@@ -1306,6 +1345,8 @@ public class TerminalExecutor {
                     + "  read dump1.bin\n"
                     + "  flashrom -p ch341a_spi -r dump2.bin\n"
                     + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
+                    + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
+                    + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
                     + "  write dump1.bin\n"
                     + "  echo \"hello\" > notes.txt\n"
                     + "  help\n"
@@ -1350,6 +1391,16 @@ public class TerminalExecutor {
                     + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
                     + "  flashrom -p <prog> -l layout.txt -x     (extraer regiones)\n"
                     + "  También: --ifd, --fmap-file <f> y --read-repeated=3 <file>\n\n"
+                    + "COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, solo arm64-v8a):\n"
+                    + "  ch341eeprom -h                  Mostrar ayuda y chips soportados\n"
+                    + "  ch341eeprom -s <modelo> -r|-w|-V|-e <archivo>\n"
+                    + "                                  Leer, escribir, verificar o borrar una EEPROM 24C\n"
+                    + "  Modelos: 24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
+                    + "           24c128, 24c256, 24c512, 24c1024\n"
+                    + "  Otras opciones: -v (detallado), -d (depuración), -p low|fast|high (velocidad),\n"
+                    + "                  -c <0-7> (chip select)\n"
+                    + "  Nota: ch341eeprom solo se empaqueta para arm64-v8a; armeabi-v7a (32 bits)\n"
+                    + "  aún no está soportado.\n\n"
                     + "OTROS COMANDOS NATIVOS:\n"
                     + "  También funcionan las herramientas del shell de Android (grep, wc,\n"
                     + "  sha256sum...) y las tuberías/redirecciones (|, >, ;, &&).\n"
@@ -1362,6 +1413,8 @@ public class TerminalExecutor {
                     + "  read dump1.bin\n"
                     + "  flashrom -p ch341a_spi -r dump2.bin\n"
                     + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
+                    + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
+                    + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
                     + "  write dump1.bin\n"
                     + "  echo \"hola\" > notas.txt\n"
                     + "  help\n"
@@ -1404,6 +1457,16 @@ public class TerminalExecutor {
                 + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
                 + "  flashrom -p <prog> -l layout.txt -x     (extract regions)\n"
                 + "  Also: --ifd, --fmap-file <f> and --read-repeated=3 <file>\n\n"
+                + "CH341EEPROM COMMANDS (24Cxx I2C EEPROM, arm64-v8a only):\n"
+                + "  ch341eeprom -h                  Show help and supported chips\n"
+                + "  ch341eeprom -s <model> -r|-w|-V|-e <file>\n"
+                + "                                  Read, write, verify or erase a 24C EEPROM\n"
+                + "  Models: 24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
+                + "          24c128, 24c256, 24c512, 24c1024\n"
+                + "  Other flags: -v (verbose), -d (debug), -p low|fast|high (speed),\n"
+                + "               -c <0-7> (chip select)\n"
+                + "  Note: ch341eeprom is packaged for arm64-v8a only; armeabi-v7a (32-bit)\n"
+                + "  is not supported yet.\n\n"
                 + "OTHER NATIVE COMMANDS:\n"
                 + "  Android shell tools (grep, wc, sha256sum...) and pipes/redirection\n"
                 + "  (|, >, ;, &&) are also available.\n"
@@ -1416,6 +1479,8 @@ public class TerminalExecutor {
                 + "  read dump1.bin\n"
                 + "  flashrom -p ch341a_spi -r dump2.bin\n"
                 + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
+                + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
+                + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
                 + "  write dump1.bin\n"
                 + "  echo \"hello\" > notes.txt\n"
                 + "  help\n"

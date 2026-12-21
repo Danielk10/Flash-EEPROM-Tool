@@ -82,7 +82,7 @@ def run_patch():
 
         for i, line in enumerate(lines):
             if '#include <stdio.h>' in line or '#include <string.h>' in line:
-                lines.insert(i + 1, '#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\n#include <errno.h>\n#include <string.h>\n')
+                lines.insert(i + 1, '#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\n#include <errno.h>\n#include <string.h>\nunsigned char g_android_usb_fd_desc[18];\nint g_android_usb_fd_desc_valid = 0;\n')
                 break
 
         for i, line in enumerate(lines):
@@ -101,6 +101,8 @@ def run_patch():
                             '\t\t\tssize_t res = read(fd, buf, 18);\n',
                             '\t\t\tif (res == 18) {\n',
                             '\t\t\t\tmemcpy(cached_desc, buf, 18);\n',
+                            '\t\t\t\tmemcpy(g_android_usb_fd_desc, buf, 18);\n',
+                            '\t\t\t\tg_android_usb_fd_desc_valid = 1;\n',
                             '\t\t\t\thas_cached_desc = 1;\n',
                             '\t\t\t} else {\n',
                             '\t\t\t\tfprintf(stderr, "FALLO! (res=%ld, errno=%d: %s)\\n", (long)res, errno, strerror(errno));\n',
@@ -181,6 +183,52 @@ def run_patch():
             f.writelines(lines)
 
     # ----------------------------------------
+    # B2) PARCHE PARA SYNC.C (Control transfers emulados sin tocar el socket)
+    # ----------------------------------------
+    sync_path = 'sync.c'
+    if os.path.exists(sync_path):
+        print("Parcheando sync.c...")
+        with open(sync_path, 'r') as f:
+            content = f.read()
+        if 'g_android_usb_fd_desc' not in content:
+            anchor = '#include <string.h>'
+            insert = (
+                '\n#include <stdlib.h>\n#include <string.h>\n'
+                'extern unsigned char g_android_usb_fd_desc[18];\n'
+                'extern int g_android_usb_fd_desc_valid;\n'
+            )
+            if anchor in content:
+                content = content.replace(anchor, anchor + insert, 1)
+        if 'getenv("ANDROID_USB_FD")' not in content:
+            control_early = (
+                '\tif (getenv("ANDROID_USB_FD")) {\n'
+                '\t\tif (bmRequestType == 0x80 && bRequest == LIBUSB_REQUEST_GET_DESCRIPTOR &&\n'
+                '\t\t    ((wValue >> 8) == LIBUSB_DT_DEVICE) && data) {\n'
+                '\t\t\tuint16_t n = wLength < 18 ? wLength : 18;\n'
+                '\t\t\tif (g_android_usb_fd_desc_valid)\n'
+                '\t\t\t\tmemcpy(data, g_android_usb_fd_desc, n);\n'
+                '\t\t\telse\n'
+                '\t\t\t\tmemset(data, 0, n);\n'
+                '\t\t\treturn (int)n;\n'
+                '\t\t}\n'
+                '\t\tif ((bmRequestType & LIBUSB_ENDPOINT_IN) && data && wLength)\n'
+                '\t\t\tmemset(data, 0, wLength);\n'
+                '\t\treturn (int)wLength;\n'
+                '\t}\n'
+            )
+            lines = content.splitlines(True)
+            for i, line in enumerate(lines):
+                if 'int API_EXPORTED libusb_control_transfer(' in line:
+                    for j in range(i, i + 25):
+                        if 'assert(dev_handle);' in lines[j]:
+                            lines.insert(j + 1, control_early)
+                            break
+                    break
+            content = ''.join(lines)
+        with open(sync_path, 'w') as f:
+            f.write(content)
+
+    # ----------------------------------------
     # C) PARCHE PARA LINUX_USBFS.C (Bypass ioctls y descriptor caching en emulación)
     # ----------------------------------------
     linux_usbfs_path = 'os/linux_usbfs.c'
@@ -252,107 +300,305 @@ def run_patch():
             f.writelines(lines)
 
     # ----------------------------------------
-    # D) PARCHE PARA IO.C (Interceptación diferida con logs debug y stdio.h)
+    # D) PARCHE PARA IO.C (I/O emulada: IN diferidas y OUT directas)
     # ----------------------------------------
     io_path = 'io.c'
     if os.path.exists(io_path):
         print("Parcheando io.c...")
         with open(io_path, 'r') as f:
-            lines = f.readlines()
+            content = f.read()
 
-        for i, line in enumerate(lines):
-            if '#include "libusbi.h"' in line:
-                lines.insert(i + 1, '#include <unistd.h>\n#include <stdio.h>\n#include <errno.h>\n#include <string.h>\nstatic struct libusb_transfer *pending_transfers[256];\nstatic int pending_count = 0;\n')
-                break
+        helpers = r'''
+/* MOCK_ANDROID_USB_HELPERS */
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <string.h>
+#include <stdint.h>
+#include <poll.h>
+#include <sys/time.h>
 
-        for i, line in enumerate(lines):
-            if 'int API_EXPORTED libusb_submit_transfer' in line:
-                for j in range(i, i + 10):
-                    if '{' in lines[j]:
-                        lines[j+1:j+1] = [
-                            '\n\tchar *env_fd = getenv("ANDROID_USB_FD");\n',
-                            '\tif (env_fd) {\n',
-                            '\t\tint fd = atoi(env_fd);\n',
-                            '\t\ttransfer->actual_length = transfer->length;\n',
-                            '\t\ttransfer->status = LIBUSB_TRANSFER_COMPLETED;\n',
-                            '\t\tif ((transfer->endpoint & 0x80) == 0x80) {\n',
-                            '\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] Bulk IN: esperando respuesta [4B longitud LE][datos] del FD %d...\\n", fd);\n',
-                            '\t\t\tuint32_t resp_len = 0;\n',
-                            '\t\t\tint total_read = 0;\n',
-                            '\t\t\twhile (total_read < 4) {\n',
-                            '\t\t\t\tint r = read(fd, ((unsigned char *)&resp_len) + total_read, 4 - total_read);\n',
-                            '\t\t\t\tif (r <= 0) {\n',
-                            '\t\t\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] fallo leyendo prefijo del FD %d: %s\\n", fd, strerror(errno));\n',
-                            '\t\t\t\t\ttransfer->status = LIBUSB_TRANSFER_ERROR;\n',
-                            '\t\t\t\t\tbreak;\n',
-                            '\t\t\t\t}\n',
-                            '\t\t\t\ttotal_read += r;\n',
-                            '\t\t\t}\n',
-                            '\t\t\tif (resp_len > (uint32_t)transfer->length) resp_len = (uint32_t)transfer->length;\n',
-                            '\t\t\ttotal_read = 0;\n',
-                            '\t\t\twhile (transfer->status == LIBUSB_TRANSFER_COMPLETED && total_read < (int)resp_len) {\n',
-                            '\t\t\t\tint r = read(fd, transfer->buffer + total_read, resp_len - total_read);\n',
-                            '\t\t\t\tif (r <= 0) {\n',
-                            '\t\t\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] fallo leyendo datos del FD %d: %s\\n", fd, strerror(errno));\n',
-                            '\t\t\t\t\ttransfer->status = LIBUSB_TRANSFER_ERROR;\n',
-                            '\t\t\t\t\tbreak;\n',
-                            '\t\t\t\t}\n',
-                            '\t\t\t\ttotal_read += r;\n',
-                            '\t\t\t}\n',
-                            '\t\t\tif (transfer->status == LIBUSB_TRANSFER_ERROR) total_read = 0;\n',
-                            '\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] Respuesta IN: %d bytes del FD %d\\n", total_read, fd);\n',
-                            '\t\t\ttransfer->actual_length = total_read;\n',
-                            '\t\t} else {\n',
-                            '\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] Escribiendo %d bytes al FD %d...\\n", transfer->length, fd);\n',
-                            '\t\t\tuint32_t len = transfer->length;\n',
-                            '\t\t\twrite(fd, &len, 4);\n',
-                            '\t\t\tint total_written = 0;\n',
-                            '\t\t\twhile (total_written < transfer->length) {\n',
-                            '\t\t\t\tint w = write(fd, transfer->buffer + total_written, transfer->length - total_written);\n',
-                            '\t\t\t\tif (w <= 0) {\n',
-                            '\t\t\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] fallo al escribir al FD %d: %s\\n", fd, strerror(errno));\n',
-                            '\t\t\t\t\ttransfer->status = LIBUSB_TRANSFER_ERROR;\n',
-                            '\t\t\t\t\tbreak;\n',
-                            '\t\t\t\t}\n',
-                            '\t\t\t\ttotal_written += w;\n',
-                            '\t\t\t}\n',
-                            '\t\t\tfprintf(stderr, "[LIBUSB-DEBUG] Escritos %d bytes al FD %d\\n", total_written, fd);\n',
-                            '\t\t\ttransfer->actual_length = total_written;\n',
-                            '\t\t}\n',
-                            '\t\tif (pending_count < 256) {\n',
-                            '\t\t\tpending_transfers[pending_count++] = transfer;\n',
-                            '\t\t}\n',
-                            '\t\treturn 0;\n',
-                            '\t}\n'
-                        ]
-                        break
-                break
+extern unsigned char g_android_usb_fd_desc[18];
+extern int g_android_usb_fd_desc_valid;
 
-        for i, line in enumerate(lines):
-            if 'int API_EXPORTED libusb_handle_events_timeout_completed' in line:
-                for j in range(i, i + 10):
-                    if '{' in lines[j]:
-                        lines[j+1:j+1] = [
-                            '\n\tif (getenv("ANDROID_USB_FD")) {\n',
-                            '\t\tint count = pending_count;\n',
-                            '\t\tpending_count = 0;\n',
-                            '\t\tfor (int k = 0; k < count; k++) {\n',
-                            '\t\t\tstruct libusb_transfer *t = pending_transfers[k];\n',
-                            '\t\t\tif (t->callback) {\n',
-                            '\t\t\t\tt->callback(t);\n',
-                            '\t\t\t}\n',
-                            '\t\t}\n',
-                            '\t\tif (completed) {\n',
-                            '\t\t\t*completed = 1;\n',
-                            '\t\t}\n',
-                            '\t\treturn 0;\n',
-                            '\t}\n'
-                        ]
-                        break
-                break
+#define MOCK_USB_QUEUE_MAX 256
+static struct libusb_transfer *mock_done_queue[MOCK_USB_QUEUE_MAX];
+static int mock_done_count = 0;
+static struct libusb_transfer *mock_in_queue[MOCK_USB_QUEUE_MAX];
+static long long mock_in_deadline[MOCK_USB_QUEUE_MAX];
+static int mock_in_count = 0;
+
+static long long mock_now_ms(void)
+{
+	struct timeval tv;
+	if (gettimeofday(&tv, NULL) != 0)
+		return 0;
+	return (long long)tv.tv_sec * 1000LL + (long long)(tv.tv_usec / 1000L);
+}
+
+static int mock_write_all(int fd, const void *buf, size_t len)
+{
+	const unsigned char *p = (const unsigned char *)buf;
+	size_t total = 0;
+	while (total < len) {
+		ssize_t w = write(fd, p + total, len - total);
+		if (w < 0 && errno == EINTR)
+			continue;
+		if (w <= 0)
+			return 0;
+		total += (size_t)w;
+	}
+	return 1;
+}
+
+static int mock_read_exact_poll(int fd, void *buf, size_t len, int timeout_ms)
+{
+	unsigned char *p = (unsigned char *)buf;
+	size_t total = 0;
+	long long start = mock_now_ms();
+	long long limit = timeout_ms > 0 ? timeout_ms : 1;
+
+	while (total < len) {
+		long long remain = limit - (mock_now_ms() - start);
+		struct pollfd pfd;
+		int pr;
+		ssize_t r;
+		if (remain < 0)
+			remain = 0;
+		pfd.fd = fd;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		pr = poll(&pfd, 1, (int)remain);
+		if (pr < 0 && errno == EINTR)
+			continue;
+		if (pr <= 0)
+			return 0;
+		if (!(pfd.revents & (POLLIN | POLLHUP | POLLERR)))
+			return 0;
+		r = read(fd, p + total, len - total);
+		if (r < 0 && errno == EINTR)
+			continue;
+		if (r <= 0)
+			return 0;
+		total += (size_t)r;
+	}
+	return 1;
+}
+
+static void mock_queue_done(struct libusb_transfer *transfer)
+{
+	if (mock_done_count < MOCK_USB_QUEUE_MAX)
+		mock_done_queue[mock_done_count++] = transfer;
+}
+
+static void mock_flush_done(void)
+{
+	struct libusb_transfer *local[MOCK_USB_QUEUE_MAX];
+	int count = mock_done_count;
+	int k;
+	if (count > MOCK_USB_QUEUE_MAX)
+		count = MOCK_USB_QUEUE_MAX;
+	for (k = 0; k < count; k++)
+		local[k] = mock_done_queue[k];
+	mock_done_count = 0;
+	for (k = 0; k < count; k++) {
+		if (local[k] && local[k]->callback)
+			local[k]->callback(local[k]);
+	}
+}
+
+static void mock_drop_in_head(void)
+{
+	int k;
+	if (mock_in_count <= 0)
+		return;
+	for (k = 1; k < mock_in_count; k++) {
+		mock_in_queue[k - 1] = mock_in_queue[k];
+		mock_in_deadline[k - 1] = mock_in_deadline[k];
+	}
+	mock_in_count--;
+}
+
+static void mock_process_in(int fd, int wait_ms)
+{
+	while (mock_in_count > 0) {
+		struct libusb_transfer *t = mock_in_queue[0];
+		long long now = mock_now_ms();
+		struct pollfd pfd;
+		int pr;
+		unsigned char lenbuf[4];
+		uint32_t resp_len;
+		uint32_t capacity;
+		uint32_t take;
+		uint32_t got = 0;
+		uint32_t rest;
+		int ok = 1;
+
+		if (mock_in_deadline[0] > 0 && now >= mock_in_deadline[0]) {
+			t->status = LIBUSB_TRANSFER_TIMED_OUT;
+			t->actual_length = 0;
+			mock_drop_in_head();
+			mock_queue_done(t);
+			wait_ms = 0;
+			continue;
+		}
+		pfd.fd = fd;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		pr = poll(&pfd, 1, wait_ms);
+		if (pr < 0 && errno == EINTR)
+			continue;
+		if (pr <= 0)
+			break;
+		if (!(pfd.revents & (POLLIN | POLLHUP | POLLERR)))
+			break;
+		if (!mock_read_exact_poll(fd, lenbuf, 4, 1000)) {
+			t->status = LIBUSB_TRANSFER_ERROR;
+			t->actual_length = 0;
+			mock_drop_in_head();
+			mock_queue_done(t);
+			break;
+		}
+		resp_len = (uint32_t)lenbuf[0] | ((uint32_t)lenbuf[1] << 8) |
+			   ((uint32_t)lenbuf[2] << 16) | ((uint32_t)lenbuf[3] << 24);
+		capacity = t->length > 0 ? (uint32_t)t->length : 0;
+		take = resp_len < capacity ? resp_len : capacity;
+		if (take > 0) {
+			if (mock_read_exact_poll(fd, t->buffer, take, 1000))
+				got = take;
+			else
+				ok = 0;
+		}
+		rest = resp_len - take;
+		while (rest > 0) {
+			unsigned char discard[256];
+			uint32_t chunk = rest < (uint32_t)sizeof(discard) ? rest : (uint32_t)sizeof(discard);
+			if (!mock_read_exact_poll(fd, discard, chunk, 1000)) {
+				ok = 0;
+				break;
+			}
+			rest -= chunk;
+		}
+		t->actual_length = ok ? (int)got : 0;
+		t->status = ok ? LIBUSB_TRANSFER_COMPLETED : LIBUSB_TRANSFER_ERROR;
+		mock_drop_in_head();
+		mock_queue_done(t);
+		wait_ms = 0;
+	}
+}
+'''
+        if 'MOCK_ANDROID_USB_HELPERS' not in content:
+            content = content.replace('#include "libusbi.h"\n', '#include "libusbi.h"\n' + helpers, 1)
+
+        submit_early = r'''
+	/* MOCK_ANDROID_USB_SUBMIT */
+	char *env_fd = getenv("ANDROID_USB_FD");
+	if (env_fd) {
+		int fd = atoi(env_fd);
+		if (transfer->type == LIBUSB_TRANSFER_TYPE_CONTROL) {
+			if (transfer->buffer && transfer->length >= LIBUSB_CONTROL_SETUP_SIZE) {
+				unsigned char bmRequestType = transfer->buffer[0];
+				unsigned char bRequest = transfer->buffer[1];
+				uint16_t wValue = (uint16_t)(transfer->buffer[2] | (transfer->buffer[3] << 8));
+				uint16_t wLength = (uint16_t)(transfer->buffer[6] | (transfer->buffer[7] << 8));
+				int data_len = wLength;
+				if (transfer->length - LIBUSB_CONTROL_SETUP_SIZE < data_len)
+					data_len = transfer->length - LIBUSB_CONTROL_SETUP_SIZE;
+				if (data_len < 0)
+					data_len = 0;
+				if (bmRequestType & LIBUSB_ENDPOINT_IN) {
+					unsigned char *data = transfer->buffer + LIBUSB_CONTROL_SETUP_SIZE;
+					if (data_len > 0)
+						memset(data, 0, (size_t)data_len);
+					if (bmRequestType == 0x80 && bRequest == LIBUSB_REQUEST_GET_DESCRIPTOR &&
+					    ((wValue >> 8) == LIBUSB_DT_DEVICE) && data_len > 0 &&
+					    g_android_usb_fd_desc_valid) {
+						int copy_len = data_len < 18 ? data_len : 18;
+						memcpy(data, g_android_usb_fd_desc, (size_t)copy_len);
+					}
+				}
+				transfer->actual_length = data_len;
+				transfer->status = LIBUSB_TRANSFER_COMPLETED;
+				mock_queue_done(transfer);
+				return 0;
+			}
+		}
+		if ((transfer->endpoint & 0x80) == 0x80) {
+			/* Bulk/Interrupt IN: se difiere hasta que el emulador responda. */
+			transfer->actual_length = 0;
+			transfer->status = LIBUSB_TRANSFER_COMPLETED;
+			if (mock_in_count < MOCK_USB_QUEUE_MAX) {
+				mock_in_queue[mock_in_count] = transfer;
+				mock_in_deadline[mock_in_count] = transfer->timeout > 0 ?
+					mock_now_ms() + (long long)transfer->timeout : 0;
+				mock_in_count++;
+			} else {
+				transfer->status = LIBUSB_TRANSFER_ERROR;
+				mock_queue_done(transfer);
+			}
+			return 0;
+		} else {
+			/* Bulk/Interrupt OUT: se escribe de inmediato al emulador. */
+			int ok = 1;
+			uint32_t len = (uint32_t)transfer->length;
+			if (!mock_write_all(fd, &len, 4))
+				ok = 0;
+			if (ok && transfer->length > 0 &&
+			    !mock_write_all(fd, transfer->buffer, (size_t)transfer->length))
+				ok = 0;
+			transfer->actual_length = ok ? transfer->length : 0;
+			transfer->status = ok ? LIBUSB_TRANSFER_COMPLETED : LIBUSB_TRANSFER_ERROR;
+			mock_queue_done(transfer);
+			return 0;
+		}
+	}
+'''
+        if 'MOCK_ANDROID_USB_SUBMIT' not in content:
+            lines = content.splitlines(True)
+            for i, line in enumerate(lines):
+                if 'int API_EXPORTED libusb_submit_transfer' in line:
+                    for j in range(i, i + 10):
+                        if lines[j].strip() == '{':
+                            lines.insert(j + 1, submit_early)
+                            break
+                    break
+            content = ''.join(lines)
+
+        events_early = r'''
+	/* MOCK_ANDROID_USB_EVENTS */
+	char *env_fd = getenv("ANDROID_USB_FD");
+	if (env_fd) {
+		int fd = atoi(env_fd);
+		int wait_ms = 50;
+		if (tv) {
+			long long ms = (long long)tv->tv_sec * 1000LL + (long long)tv->tv_usec / 1000LL;
+			if (ms == 0 && (tv->tv_sec > 0 || tv->tv_usec > 0))
+				ms = 1;
+			if (ms < 0)
+				ms = 0;
+			if (ms < wait_ms)
+				wait_ms = (int)ms;
+		}
+		mock_flush_done();
+		mock_process_in(fd, wait_ms);
+		mock_flush_done();
+		return 0;
+	}
+'''
+        if 'MOCK_ANDROID_USB_EVENTS' not in content:
+            lines = content.splitlines(True)
+            for i, line in enumerate(lines):
+                if 'int API_EXPORTED libusb_handle_events_timeout_completed' in line:
+                    for j in range(i, i + 10):
+                        if lines[j].strip() == '{':
+                            lines.insert(j + 1, events_early)
+                            break
+                    break
+            content = ''.join(lines)
 
         with open(io_path, 'w') as f:
-            f.writelines(lines)
+            f.write(content)
 
 if __name__ == "__main__":
     run_patch()

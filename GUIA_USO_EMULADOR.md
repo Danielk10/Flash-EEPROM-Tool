@@ -1,8 +1,8 @@
-# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.35
+# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.36
 
-Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.35** (versionCode 121).
+Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.36** (versionCode 122).
 
-El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, o **Macronix MX25L128** de 16 MB con `--mx25l128`) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H**.
+El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, o **Macronix MX25L128** de 16 MB con `--mx25l128`) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H** y una **EEPROM I2C 24Cxx** virtual (24C01 a 24C1024, por defecto 24C1024) para validar **`ch341eeprom`**.
 
 ---
 
@@ -176,6 +176,14 @@ Para validar las operaciones avanzadas con archivo de layout y múltiples region
 
 La salida correcta termina con cuatro `✅ [ÉXITO]` y `=== FIN: OPERACIONES MULTIARCHIVO VALIDADAS ===`.
 
+Para validar **`ch341eeprom`** contra la EEPROM I2C virtual en los 11 chips 24Cxx (escritura, verificación correcta y fallida, lectura y borrado):
+
+```bash
+CH341EEPROM_BIN=/tmp/opencode/ch341eeprom_local ./test_ch341eeprom.sh
+```
+
+La salida correcta termina con `=== ✅ ch341eeprom: TODOS LOS CHIPS 24Cxx VALIDADOS ===`.
+
 ### A. Emulación de CH341A (Modo USB Directo)
 El controlador de CH341A se comunica mediante transferencias USB. Nuestro `libusb` intercepta el socket UNIX generado por el emulador y simula los endpoints USB.
 
@@ -302,6 +310,29 @@ Salida correcta:
 ✅ Escritura: 16 MB programados y VERIFIED.
 === TODO OK: issue #101 reproducible con el emulador ===
 ```
+
+### G. Emulación de EEPROM I2C 24Cxx (`ch341eeprom`)
+
+El servidor CH341A atiende tanto las transferencias SPI de `flashrom` como las tramas I2C de **`ch341eeprom`** (mismo VID/PID `1a86:5512`). Cada ranura de 32 bytes enviada por `ch341eeprom` se alinea tras los comandos `UIO_STM_END` / `I2C_STM_END`, ignorando el relleno de pila no inicializado. La EEPROM virtual soporta los modelos `24c01` a `24c1024` (incluido el direccionamiento de 2 bytes y el bit A16 de 24C32 en adelante).
+
+Opciones específicas:
+
+* `--eeprom-size <24cxx|bytes>`: tamaño/modelo de la EEPROM (por defecto `24c1024`, 131072 bytes).
+* `--eeprom-file <archivo>`: precarga el contenido de la EEPROM.
+* `--eeprom-save <archivo>`: guarda la EEPROM al finalizar el emulador.
+* `--flash <archivo>` / `--save <archivo>`: permiten recargar y guardar la flash SPI entre ejecuciones independientes.
+
+```bash
+# Escribir una imagen en una 24C256 y guardar el resultado de la EEPROM:
+./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-save out.bin \
+    /tmp/opencode/ch341eeprom_local -s 24c256 -w imagen.bin
+
+# Leer posteriormente esa misma EEPROM precargada:
+./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-file out.bin \
+    /tmp/opencode/ch341eeprom_local -s 24c256 -r leido.bin
+```
+
+> **Notas:** `ch341eeprom` exige `-s <modelo>` antes de `-r/-w/-V/-e <archivo>` y devuelve código de salida 0 incluso ante errores; por eso `test_ch341eeprom.sh` valida los archivos generados y los mensajes. En la app Android, `ch341eeprom` se empaqueta únicamente para **arm64-v8a** (`armeabi-v7a` de 32 bits aún no está soportado).
 
 ---
 

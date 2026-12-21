@@ -1,6 +1,6 @@
 # Reporte de análisis de dependencias — 32 y 64 bits
 
-Generado por `analizar_dependencias.py` el 2026-12-13.
+Generado por `analizar_dependencias.py` el 2026-12-21.
 
 Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nombre adaptado a Google Play y que cada dependencia `DT_NEEDED` se resuelva dentro de la misma carpeta o la provea Android.
 
@@ -9,7 +9,7 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 | Arquitectura | ABI | Contenido | Estado |
 |---|---|---|---|
 | 32-bit | `armeabi-v7a` | 24 archivos | ✔ Completo |
-| 64-bit | `arm64-v8a` | 24 archivos | ✔ Completo |
+| 64-bit | `arm64-v8a` | 26 archivos | ✔ Completo |
 
 ## 1. 32-bit (`armeabi-v7a`)
 
@@ -178,8 +178,10 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 | Archivo | Detectado | Esperado | OK |
 |---|---|---|---|
 | `libc++_shared.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
+| `libch341eeprom.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
 | `libconfuse.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
 | `libcrypto_3.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
+| `libcrypto_4.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
 | `libflashrom.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
 | `libflashrom_1.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
 | `libflashrom_1_0_0.so` | ELF64 / AArch64 | ELF64 / AArch64 | ✔ |
@@ -207,8 +209,10 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 | Archivo | SONAME | Nombre que resuelve | Coincide |
 |---|---|---|---|
 | `libc++_shared.so` | `libc++_shared.so` | `libc++_shared.so` | ✔ |
+| `libch341eeprom.so` | — | — | — |
 | `libconfuse.so` | `libconfuse.so` | `libconfuse.so` | ✔ |
 | `libcrypto_3.so` | `libcrypto.so.3` | `libcrypto_3.so` | ✔ |
+| `libcrypto_4.so` | `libcrypto.so.4` | `libcrypto_4.so` | ✔ |
 | `libflashrom.so` | `libflashrom.so` | `libflashrom.so` | ✔ |
 | `libflashrom_1.so` | `libflashrom.so` | `libflashrom.so` | ≈ |
 | `libflashrom_1_0_0.so` | `libflashrom.so` | `libflashrom.so` | ≈ |
@@ -238,9 +242,15 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 | `libc++_shared.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libc++_shared.so` | `libm.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libc++_shared.so` | `libdl.so` | Sistema (Android) | ✔ /system/lib64/ |
+| `libch341eeprom.so` | `liblog.so` | Sistema (Android) | ✔ /system/lib64/ |
+| `libch341eeprom.so` | `libusb-1.0.so` | Externa (empaquetada) | ✔ `libusb_1_0.so` |
+| `libch341eeprom.so` | `libdl.so` | Sistema (Android) | ✔ /system/lib64/ |
+| `libch341eeprom.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libconfuse.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libcrypto_3.so` | `libdl.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libcrypto_3.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
+| `libcrypto_4.so` | `libdl.so` | Sistema (Android) | ✔ /system/lib64/ |
+| `libcrypto_4.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
 | `libflashrom.so` | `libpci.so.3` | Externa (empaquetada) | ✔ `libpci_3.so` |
 | `libflashrom.so` | `libusb-1.0.so` | Externa (empaquetada) | ✔ `libusb_1_0.so` |
 | `libflashrom.so` | `libftdi1.so.2` | Externa (empaquetada) | ✔ `libftdi1_2.so` |
@@ -256,7 +266,7 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 | `libflashrom_1_0_0.so` | `libftdi1.so.2` | Externa (empaquetada) | ✔ `libftdi1_2.so` |
 | `libflashrom_1_0_0.so` | `libjaylink.so` | Externa (empaquetada) | ✔ `libjaylink.so` |
 | `libflashrom_1_0_0.so` | `libc.so` | Sistema (Android) | ✔ /system/lib64/ |
-| `libflashrom_bin.so` | `libcrypto.so.3` | Externa (empaquetada) | ✔ `libcrypto_3.so` |
+| `libflashrom_bin.so` | `libcrypto.so.4` | Externa (empaquetada) | ✔ `libcrypto_4.so` |
 | `libflashrom_bin.so` | `libpci.so.3` | Externa (empaquetada) | ✔ `libpci_3.so` |
 | `libflashrom_bin.so` | `libusb-1.0.so` | Externa (empaquetada) | ✔ `libusb_1_0.so` |
 | `libflashrom_bin.so` | `libftdi1.so.2` | Externa (empaquetada) | ✔ `libftdi1_2.so` |
@@ -333,24 +343,20 @@ Verifica las librerías de `app/src/main/jniLibs/<abi>/`: clase ELF, SONAME, nom
 
 ## 3. Árbol de referencia ARM64 (`fake_root_64_bit` + `libs_64`)
 
-Se analizaron 12 archivos ELF de `fake_root_64_bit/data/data/com.diamon.curso/files/usr`. Las dependencias internas se resuelven dentro de `usr/lib`; las externas deben estar en `libs_64`.
+Se analizaron 24 archivos ELF de `fake_root_64_bit/data/data/com.diamon.curso/files/usr`. Las dependencias internas se resuelven dentro de `usr/lib`; las externas deben estar en `libs_64`.
 
 ### Dependencias externas
 
-| Dependencia | Consumidores | Copia en el repo | Estado |
-|---|---|---|---|
-| `libc++_shared.so` | `lib/libftdipp1.so.2.6.0` | `libs_64/libc++_shared.so` | ✔ igual a Termux |
-| `libconfuse.so` | `bin/ftdi_eeprom` | `libs_64/libconfuse.so` | ✔ igual a Termux |
-| `libcrypto.so.3` | `sbin/flashrom` | `libs_64/libcrypto.so.3` | ✔ igual a Termux |
-| `libz.so.1` | `lib/libpci.so.3.15.0` | `libs_64/libz.so.1` | ✔ igual a Termux |
+No se encontraron dependencias externas.
 
-Dependencias internas: `libftdi1.so.2`, `libjaylink.so`, `libpci.so.3`, `libusb-1.0.so`.
+
+Dependencias internas: `libc++_shared.so`, `libconfuse.so`, `libcrypto.so.4`, `libftdi1.so.2`, `libjaylink.so`, `libpci.so.3`, `libusb-1.0.so`, `libz.so.1`.
 
 Dependencias del sistema Android: `libc.so`, `libdl.so`, `liblog.so`, `libm.so`.
 
 ## 4. Paridad con los binarios de producción
 
-Comparación entre la producción anterior (`0c5dc62`) y la producción nueva empaquetada en `app/src/main/jniLibs/arm64-v8a/`, verificada el 2026-12-13. La producción nueva debe ser igual o superior en cada componente.
+Comparación entre la producción anterior (`0c5dc62`) y la producción nueva empaquetada en `app/src/main/jniLibs/arm64-v8a/`, verificada el 2026-12-21. La producción nueva debe ser igual o superior en cada componente.
 
 | Componente | Producción anterior (`0c5dc62`) | Producción nueva (`arm64-v8a`) | Resultado |
 |---|---|---|---|
