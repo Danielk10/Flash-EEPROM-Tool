@@ -1,13 +1,13 @@
 <div align="center">
 
-# Flash SPI Tool v1.9.36
+# Flash SPI Tool v1.9.37
 
 ### Herramienta profesional para lectura, flasheo y recuperación de memorias Flash SPI, LPC/FWH y EEPROM vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v1.9.36%20(Build%20122)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.36)
+[![Release](https://img.shields.io/badge/Release-v1.9.37%20(Build%20123)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.37)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.36)
+[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.37)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--rc1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
@@ -38,9 +38,9 @@ Diseñada tanto para ingenieros de hardware y laboratorios de reparación técni
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v1.9.36`
-> - **Código de Versión (`versionCode`):** `122`
-> - **Novedad principal:** soporte nativo de EEPROM I2C serie 24Cxx (`ch341eeprom`) sobre CH341A en `arm64-v8a` desde la terminal (24C01–24C1024), actualización del motor ARM64 y librerías OpenSSL 4 (`libcrypto.so.4`), emulador I2C 24Cxx con suite `test_ch341eeprom.sh` y localización actualizada en los 5 idiomas.
+> - **Versión de la App:** `v1.9.37`
+> - **Código de Versión (`versionCode`):** `123`
+> - **Novedad principal:** corrección del cierre inesperado del visor hexadecimal (`HexViewerActivity`) mediante un tema compatible con MaterialComponents. Esta versión mantiene el soporte de EEPROM I2C 24Cxx (`ch341eeprom`, `arm64-v8a`), el motor ARM64 actualizado (OpenSSL 4 / `libcrypto.so.4`), el emulador I2C 24Cxx y la compatibilidad con Android 7.0–17.
 > - **Rango de Compatibilidad:** Android 7.0 Nougat (API 24) hasta Android 17 (API 37)
 > - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). La variante de 64 bits usa alineación de páginas de memoria de 16KB para compatibilidad total con Android 15+.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -341,7 +341,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de Lanzamiento v1.9.36**](./RELEASE_NOTES_v1.9.36.md) | Registro técnico de cambios de la versión 1.9.36 (Build 122): soporte `ch341eeprom` para EEPROM I2C 24Cxx en `arm64-v8a`, integración en la terminal y `FlashromOperationService`, actualización de librerías ARM64 (`libcrypto.so.4`, `flashrom`, `pyftdi1`), emulador I2C 24Cxx y suite automatizada. | Registro de versiones y auditoría de seguridad. |
+| [**Notas de Lanzamiento v1.9.37**](./RELEASE_NOTES_v1.9.37.md) | Registro técnico de cambios de la versión 1.9.37 (Build 123): corrección del visor hexadecimal con tema `Theme.MaterialComponents` para evitar el cierre por `IllegalArgumentException` al inflar `MaterialButton` y diálogos Material. | Registro de versiones y auditoría de seguridad. |
 
 ---
 
