@@ -67,7 +67,7 @@
 
         <activity android:name=".ui.activities.HexViewerActivity"
             android:exported="false"
-            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:theme="@style/Theme.FlashSPITool.HexViewer"
             android:label="@string/str_visor_hexadecim" />
 
         <activity android:name=".ui.activities.ProgrammerSettingsActivity"

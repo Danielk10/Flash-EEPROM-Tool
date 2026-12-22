@@ -22,6 +22,30 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
     </style>
 
+    <!--
+        Tema con ActionBar para el visor hexadecimal. Debe heredar de
+        Theme.MaterialComponents porque el layout usa MaterialButton y la
+        actividad usa MaterialAlertDialogBuilder; con un tema AppCompat el
+        inflado lanza IllegalArgumentException y la actividad se cierra.
+    -->
+    <style name="Theme.FlashSPITool.HexViewer" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryVariant">@color/primary_variant</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/secondary</item>
+        <item name="colorSecondaryVariant">@color/secondary_variant</item>
+        <item name="colorOnSecondary">@color/background_dark</item>
+        <item name="colorSurface">@color/surface_dark</item>
+        <item name="colorOnSurface">@color/white</item>
+        <item name="android:statusBarColor">@color/primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="actionMenuTextColor">@color/white</item>
+        <item name="android:windowBackground">@color/background_dark</item>
+        <item name="android:navigationBarColor">@color/background_dark</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+    </style>
+
     <!-- Título de la barra superior: 22sp como PIC k150 -->
     <style name="TextAppearance.FlashSPITool.ToolbarTitle" parent="TextAppearance.MaterialComponents.Headline6">
         <item name="android:textSize">22sp</item>
