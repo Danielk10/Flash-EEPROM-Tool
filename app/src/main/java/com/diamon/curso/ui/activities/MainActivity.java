@@ -539,15 +539,11 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onProcessStarted() {
                 MainActivity.this.runOnUiThread(() -> {
-                    if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()) {
+                    if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()
+                            && flashromExecutor != null && flashromExecutor.isRunning()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.VISIBLE);
-                        // Mantener el proceso vivo en segundo plano con una notificación
-                        // persistente mientras flashrom lee, escribe o borra el chip.
-                        String note = flashromNotificationText != null
-                                ? flashromNotificationText
-                                : getString(R.string.flashrom_notification_running);
-                        FlashromOperationService.start(MainActivity.this, note);
-                        // Mantener CPU y pantalla activa durante operaciones de flash
+                        // El servicio en primer plano ya se inició antes de lanzar
+                        // el proceso; aquí solo mantenemos CPU y pantalla activas.
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         try {
                             if (operationWakeLock == null) {

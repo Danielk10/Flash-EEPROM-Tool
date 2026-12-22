@@ -62,7 +62,7 @@
 
         <activity android:name=".ui.activities.PolicyActivity"
             android:exported="false"
-            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:theme="@style/Theme.FlashSPITool.ActionBar"
             android:label="@string/str_polticas_de_pri" />
 
         <activity android:name=".ui.activities.HexViewerActivity"
@@ -75,12 +75,12 @@
 
         <activity android:name=".ui.activities.HexDiffActivity"
             android:exported="false"
-            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:theme="@style/Theme.FlashSPITool.ActionBar"
             android:label="@string/str_comparar_hex" />
 
         <activity android:name=".ui.activities.Sha256Activity"
             android:exported="false"
-            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:theme="@style/Theme.FlashSPITool.ActionBar"
             android:label="@string/str_sha256_screen_title" />
 
         <service

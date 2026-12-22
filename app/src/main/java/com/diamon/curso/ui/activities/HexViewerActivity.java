@@ -104,7 +104,11 @@ public class HexViewerActivity extends AppCompatActivity {
             this.raf = new RandomAccessFile(file, "r");
             this.channel = raf.getChannel();
             this.size = channel.size();
-            this.mappedBuffer = channel.map(FileChannel.MapMode.READ_ONLY, 0, size);
+            if (this.size <= 0) {
+                this.mappedBuffer = null;
+            } else {
+                this.mappedBuffer = channel.map(FileChannel.MapMode.READ_ONLY, 0, size);
+            }
         }
 
         @Override
@@ -114,7 +118,7 @@ public class HexViewerActivity extends AppCompatActivity {
 
         @Override
         public int read(long offset, byte[] dest, int destOffset, int length) {
-            if (offset >= size) return 0;
+            if (mappedBuffer == null || offset < 0 || offset >= size || length <= 0) return 0;
             int toRead = (int) Math.min((long) length, size - offset);
             synchronized (mappedBuffer) {
                 mappedBuffer.position((int) offset);
@@ -148,7 +152,7 @@ public class HexViewerActivity extends AppCompatActivity {
 
         @Override
         public int read(long offset, byte[] dest, int destOffset, int length) {
-            if (offset >= data.length) return 0;
+            if (offset < 0 || offset >= data.length || length <= 0) return 0;
             int toRead = (int) Math.min((long) length, data.length - offset);
             System.arraycopy(data, (int) offset, dest, destOffset, toRead);
             return toRead;
@@ -281,17 +285,26 @@ public class HexViewerActivity extends AppCompatActivity {
 
         try {
             if (fileUri != null) {
-                fileName = fileUri.getLastPathSegment();
+                String rawName = fileUri.getLastPathSegment();
+                fileName = (rawName != null && !rawName.trim().isEmpty()) ? rawName : "bios.bin";
                 biosSource = getString(R.string.str_external_file, fileName);
                 byte[] data = readUriToBytes(fileUri);
+                if (data.length == 0) {
+                    tvHexSummary.setText(R.string.str_err_no_data_visualize);
+                    return;
+                }
 
-                File cachedFile = new File(getCacheDir(), "hex_edit_" + (fileName != null ? fileName : "bios.bin"));
+                String safeCacheName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                if (safeCacheName.isEmpty()) {
+                    safeCacheName = "bios.bin";
+                }
+                File cachedFile = new File(getCacheDir(), "hex_edit_" + safeCacheName);
                 try (FileOutputStream fos = new FileOutputStream(cachedFile)) {
                     fos.write(data);
                 }
                 currentLoadedFile = cachedFile;
 
-                if (fileName != null && fileName.toLowerCase(java.util.Locale.US).endsWith(".hex")) {
+                if (fileName.toLowerCase(java.util.Locale.US).endsWith(".hex")) {
                     parseIntelHex(data, biosSource);
                 } else {
                     displayBinary(new ByteArraySource(data), fileName, biosSource);
@@ -299,11 +312,17 @@ public class HexViewerActivity extends AppCompatActivity {
             } else {
                 String trackedFile = getSharedPreferences("flashrom_prefs", MODE_PRIVATE)
                         .getString("last_read_file", "bios.bin");
-                File dataFile = new File(getFilesDir(), trackedFile);
+                if (trackedFile == null || trackedFile.trim().isEmpty()) {
+                    trackedFile = "bios.bin";
+                }
+                File trackedCandidate = new File(trackedFile);
+                File dataFile = trackedCandidate.isAbsolute()
+                        ? trackedCandidate
+                        : new File(getFilesDir(), trackedFile);
                 if (!dataFile.exists()) {
                     dataFile = new File(getFilesDir(), "bios.bin");
                 }
-                if (!dataFile.exists()) {
+                if (!dataFile.exists() || dataFile.length() == 0) {
                     tvHexSummary.setText(R.string.str_err_no_data_visualize);
                     return;
                 }
@@ -1211,7 +1230,8 @@ public class HexViewerActivity extends AppCompatActivity {
 
             // Detección de pulsación in-place en cada celda individual
             holder.tvHex.setOnTouchListener((v, event) -> {
-                if (event.getAction() == MotionEvent.ACTION_UP && byteClickListener != null) {
+                if (event.getAction() == MotionEvent.ACTION_UP && byteClickListener != null
+                        && holder.tvHex.getLayout() != null) {
                     int charPos = holder.tvHex.getOffsetForPosition(event.getX(), event.getY());
                     int byteIdx = Math.min(15, Math.max(0, charPos / 3));
                     if (byteIdx < length) {
@@ -1222,7 +1242,8 @@ public class HexViewerActivity extends AppCompatActivity {
             });
 
             holder.tvAscii.setOnTouchListener((v, event) -> {
-                if (event.getAction() == MotionEvent.ACTION_UP && byteClickListener != null) {
+                if (event.getAction() == MotionEvent.ACTION_UP && byteClickListener != null
+                        && holder.tvAscii.getLayout() != null) {
                     int charPos = holder.tvAscii.getOffsetForPosition(event.getX(), event.getY());
                     if (charPos >= 0 && charPos < length) {
                         byteClickListener.onByteClick(currentAddr + charPos);

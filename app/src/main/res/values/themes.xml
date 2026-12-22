@@ -23,12 +23,13 @@
     </style>
 
     <!--
-        Tema con ActionBar para el visor hexadecimal. Debe heredar de
-        Theme.MaterialComponents porque el layout usa MaterialButton y la
-        actividad usa MaterialAlertDialogBuilder; con un tema AppCompat el
-        inflado lanza IllegalArgumentException y la actividad se cierra.
+        Tema oscuro con ActionBar basado en MaterialComponents para las
+        pantallas secundarias (visor hexadecimal, comparador HEX, verificador
+        SHA-256 y políticas). Las vistas y estilos de botón heredan de
+        Widget.MaterialComponents, por lo que usar un tema AppCompat provoca
+        IllegalArgumentException al inflar el layout.
     -->
-    <style name="Theme.FlashSPITool.HexViewer" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+    <style name="Theme.FlashSPITool.ActionBar" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_variant</item>
         <item name="colorOnPrimary">@color/white</item>
@@ -45,6 +46,8 @@
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
     </style>
+
+    <style name="Theme.FlashSPITool.HexViewer" parent="Theme.FlashSPITool.ActionBar" />
 
     <!-- Título de la barra superior: 22sp como PIC k150 -->
     <style name="TextAppearance.FlashSPITool.ToolbarTitle" parent="TextAppearance.MaterialComponents.Headline6">
