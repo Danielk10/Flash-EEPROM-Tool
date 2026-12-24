@@ -71,11 +71,11 @@ Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidel
 | **Programadores AVR (AVRDUDE 8.3)** | USB Directo (`ANDROID_USB_FD`) / Serie | `16c0:05dc` (USBasp)<br>`1781:0c9f` (USBtinyISP)<br>`03eb:2104` (AVRISP mkII)<br>Arduino ISP / STK500 | Lectura, escritura y verificación separadas de Flash y EEPROM interna (`-D`) en ATmega/ATtiny con `avrdude.conf` emparejado; fusibles bloqueados en modo estándar. |
 | **Placas Espressif (ESP Serial Flasher 2.2.0)** | USB-UART / CDC | `303a:1001`/`0002` (ESP32-S2/S3/C3/C6)<br>Puentes CH340/CP210x/FTDI | Identificación de chip/flash y escritura de segmentos alineados a 4 KiB con validación de solapamientos y límites; sin modificación de eFuses. |
 
-### Cómo programar una EEPROM I2C de la serie 24C
+### Cómo programar una EEPROM I2C de la serie 24C y 24LC1025
 
-En la versión 1.9.38, `ch341eeprom` estaba disponible para el CH341A en ARM64. **La versión 1.9.39** incluye tres herramientas para `arm64-v8a` y `armeabi-v7a`. Usa la terminal integrada y concede permiso USB al programador. Los botones de la pantalla principal siguen usando `flashrom` para memorias SPI.
+Desde **v2.0.0**, las EEPROM I2C **24C01 a 24C1024** y **Microchip 24LC1025** están disponibles tanto desde la **pantalla principal unificada** (Función *Memoria externa* → Familia *EEPROM I2C*) como desde la terminal integrada en `arm64-v8a` y `armeabi-v7a`.
 
-Los 11 perfiles disponibles son **24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512 y 24C1024**. Selecciona el modelo con `-s`. Puedes consultar la lista en la terminal con `ch341eeprom -h`.
+Los 12 perfiles disponibles son **24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512, 24C1024** (`0x50`/`0x51`) y **24LC1025** (`0x50`/`0x54`, requiere Pin 3 `A2 → VCC`). Selecciona el modelo en el selector o con `-s` en la terminal. Puedes consultar la lista en la terminal con `ch341eeprom -h` o `ch347eeprom -h`.
 
 Para probar una **24C256 de 32 768 bytes**, usa el zócalo marcado `24Cxx` y concede el permiso USB en Android. Primero guarda una copia con un nombre nuevo y compruébala contra el chip.
 
@@ -93,44 +93,36 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores permiten usar las 24C en la app
+### Qué programadores y motores incluye v2.0.0
 
-Las EEPROM 24C usan I2C. Para cada programador, la terminal selecciona el controlador mediante el comando que escribes y comprueba el identificador del dispositivo conectado antes de la operación. Puedes usar `-h` sin conectar el programador.
-
-| Programador | Comando de lectura en la terminal | Estado en el código actual |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.0.0 |
 |---|---|---|
-| CH341A (`1a86:5512`) | `ch341eeprom -s 24c256 -r copia341.bin` | [ch341eeprom](https://github.com/command-tab/ch341eeprom) en ambas arquitecturas. |
-| CH347T (`1a86:55db`) | `ch347eeprom -s 24c256 -r copia347.bin` | Experimental. Usa el controlador I2C de [ch347eeprom](https://github.com/minkione/ch347eeprom). |
-| FT232H (`0403:6014`) | `ft232heeprom -s 24c256 -r copiaft.bin` | Experimental. Usa el controlador MPSSE de [IMSProg](https://github.com/bigbigmdm/IMSProg) con `libftdi1`. |
-| CH347F, FT2232H y otros FTDI | Pendiente | Requieren su propia validación de interfaces y protocolo I2C. `ftdi_eeprom` gestiona la configuración interna del FTDI. |
-| Bus Pirate y Arduino Serprog | Pendiente | Los modos actuales de la app y el [firmware Serprog incluido](./serprog_arduino_uno_ch340g.ino) se usan para SPI. |
+| **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
+| **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 -r copia347.bin [--addr 0x50]` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
+| **FT232H / FT2232H / FT4232H** (`0403:6014`, `6010`, `6011`) — I²C AN_113 | `ft232heeprom -s 24c256 -r copiaft.bin [--channel A\|B]` | **Experimental** (MPSSE AN_113 canales A/B; C/D rechazados; `AD1+AD2` puenteados). |
+| **`memtool`** (`25LC`/`95xxx`, `93Cxx` x8/x16, `AT45DB` 256/264 B, `W25N01GV` SPI NAND) | `memtool --list` / `memtool -a ch341a -c 93c46_x16 -r dump.bin` | **Experimental** (compilado ARM32/ARM64 y validado con `test_memtool.py`; `93Cxx` excluido en CH347; escritura NAND bloqueada). |
+| **MiniPro 0.7.4** (`TL866A/CS`, `TL866II+`, `T48`, `T56`, `T76`) | `minipro -k` / `minipro -p AT24C02C -r dump.bin` | **Experimental** (verificado en `emulador_minipro`; catálogos `infoic.xml` y `logicic.xml` con SHA-256; T56/T76 requieren `algorithm.xml` externo). |
+| **AVRDUDE 8.3** (`USBasp`, `USBtinyISP`, `AVRISP mkII`, Arduino ISP) | `avrdude -c usbasp -p m328p -U flash:r:avr.bin:r` | **Experimental** (compilado ARM32/ARM64 + `avrdude.conf` 8.3; separa Flash/EEPROM con `-D` y bloquea fusibles en modo estándar). |
+| **ESP Serial Flasher 2.2.0** (`ESP8266`, `ESP32`, `C3`, `S3`) | `espflasher --validate-map 0x1000:boot.bin` | **Experimental** (compilado ARM32/ARM64, valida alineación 4 KiB/solapamientos/capacidad, sin escritura de eFuses). |
+| **Arduino I²C (CRC-8) y Bus Pirate I²C1** | Sketch [`i2c_eeprom_arduino.ino`](./app/src/main/assets/i2c_eeprom_arduino.ino) / protocolo binario `BBIO1→I2C1→SPI1` | **Simulado / Experimental** (protocolos verificados por pruebas unitarias; pendiente hardware físico). |
 
-**CH347T y FT232H se probaron con memoria simulada. Falta la validación física.** Empieza con una EEPROM de prueba y haz dos lecturas independientes para comparar los datos. Comprueba el perfil en la ficha del chip. Las dos herramientas nuevas usan dirección base `0x50` y el perfil `24c1024` selecciona el segundo banco en `0x51`. Variantes con otra distribución, como la 24LC1025, requieren otro perfil.
+> **Nota sobre soporte experimental:** Los motores nuevos compilados en v2.0.0 cuentan con paridad ARM32/ARM64, alineación ELF de 16 KiB y pruebas locales con emuladores/simuladores. Hasta completarse pruebas con placas físicas variadas, permanecen etiquetados como **Experimentales** en la interfaz.
 
-Los dos comandos experimentales aceptan `-s MODELO` seguido de `-r archivo`, `-V archivo`, `-w archivo` o `-e`. La lectura requiere un nombre nuevo. La escritura y la comparación exigen el tamaño exacto. La escritura y el borrado releen el chip completo y devuelven error si hay diferencias. Las opciones adicionales de `ch341eeprom` como `-p` y `-c` son exclusivas del CH341A.
+### Recompilar los motores nativos en Android
 
-### Recompilar las herramientas EEPROM en Android
+Los binarios, catálogos, cabeceras y licencias de ambas arquitecturas (`armeabi-v7a` y `arm64-v8a`) ya se incluyen en el repositorio. Si solo vas a generar la aplicación, ejecuta `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK instalado por `setup-sdk.sh`.
 
-Los binarios, cabeceras y licencias ya se incluyen en el repositorio. Si solo vas a generar la aplicación, puedes ejecutar directamente `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK y la firma de tu copia.
-
-Para regenerar las dos arquitecturas desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf` y `python3`. Ajusta la ruta al NDK instalado por `setup-sdk.sh`.
+Para regenerar todos los motores nativos v2.0.0 desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf`, `flex`, `bison`, `cmake`, `ninja` y `python3`:
 
 ```bash
 export ANDROID_NDK_HOME=/tmp/android-sdk/ndk/30.0.14904198
-# Opcional para regenerar la libusb ARMv7 parcheada que ya trae el repositorio.
+# Opcional para regenerar la libusb ARMv7 parcheada:
 bash build_libusb_custom.sh --ndk-armv7
-bash build_eeprom_android.sh
+# Recompilar todos los motores v2.0.0 (catálogos C, eeprom24, memtool, avrdude 8.3, espflasher 2.2.0):
+bash build_all_engines_android.sh
 ```
 
-El script comprueba el SHA-256 de las fuentes, enlaza contra `libusb_1_0.so` de cada ABI en `jniLibs` y usa `libftdi1_2.so` para FT232H. Actualiza `fake_root_32_bit`, `fake_root_64_bit`, `fake_root` (ARM64), `app/src/main/cpp/include` y `app/src/main/jniLibs`. Las licencias y referencias están en [assets/eeprom24](./app/src/main/assets/eeprom24/NOTICE.txt). Para reutilizar descargas locales, `EEPROM_ARCHIVES` acepta un directorio con `ch341eeprom.tar.gz`, `ch347eeprom.tar.gz` y `ft232heeprom.tar.gz`, este último con las fuentes de IMSProg.
-
-Para compilar individualmente en Termux ARM64 desde la raíz del clon, usa las bibliotecas y cabeceras de `fake_root`. Estos dos scripts solo actualizan el árbol indicado por `DESTDIR`.
-
-```bash
-export DESTDIR="$PWD/fake_root"
-sh build_ch347eeprom_custom.sh
-sh build_ft232heeprom_custom.sh
-```
+Cada script comprueba el SHA-256 de sus fuentes, enlaza contra `libusb_1_0.so` (y `libftdi1_2.so` cuando aplica) y valida clase ELF, PIE, API 24, alineación `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts individuales (`build_eeprom_android.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/minipro/import.sh`) y los scripts de Termux (`build_ch347eeprom_custom.sh`, `build_ft232heeprom_custom.sh`).
 
 Consulta la [guía de validación USB e I2C](./GUIA_USO_EMULADOR.md#integración-i2c-en-android) para distinguir las pruebas con el emulador de las que requieren hardware.
 
@@ -455,11 +447,16 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 
 ### Proyectos y Bibliotecas Nativas de Terceros
 - **[flashrom](https://github.com/flashrom/flashrom)** — Licencia GPL-2.0+
+- **[MiniPro](https://gitlab.com/DavidGriffith/minipro)** (`0.7.4`, rev. `3e2f491`, catálogos `infoic.xml` y `logicic.xml`) — Licencia GPL-3.0+ · Ver [`app/src/main/assets/minipro/NOTICE.txt`](./app/src/main/assets/minipro/NOTICE.txt)
+- **[AVRDUDE](https://github.com/avrdudes/avrdude)** (`8.3` + `avrdude.conf`) — Licencia GPL-2.0+ · Ver [`app/src/main/assets/avrdude/COPYING`](./app/src/main/assets/avrdude/COPYING) y [`NOTICE.txt`](./app/src/main/assets/avrdude/NOTICE.txt)
+- **[esp-serial-flasher](https://github.com/espressif/esp-serial-flasher)** (`2.2.0`, Espressif Systems) — Licencia Apache 2.0 · Ver [`app/src/main/assets/espflasher/LICENSE`](./app/src/main/assets/espflasher/LICENSE) y [`NOTICE.txt`](./app/src/main/assets/espflasher/NOTICE.txt)
+- **[ch341eeprom](https://github.com/command-tab/ch341eeprom)**, **[ch347eeprom](https://github.com/minkione/ch347eeprom)** e **[IMSProg](https://github.com/bigbigmdm/IMSProg)** (referencia de controladores EEPROM) — Licencia GPL-3.0+ · Ver [`app/src/main/assets/eeprom24/COPYING`](./app/src/main/assets/eeprom24/COPYING) y [`NOTICE.txt`](./app/src/main/assets/eeprom24/NOTICE.txt)
 - **[libusb](https://github.com/libusb/libusb)** — Licencia LGPL-2.1+
 - **[usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android)** — Licencia MIT
 - **[pciutils](https://github.com/pciutils/pciutils)** — Licencia GPL-2.0+
 - **[libftdi](https://developer.intra2net.com/git/libftdi)** — Licencia LGPL-2.1+
 - **[libjaylink](https://gitlab.zapb.de/libjaylink/libjaylink)** — Licencia GPL-2.0+
+- **[zlib](https://zlib.net/)** — Licencia zlib
 - **[OpenSSL](https://www.openssl.org/)** — Licencia Apache 2.0
 
 ### Colaboradores y Agradecimientos Especiales
