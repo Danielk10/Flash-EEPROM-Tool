@@ -1,6 +1,6 @@
-# Emulador de Flashrom (GD25Q80 / MX25L128) — Flash SPI Tool v1.9.39
+# Emulador de Flashrom (GD25Q80 / MX25L128) — Flash SPI Tool v2.0.0
 
-Entorno de simulación de hardware y silicio para desarrollo, pruebas unitarias y validación local de **Flash SPI Tool v1.9.39** sin necesidad de conectar programadores físicos o chips reales.
+Entorno de simulación de hardware y silicio para desarrollo, pruebas unitarias y validación local de **Flash SPI Tool v2.0.0** sin necesidad de conectar programadores físicos o chips reales.
 
 El emulador implementa un modelo de silicio en C++ configurable: por defecto simula el chip **GigaDevice GD25Q80** (1 Megabyte / 1024 KB) y, con la opción `--mx25l128`, el **Macronix MX25L128** (16 MB, JEDEC `C2 20 18`) del issue #101. Además emula una **EEPROM I2C 24Cxx** (24C01 a 24C1024; por defecto 24C1024 de 128 KB) para validar `ch341eeprom` sobre el mismo programador CH341A virtual. Incluye la emulación de protocolo para los cinco tipos de programadores compatibles con la aplicación.
 
@@ -172,7 +172,11 @@ cmp "$work/imagen.bin" "$work/leido.bin"
 
 Si los archivos son idénticos, `cmp` termina sin mostrar diferencias. `ch341eeprom` puede devolver código 0 incluso ante errores, por lo que la suite también comprueba los mensajes y tamaños de los archivos.
 
-> **Android**. La app empaqueta `ch341eeprom`, `ch347eeprom` y `ft232heeprom` para ARM32 y ARM64. Esta suite cubre la EEPROM del CH341A. Para verificar por separado la CLI común de CH347T y FT232H, ejecuta `python3 test_eeprom24_cli.py` desde este directorio. Consulta la [guía de los demás programadores](../GUIA_USO_EMULADOR.md#integración-i2c-en-android).
+> **Android**. La app empaqueta `ch341eeprom`, `ch347eeprom`, `ft232heeprom`, `memtool`, `minipro`, `avrdude` y `espflasher` para ARM32 y ARM64. Esta suite cubre la EEPROM del CH341A. Para verificar por separado las herramientas v2.0.0 en host, ejecuta desde este directorio:
+> - `python3 test_eeprom24_cli.py` (12 perfiles 24C01..24C1024 + `24LC1025`, ACK/WP/canal C)
+> - `python3 test_memtool.py` (SPI EEPROM `25LC`, Microwire `93Cxx` x8/x16, DataFlash `AT45DB` 256/264 B, SPI NAND `W25N01GV` con OOB/ECC/bad-block)
+> - `python3 test_espflasher.py` (validación de mapa de segmentos 4 KiB/solapamientos/límites en ESP Serial Flasher 2.2.0)
+> Consulta la [guía de los demás programadores](../GUIA_USO_EMULADOR.md#integración-i2c-en-android).
 
 ---
 

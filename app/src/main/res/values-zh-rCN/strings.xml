@@ -531,4 +531,114 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_default_layout_file">layout.txt</string>
     <string name="str_terminal_usage_file">用法：%1$s &lt;文件&gt;</string>
     <string name="str_about_version">版本 %1$s · 构建 %2$d</string>
+
+    <!-- v2.0.0 接线图 -->
+    <string name="str_pinout_i2c_24c">I2C EEPROM (24C01–24C1024)</string>
+    <string name="str_pinout_i2c_24c_header">I2C 24Cxx EEPROM · SOIC8 接线</string>
+    <string name="str_pinout_i2c_24c_note">SDA 与 SCL 需接 4.7k 上拉电阻。写入时 WP 接 GND。24C1024 使用 0x50+0x51。</string>
+    <string name="str_pinout_24lc1025">Microchip 24LC1025 (A2=VCC)</string>
+    <string name="str_pinout_24lc1025_header">Microchip 24LC1025 · SOIC8 (A2 必须接 VCC)</string>
+    <string name="str_pinout_24lc1025_note">关键提示：24LC1025 第 3 脚 (A2) 必须接 VCC。Bank 0=0x50，Bank 1=0x54 (B0 位)。</string>
+    <string name="str_pinout_ftdi_i2c">FTDI MPSSE I2C (AN_113)</string>
+    <string name="str_pinout_ftdi_i2c_header">FT232H / FT2232H / FT4232H · AN_113 MPSSE I2C</string>
+    <string name="str_pinout_ftdi_i2c_note">AD1+AD2 短接作为 SDA，AD0 作为 SCL（接 4.7k 上拉至 3.3V）。仅支持 A/B 通道（C/D 无 MPSSE）。</string>
+    <string name="str_pinout_ch347">CH347T / CH347F (SPI 与 I2C)</string>
+    <string name="str_pinout_ch347_header">CH347T (55db) / CH347F (55de) · 3.3V SPI 与 I2C</string>
+    <string name="str_pinout_ch347_note">请确认 CH347 模式跳线（模式 1/2/3）。CH347 不支持 Microwire 93Cxx。</string>
+    <string name="str_pinout_microwire">Microwire EEPROM (93C46/56/66/86)</string>
+    <string name="str_pinout_microwire_header">Microwire 93Cxx · SOIC8 (ORG x8/x16)</string>
+    <string name="str_pinout_microwire_note">第 6 脚 ORG：GND=8位(x8)，VCC=16位(x16)。CS 高电平有效。仅支持 CH341A/FTDI。</string>
+    <string name="str_pinout_at45db">DataFlash AT45DB (SOIC8 警告)</string>
+    <string name="str_pinout_at45db_header">AT45DB DataFlash · 非标准 SOIC8 引脚排列！</string>
+    <string name="str_pinout_at45db_note">警告：与 25Q 引脚不同！第 6 脚=VCC，第 7 脚=GND，第 8 脚=SO。默认页 264 B（二进制 256 B）。</string>
+    <string name="str_pinout_avr_icsp">AVR ICSP 6 针 (USBasp / ISP)</string>
+    <string name="str_pinout_avr_icsp_header">AVR ICSP 2x3 接口 · ATmega / ATtiny</string>
+    <string name="str_pinout_avr_icsp_note">请匹配目标电压 (3.3V/5V)。写入前先读签名并备份 Flash/EEPROM，避免误改熔丝位。</string>
+    <string name="str_pinout_esp_uart">Espressif ESP8266 / ESP32 UART</string>
+    <string name="str_pinout_esp_uart_header">ESP8266 / ESP32 / C3 / S3 · 3.3V UART / CDC</string>
+    <string name="str_pinout_esp_uart_note">仅限 3.3V 电平！拉低 GPIO0 并复位 EN 进入 ROM 引导模式。已禁止写入 eFuse。</string>
+    <string name="str_pinout_minipro_zif">MiniPro / XGecu ZIF 方向指南</string>
+    <string name="str_pinout_minipro_zif_header">MiniPro / XGecu · ZIF-40 / ZIF-48 第 1 脚方向</string>
+    <string name="str_pinout_minipro_zif_note">压杆朝上，芯片缺口朝上，第 1 脚在左上，短芯片底部对齐。T56/T76 需要 algorithm.xml。</string>
+
+    <!-- v2.0.0 统一工作台界面 -->
+    <string name="v2_badge_validated">已验证</string>
+    <string name="v2_badge_experimental">实验性</string>
+    <string name="v2_badge_simulated">模拟</string>
+    <string name="v2_badge_bootloader">引导模式</string>
+    <string name="v2_badge_offline">离线</string>
+    <string name="v2_func_label">功能</string>
+    <string name="v2_family_label">系列</string>
+    <string name="v2_btn_wiring">接线</string>
+    <string name="v2_btn_wiring_cd">打开当前引脚与接线图</string>
+    <string name="v2_btn_switch_device">切换</string>
+    <string name="v2_op_stop">停止</string>
+    <string name="v2_op_phase_running">正在执行操作…</string>
+    <string name="v2_op_phase_connecting">正在连接…</string>
+    <string name="v2_op_phase_backup">正在创建恢复备份…</string>
+    <string name="v2_op_phase_reading">正在读取…</string>
+    <string name="v2_op_phase_writing">正在写入…</string>
+    <string name="v2_op_phase_verifying">正在校验…</string>
+    <string name="v2_op_phase_erasing">正在擦除…</string>
+    <string name="v2_op_done_ok">操作成功完成</string>
+    <string name="v2_op_done_fail">执行出错（代码 %1$d）</string>
+    <string name="v2_func_external_memory">外部存储器</string>
+    <string name="v2_func_avr_mcu">AVR 单片机</string>
+    <string name="v2_func_espressif">乐鑫开发板</string>
+    <string name="v2_func_universal_minipro">通用编程器 (MiniPro)</string>
+    <string name="v2_func_flashrom_direct">Flashrom 直连</string>
+    <string name="v2_family_spi_nor">SPI NOR 闪存 (25Q/25L)</string>
+    <string name="v2_family_i2c_24c">I2C EEPROM (24Cxx / 24LC1025)</string>
+    <string name="v2_family_spi_eeprom">SPI EEPROM (25LC / 95xxx)</string>
+    <string name="v2_family_microwire_93c">Microwire EEPROM (93Cxx)</string>
+    <string name="v2_family_dataflash">DataFlash (AT45DB)</string>
+    <string name="v2_family_spi_nand">SPI NAND (W25N01GV)</string>
+    <string name="v2_family_avr">AVR 单片机 (ATmega / ATtiny)</string>
+    <string name="v2_family_esp">乐鑫 (ESP8266 / ESP32)</string>
+    <string name="v2_family_minipro_ic">MiniPro 目录 (存储器 / MCU)</string>
+    <string name="v2_family_minipro_logic">MiniPro 逻辑芯片测试 (-T)</string>
+    <string name="v2_select_function_title">选择工作功能</string>
+    <string name="v2_select_family_title">选择目标系列</string>
+    <string name="v2_select_chip_search_hint">搜索型号、别名或系列…</string>
+    <string name="v2_chip_summary_fmt">%1$s · %2$s · %3$s</string>
+    <string name="v2_size_match_ok">容量匹配 (%1$s)</string>
+    <string name="v2_size_mismatch_warn">容量不匹配：文件 %1$s 与芯片 %2$s</string>
+    <string name="v2_confirm_write_title">确认写入操作</string>
+    <string name="v2_confirm_write_body">设备：%1$s\n系列：%2$s\n元件：%3$s\n文件：%4$s (%5$s)\nSHA-256：%6$s\n\n写入前请核对接线、电压与第 1 脚方向。建议先备份原芯片数据。</string>
+    <string name="v2_confirm_write_proceed">立即写入</string>
+    <string name="v2_confirm_write_backup_first">先备份芯片</string>
+    <string name="v2_confirm_erase_detail">设备：%1$s\n系列：%2$s\n元件：%3$s\n\n此操作将清除目标元件上的全部数据。</string>
+    <string name="v2_experimental_warn_banner">实验性支持：该组合尚未在实体硬件上完成验证。</string>
+    <string name="v2_minipro_t56_t76_blocked">检测到 MiniPro %1$s。芯片读写需要 algorithm.xml（当前版本未内置）；编程器识别和离线目录仍可使用。</string>
+    <string name="v2_minipro_preparing_catalog">正在准备 MiniPro 离线目录（首次 SHA-256 校验解压）…</string>
+    <string name="v2_minipro_catalog_ready">MiniPro 目录已就绪（%1$d 条）。</string>
+    <string name="v2_minipro_catalog_error">无法准备 MiniPro 目录（请检查剩余存储空间）。</string>
+    <string name="v2_serial_mode_title">选择串口桥工作模式</string>
+    <string name="v2_serial_mode_msg">检测到通用 USB 转串口桥 (%1$s)。尚未发送 DTR/RTS 复位信号。请选择用途：</string>
+    <string name="v2_usb_picker_title">选择 USB 编程器</string>
+    <string name="v2_firmware_assistant_title">固件助手</string>
+    <string name="v2_export_arduino_i2c_ok">已导出 Arduino I2C EEPROM 程序到下载目录 (i2c_eeprom_arduino.ino)。</string>
+    <string name="v2_export_arduino_i2c_err">导出 i2c_eeprom_arduino.ino 失败。</string>
+    <string name="v2_menu_firmware_assistant">固件助手</string>
+    <string name="v2_menu_export_arduino_i2c">导出 Arduino I2C 固件</string>
+    <string name="v2_menu_copy_command">复制等效命令</string>
+    <string name="v2_menu_share_sanitized_log">分享脱敏日志</string>
+    <string name="v2_copied_command">命令已复制到剪贴板</string>
+    <string name="v2_no_command_yet">尚未执行命令</string>
+    <string name="v2_operation_locked">已有硬件操作正在运行，请等待完成或先点击停止。</string>
+    <string name="v2_mode_switched_reset">已切换为 %1$s / %2$s。之前的芯片选择已清除，请重新确认芯片与文件。</string>
+    <string name="v2_engine_missing">当前 ABI 未包含原生引擎“%1$s”。</string>
+    <string name="v2_esp_segment_prompt_title">Espressif 闪存偏移地址</string>
+    <string name="v2_esp_segment_prompt_hint">十六进制偏移（4 KiB 对齐，如 0x10000）</string>
+    <string name="v2_esp_invalid_map">无效的 Espressif 分段映射：%1$s</string>
+    <string name="v2_avr_fuse_blocked">为确保安全，标准模式禁止直接写入 AVR 熔丝位/加密位。</string>
+    <string name="v2_settings_v2_section_title">多引擎与总线选项</string>
+    <string name="v2_settings_ftdi_channel">FTDI MPSSE 通道（仅 A/B；C/D 无 MPSSE）</string>
+    <string name="v2_settings_ch347_variant">CH347 型号 / 模式</string>
+    <string name="v2_settings_i2c_addr">I2C 7 位基地址 (0x50–0x57)</string>
+    <string name="v2_settings_nand_raw_oob">SPI NAND：包含 OOB 备用区 (--raw-oob)</string>
+    <string name="v2_settings_dataflash_256">DataFlash AT45DB：二进制 256 字节页（未勾选 = 264 B）</string>
+    <string name="v2_settings_firmware_assist_title">固件助手</string>
+    <string name="v2_settings_firmware_assist_desc">导出 Arduino serprog 或 Arduino I2C EEPROM 代码，或查看 RP2040 BOOTSEL pico-serprog 指引。</string>
+    <string name="v2_btn_open_fw_assistant">打开固件助手</string>
 </resources>

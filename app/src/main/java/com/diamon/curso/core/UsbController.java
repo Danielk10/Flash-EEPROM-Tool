@@ -57,6 +57,9 @@ public class UsbController {
     private UsbDeviceConnection currentConnection;
     private int currentFd = -1;
     private PtyBridge ptyBridge = null;
+    private DeviceProfile currentDeviceProfile = null;
+    private String currentDeviceInstanceKey = "";
+    private long currentSessionGeneration = 0L;
 
     public static final Map<String, String> USB_AUTO_MAP;
 
@@ -127,7 +130,8 @@ public class UsbController {
         map.put("0483:5740", "serprog"); // STM32 virtual COM port
         map.put("2e8a:0005", "serprog"); // Raspberry Pi Pico (MicroPython)
         map.put("2e8a:000a", "serprog"); // Raspberry Pi Pico SDK / Picoprobe
-        map.put("2e8a:0003", "serprog"); // Raspberry Pi Pico stdio USB
+        // 2e8a:0003 corresponde al modo de arranque RP2040 BOOTSEL (registro USB de Raspberry Pi),
+        // no a serprog. Se gestiona en CapabilityRegistry con el asistente de firmware.
         map.put("2e8a:0009", "serprog"); // Raspberry Pi Debug Probe CDC
         map.put("303a:1001", "serprog"); // Espressif ESP32-S3 / C3 / C6 USB-JTAG/Serial CDC
         map.put("303a:0002", "serprog"); // Espressif ESP32-S2 USB CDC
@@ -272,8 +276,29 @@ public class UsbController {
         return currentDevice;
     }
 
+    public DeviceProfile getCurrentDeviceProfile() {
+        return currentDeviceProfile;
+    }
+
+    public String getCurrentDeviceInstanceKey() {
+        return currentDeviceInstanceKey;
+    }
+
+    public long getCurrentSessionGeneration() {
+        return currentSessionGeneration;
+    }
+
     public boolean isConnected() {
         return currentFd >= 0;
+    }
+
+    public static DeviceProfile resolveDeviceProfile(UsbDevice device) {
+        if (device == null) return null;
+        return CapabilityRegistry.resolveUsbDevice(
+                device.getVendorId(),
+                device.getProductId(),
+                device.getProductName(),
+                hasRaidenInterface(device));
     }
 
     public boolean isUsbHostSupported() {
@@ -293,18 +318,6 @@ public class UsbController {
 
         List<UsbDevice> candidates = new ArrayList<>(devices.values());
 
-        // Auto-selección lógica
-        for (UsbDevice device : candidates) {
-            String key = String.format(Locale.US, "%04x:%04x", device.getVendorId(), device.getProductId());
-            String autoProg = resolveAutoProgrammer(device);
-            if (autoProg != null) {
-                onProgrammerAutoSelected.onSelected(autoProg);
-                callback.log(activity.getString(R.string.str_auto_detect_recognized, key, autoProg));
-                requestUsbPermission(device);
-                return;
-            }
-        }
-
         Collections.sort(candidates, new Comparator<UsbDevice>() {
             @Override
             public int compare(UsbDevice a, UsbDevice b) {
@@ -316,25 +329,49 @@ public class UsbController {
             }
         });
 
-        callback.log(activity.getString(R.string.str_usb_not_recognized));
-        callback.log(activity.getString(R.string.str_known_devices));
-        callback.log(activity.getString(R.string.str_can_connect_manually));
-
-        if (candidates.size() == 1) {
-            requestUsbPermission(candidates.get(0));
+        // Con un hub USB (varios dispositivos conectados, incluso del mismo VID/PID),
+        // ofrecer siempre selección explícita por instancia para evitar ambigüedad.
+        if (candidates.size() > 1) {
+            CharSequence[] labels = new CharSequence[candidates.size()];
+            for (int i = 0; i < candidates.size(); i++) {
+                labels[i] = formatUsbDeviceLabel(candidates.get(i));
+            }
+            new MaterialAlertDialogBuilder(activity)
+                    .setTitle(activity.getString(R.string.str_select_usb_device))
+                    .setItems(labels, (dialog, which) -> {
+                        UsbDevice chosen = candidates.get(which);
+                        String chosenAuto = resolveAutoProgrammer(chosen);
+                        if (chosenAuto != null) {
+                            onProgrammerAutoSelected.onSelected(chosenAuto);
+                        }
+                        requestUsbPermission(chosen);
+                    })
+                    .setNegativeButton(activity.getString(R.string.str_cancelar), null)
+                    .show();
             return;
         }
 
-        CharSequence[] labels = new CharSequence[candidates.size()];
-        for (int i = 0; i < candidates.size(); i++) {
-            labels[i] = formatUsbDeviceLabel(candidates.get(i));
+        // Un único dispositivo conectado: auto-selección si está reconocido
+        UsbDevice single = candidates.get(0);
+        String key = String.format(Locale.US, "%04x:%04x", single.getVendorId(), single.getProductId());
+        DeviceProfile profile = resolveDeviceProfile(single);
+        String autoProg = resolveAutoProgrammer(single);
+        if (autoProg != null) {
+            onProgrammerAutoSelected.onSelected(autoProg);
+            callback.log(activity.getString(R.string.str_auto_detect_recognized, key, autoProg));
+            requestUsbPermission(single);
+            return;
+        }
+        if (profile != null) {
+            callback.log(activity.getString(R.string.str_auto_detect_recognized, key, profile.displayName));
+            requestUsbPermission(single);
+            return;
         }
 
-        new MaterialAlertDialogBuilder(activity)
-                .setTitle(activity.getString(R.string.str_select_usb_device))
-                .setItems(labels, (dialog, which) -> requestUsbPermission(candidates.get(which)))
-                .setNegativeButton(activity.getString(R.string.str_cancelar), null)
-                .show();
+        callback.log(activity.getString(R.string.str_usb_not_recognized));
+        callback.log(activity.getString(R.string.str_known_devices));
+        callback.log(activity.getString(R.string.str_can_connect_manually));
+        requestUsbPermission(single);
     }
 
     public void requestUsbPermission(UsbDevice device) {
@@ -370,8 +407,11 @@ public class UsbController {
         if (manufacturer == null || manufacturer.trim().isEmpty()) {
             manufacturer = activity.getString(R.string.str_unknown_manufacturer);
         }
-        return productName + " (" + manufacturer + ")\nVID:PID "
-                + String.format(Locale.US, "%04x:%04x", device.getVendorId(), device.getProductId());
+        DeviceProfile profile = resolveDeviceProfile(device);
+        String hint = profile != null ? " · " + profile.displayName : "";
+        return productName + " (" + manufacturer + ")" + hint + "\nVID:PID "
+                + String.format(Locale.US, "%04x:%04x", device.getVendorId(), device.getProductId())
+                + " · ID #" + device.getDeviceId();
     }
 
     private static String resolveAutoProgrammer(UsbDevice device) {
@@ -480,13 +520,21 @@ public class UsbController {
         String deviceName = device.getProductName() == null ? activity.getString(R.string.str_usb_device) : device.getProductName();
         String vidPid = String.format(Locale.US, "%04x:%04x", device.getVendorId(), device.getProductId());
 
+        currentDeviceProfile = resolveDeviceProfile(device);
+        currentDeviceInstanceKey = vidPid + "#" + device.getDeviceId() + "@"
+                + (device.getDeviceName() != null ? device.getDeviceName() : "");
+        currentSessionGeneration = OperationCoordinator.getInstance().onUsbConnected(currentDeviceInstanceKey);
+
         String autoProg = resolveAutoProgrammer(device);
-        boolean isRecognized = autoProg != null;
+        boolean isRecognized = autoProg != null || currentDeviceProfile != null;
 
         callback.onDeviceConnected(deviceName, currentFd, vidPid, isRecognized, autoProg);
 
-        // Programadores seriales (serprog, buspirate_spi, spidriver)
-        if (needsPtyBridge(autoProg != null ? autoProg : "")) {
+        // Puentes serie genéricos (CH340, CP210x, FTDI, CDC, ESP): NO cambiar DTR/RTS
+        // ni reiniciar la placa al conectar; esperar a la elección explícita de modo/operación.
+        boolean deferSerialOpen = currentDeviceProfile != null
+                && (currentDeviceProfile.requiresUserModeSelection || currentDeviceProfile.isBootloaderMode);
+        if (!deferSerialOpen && needsPtyBridge(autoProg != null ? autoProg : "")) {
             closePtyBridge();
             callback.log(activity.getString(R.string.str_serial_programmer_detected));
             PtyBridge bridge = new PtyBridge();
@@ -516,6 +564,9 @@ public class UsbController {
             currentConnection = null;
         }
         currentDevice = null;
+        currentDeviceProfile = null;
+        currentDeviceInstanceKey = "";
+        currentSessionGeneration = OperationCoordinator.getInstance().onUsbDisconnected();
         currentFd = -1;
         callback.onDeviceDisconnected();
     }

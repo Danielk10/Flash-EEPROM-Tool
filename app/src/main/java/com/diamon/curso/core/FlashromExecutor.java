@@ -45,7 +45,31 @@ public class FlashromExecutor {
         void onProcessOutput(String chunk);
         void onProcessStarted();
         void onProcessFinished(int exitCode, String[] args);
+        default void onProcessFinished(int exitCode, String[] args, String fullOutput) {
+            onProcessFinished(exitCode, args);
+        }
         void onAmbiguityDetected(String[] args, List<String> suggestedChips);
+    }
+
+    /** Lista cerrada de ejecutables nativos autorizados por la aplicación. */
+    private static final java.util.Set<String> ALLOWED_EXECUTABLES = java.util.Collections.unmodifiableSet(
+            new java.util.HashSet<>(java.util.Arrays.asList(
+                    "flashrom", "libflashrom_bin.so",
+                    "ch341eeprom", "libch341eeprom.so",
+                    "ch347eeprom", "libch347eeprom.so",
+                    "ft232heeprom", "libft232heeprom.so",
+                    "memtool", "libmemtool.so",
+                    "minipro", "libminipro_bin.so",
+                    "avrdude", "libavrdude_bin.so",
+                    "espflasher", "libespflasher_bin.so",
+                    "ftdi_eeprom", "libftdi_eeprom.so",
+                    "lspci", "liblspci.so",
+                    "setpci", "libsetpci.so",
+                    "pcilmr", "libpcilmr.so"
+            )));
+
+    public static boolean isAllowedExecutable(File binary) {
+        return binary != null && ALLOWED_EXECUTABLES.contains(binary.getName());
     }
 
     private final Context context;
@@ -233,7 +257,12 @@ public class FlashromExecutor {
         }
         if (!binary.isFile()) {
             callback.log(context.getString(R.string.str_err_native_missing, binary.getName()));
-            callback.onProcessFinished(-1, args);
+            callback.onProcessFinished(-1, args, "");
+            return;
+        }
+        if (!isAllowedExecutable(binary)) {
+            callback.log("Executable not in approved allowlist: " + binary.getName());
+            callback.onProcessFinished(-1, args, "");
             return;
         }
 
@@ -296,7 +325,15 @@ public class FlashromExecutor {
                 currentPid = -1;
             }
 
-            AmbiguityInfo ambiguity = parseOutputForAmbiguity(fullOutputCollector.toString());
+            String fullOutput = fullOutputCollector.toString();
+            // Publicar eventos estructurados @@EVT cuando existan
+            for (String line : fullOutput.split("\\r?\\n")) {
+                OperationCoordinator.ProgressEvent evt = OperationCoordinator.parseStructuredEvent(line);
+                if (evt != null) {
+                    OperationCoordinator.getInstance().publishProgress(evt);
+                }
+            }
+            AmbiguityInfo ambiguity = parseOutputForAmbiguity(fullOutput);
             // No dependemos del código de salida: algunas versiones de flashrom
             // pueden devolver 0 aunque hayan detectado varias definiciones y no
             // hayan realizado la operación solicitada.
@@ -305,7 +342,7 @@ public class FlashromExecutor {
                 return;
             }
 
-            callback.onProcessFinished(exitCode, args);
+            callback.onProcessFinished(exitCode, args, fullOutput);
 
         } catch (Exception e) {
             Log.e(TAG, "Error fatal ejecutando flashrom", e);
@@ -314,7 +351,7 @@ public class FlashromExecutor {
             synchronized (this) {
                 currentPid = -1;
             }
-            callback.onProcessFinished(-1, args);
+            callback.onProcessFinished(-1, args, "");
         } finally {
             if (inheritableFd >= 0) {
                 closeDupedFd(inheritableFd);

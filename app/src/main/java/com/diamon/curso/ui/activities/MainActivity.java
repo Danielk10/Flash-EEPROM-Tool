@@ -1,6 +1,26 @@
 package com.diamon.curso.ui.activities;
 
+import com.diamon.curso.core.ArduinoI2cProtocol;
+import com.diamon.curso.core.AvrdudeBackend;
+import com.diamon.curso.core.BusPirateI2cProtocol;
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.ChipCatalog;
+import com.diamon.curso.core.DeviceFunction;
+import com.diamon.curso.core.DeviceProfile;
+import com.diamon.curso.core.Eeprom24Backend;
 import com.diamon.curso.core.EepromTool;
+import com.diamon.curso.core.EspFlasherBackend;
+import com.diamon.curso.core.FirmwareAssistant;
+import com.diamon.curso.core.FlashromBackend;
+import com.diamon.curso.core.MemoryFamily;
+import com.diamon.curso.core.MiniproBackend;
+import com.diamon.curso.core.MiniproCatalog;
+import com.diamon.curso.core.OperationCoordinator;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
+import com.diamon.curso.core.ProgrammerBackend;
+import com.diamon.curso.core.SupportLevel;
 import com.diamon.curso.R;
 import com.diamon.curso.ads.ConsentManager;
 import com.diamon.curso.ads.MostrarPublicidad;
@@ -120,10 +140,52 @@ public class MainActivity extends AppCompatActivity {
     private static final int MULTI_OP_EXTRACT = 3;
 
     private TextView tvSelectedChip;
+    private TextView tvChipSummary;
+    private TextView tvSupportBadge;
     private Button btnSetChip;
+    private Button btnConnectionGuide;
+    private Button btnSelectFunction;
+    private Button btnSelectFamily;
     private ImageButton btnClearChip;
+    private View layoutOpStatus;
+    private TextView tvOpPhase;
+    private android.widget.ProgressBar pbOpProgress;
+    private Button btnOpStop;
     private String selectedChip = "";
     private final List<String> lastDetectedChips = new ArrayList<>();
+
+    // Estado del flujo unificado v2.0.0
+    private ChipCatalog chipCatalog;
+    private DeviceFunction selectedFunction = DeviceFunction.EXTERNAL_MEMORY;
+    private MemoryFamily selectedFamily = MemoryFamily.SPI_NOR;
+    private ChipCatalog.ChipProfile selectedChipProfile = null;
+    private String detectedMiniproModel = "";
+    private boolean miniproLogicMode = false;
+    private volatile String lastEquivalentCommand = "";
+    private volatile OperationCoordinator.ActiveSession activeCoordinatorSession = null;
+    private volatile OperationRequest activeOperationRequest = null;
+    private volatile ProgrammerBackend activeOperationBackend = null;
+    private volatile long activeOperationStartedAt = 0L;
+    private volatile boolean pendingMiniproProbe = false;
+
+    private final OperationCoordinator.SessionObserver coordinatorObserver =
+            new OperationCoordinator.SessionObserver() {
+                @Override
+                public void onSessionStarted(OperationCoordinator.ActiveSession session) {
+                    runOnUiThread(() -> showOperationStatusBar(session));
+                }
+
+                @Override
+                public void onSessionProgress(OperationCoordinator.ActiveSession session,
+                                              OperationCoordinator.ProgressEvent event) {
+                    runOnUiThread(() -> updateOperationProgressBar(session, event));
+                }
+
+                @Override
+                public void onSessionFinished(OperationResult result) {
+                    runOnUiThread(() -> hideOperationStatusBar(result));
+                }
+            };
 
 
 
@@ -407,8 +469,41 @@ public class MainActivity extends AppCompatActivity {
         btnSelectRom = findViewById(R.id.btnSelectRom);
 
         tvSelectedChip = findViewById(R.id.tvSelectedChip);
+        tvChipSummary = findViewById(R.id.tvChipSummary);
+        tvSupportBadge = findViewById(R.id.tvSupportBadge);
         btnSetChip = findViewById(R.id.btnSetChip);
+        btnConnectionGuide = findViewById(R.id.btnConnectionGuide);
+        btnSelectFunction = findViewById(R.id.btnSelectFunction);
+        btnSelectFamily = findViewById(R.id.btnSelectFamily);
         btnClearChip = findViewById(R.id.btnClearChip);
+        layoutOpStatus = findViewById(R.id.layoutOpStatus);
+        tvOpPhase = findViewById(R.id.tvOpPhase);
+        pbOpProgress = findViewById(R.id.pbOpProgress);
+        btnOpStop = findViewById(R.id.btnOpStop);
+
+        OperationCoordinator.getInstance().addObserver(coordinatorObserver);
+        if (btnConnectionGuide != null) {
+            btnConnectionGuide.setOnClickListener(v -> showContextualPinoutDialog());
+        }
+        if (btnSelectFunction != null) {
+            btnSelectFunction.setOnClickListener(v -> showFunctionPickerDialog());
+        }
+        if (btnSelectFamily != null) {
+            btnSelectFamily.setOnClickListener(v -> showFamilyPickerDialog());
+        }
+        if (btnOpStop != null) {
+            btnOpStop.setOnClickListener(v -> abortActiveHardwareOperation());
+        }
+        executor.execute(() -> {
+            try {
+                ChipCatalog loaded = ChipCatalog.loadFromAssets(getApplicationContext());
+                chipCatalog = loaded;
+                runOnUiThread(this::refreshUnifiedWorkbenchUI);
+            } catch (Exception e) {
+                Log.w(TAG, "Error cargando catálogo de chips: " + e.getMessage());
+            }
+        });
+        syncActiveSessionUI();
 
         appBarLayout = findViewById(R.id.appBarLayout);
         adContainer = findViewById(R.id.adContainer);
@@ -482,8 +577,13 @@ public class MainActivity extends AppCompatActivity {
                     MainActivity.this.log(getString(R.string.str_log_perm_granted, fd));
                     MainActivity.this.log(getString(R.string.str_log_connected_vid_pid, vidPid));
 
+                    DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+                    detectedMiniproModel = "";
+
                     if (isRecognized && autoProg != null && !autoProg.isEmpty()) {
                         MainActivity.this.log(getString(R.string.str_log_compat_device, deviceName, autoProg));
+                    } else if (profile != null) {
+                        MainActivity.this.log(getString(R.string.str_log_compat_device, deviceName, profile.displayName));
                     } else {
                         MainActivity.this.log("════════════════════════════════════════");
                         MainActivity.this.log(getString(R.string.str_log_usb_device_connected));
@@ -492,17 +592,13 @@ public class MainActivity extends AppCompatActivity {
                         MainActivity.this.log("════════════════════════════════════════");
                     }
 
-                    btnProbe.setEnabled(true);
-                    btnVerify.setEnabled(true);
-                    btnRead.setEnabled(true);
-                    btnWrite.setEnabled(true);
-                    btnEraseChip.setEnabled(true);
-
                     selectedProgrammer = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_PROGRAMMER, "ch341a_spi");
                     if (selectedProgrammer == null || selectedProgrammer.trim().isEmpty()) {
                         selectedProgrammer = "ch341a_spi";
                     }
                     MainActivity.this.log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
+
+                    onDeviceProfileConnected(profile, deviceName);
                 });
             }
 
@@ -514,13 +610,9 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onDeviceDisconnected() {
                 MainActivity.this.runOnUiThread(() -> {
+                    detectedMiniproModel = "";
                     tvStatus.setText(getString(R.string.str_estado_usb_desc));
-                    boolean localOrDummy = isDummyProgrammer() || isLocalProgrammer();
-                    btnProbe.setEnabled(localOrDummy);
-                    btnVerify.setEnabled(localOrDummy);
-                    btnRead.setEnabled(localOrDummy);
-                    btnWrite.setEnabled(localOrDummy);
-                    btnEraseChip.setEnabled(localOrDummy);
+                    refreshUnifiedWorkbenchUI();
                     MainActivity.this.log(getString(R.string.str_log_usb_disconnected));
                 });
             }
@@ -535,6 +627,14 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onProcessOutput(String chunk) {
                 MainActivity.this.logRaw(chunk);
+                if (chunk != null && chunk.contains("@@EVT")) {
+                    for (String line : chunk.split("\\r?\\n")) {
+                        OperationCoordinator.ProgressEvent evt = OperationCoordinator.parseStructuredEvent(line);
+                        if (evt != null) {
+                            OperationCoordinator.getInstance().publishProgress(evt);
+                        }
+                    }
+                }
             }
 
             @Override
@@ -543,6 +643,14 @@ public class MainActivity extends AppCompatActivity {
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()
                             && flashromExecutor != null && flashromExecutor.isRunning()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.VISIBLE);
+                        if (layoutOpStatus != null && layoutOpStatus.getVisibility() != View.VISIBLE) {
+                            layoutOpStatus.setVisibility(View.VISIBLE);
+                            if (tvOpPhase != null) {
+                                tvOpPhase.setText(flashromNotificationText != null
+                                        ? flashromNotificationText : getString(R.string.v2_op_phase_running));
+                            }
+                            if (pbOpProgress != null) pbOpProgress.setIndeterminate(true);
+                        }
                         // El servicio en primer plano ya se inició antes de lanzar
                         // el proceso; aquí solo mantenemos CPU y pantalla activas.
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -563,11 +671,69 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onProcessFinished(int exitCode, String[] args) {
+                onProcessFinished(exitCode, args, "");
+            }
+
+            @Override
+            public void onProcessFinished(int exitCode, String[] args, String fullOutput) {
                 FlashromOperationService.stop(MainActivity.this.getApplicationContext());
+                final boolean wasMiniproProbe = pendingMiniproProbe;
+                pendingMiniproProbe = false;
+                final OperationCoordinator.ActiveSession finishedSession = activeCoordinatorSession;
+                final OperationRequest finishedReq = activeOperationRequest;
+                final ProgrammerBackend finishedBackend = activeOperationBackend;
+                final long durationMs = activeOperationStartedAt > 0L
+                        ? Math.max(0L, System.currentTimeMillis() - activeOperationStartedAt) : 0L;
+                activeCoordinatorSession = null;
+                activeOperationRequest = null;
+                activeOperationBackend = null;
+                activeOperationStartedAt = 0L;
+
+                if (wasMiniproProbe) {
+                    String model = MiniproBackend.parseProgrammerProbe(fullOutput);
+                    if (model != null && !model.isEmpty()) {
+                        detectedMiniproModel = model;
+                        MainActivity.this.log("[MiniPro] Hardware identificado: " + model);
+                        if (MiniproCatalog.programmerNeedsAlgorithmXml(model)
+                                && !MiniproBackend.hasAlgorithmXml(AssetHelper.getMiniproShareDir(MainActivity.this))) {
+                            MainActivity.this.log("[AVISO] " + getString(R.string.v2_minipro_t56_t76_blocked, model));
+                        }
+                    }
+                    MainActivity.this.runOnUiThread(MainActivity.this::refreshUnifiedWorkbenchUI);
+                }
+
+                int effectiveExitCode = exitCode;
+                OperationResult evaluatedResult = null;
+                if (finishedBackend != null && finishedReq != null) {
+                    File outFile = (finishedReq.operationType == OperationType.READ) ? finishedReq.targetFile : null;
+                    evaluatedResult = finishedBackend.evaluate(finishedReq, exitCode, fullOutput, outFile, null, durationMs);
+                    if (!evaluatedResult.isSuccess()) {
+                        effectiveExitCode = evaluatedResult.exitCode == 0 ? 1 : evaluatedResult.exitCode;
+                        if (!evaluatedResult.message.isEmpty()) {
+                            MainActivity.this.log("[RESULT] " + evaluatedResult.status + ": " + evaluatedResult.message);
+                        }
+                    } else if (!evaluatedResult.message.isEmpty()) {
+                        MainActivity.this.log("[RESULT] " + evaluatedResult.status + ": " + evaluatedResult.message);
+                    }
+                    OperationCoordinator.getInstance().finishSession(finishedSession, evaluatedResult);
+                } else if (finishedSession != null) {
+                    OperationResult fallback = new OperationResult.Builder(
+                            finishedSession.request.sessionId,
+                            exitCode == 0 ? OperationResult.Status.PROBE_OK : OperationResult.Status.FAILED)
+                            .exitCode(exitCode)
+                            .durationMs(durationMs)
+                            .build();
+                    OperationCoordinator.getInstance().finishSession(finishedSession, fallback);
+                }
+
+                final int finalExit = effectiveExitCode;
                 MainActivity.this.runOnUiThread(() -> {
                     releaseWakeLockAndScreenOn();
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.GONE);
+                        if (finishedSession == null && layoutOpStatus != null) {
+                            layoutOpStatus.setVisibility(View.GONE);
+                        }
                     }
                 });
 
@@ -579,22 +745,21 @@ public class MainActivity extends AppCompatActivity {
                     executor.shutdownNow();
                 }
 
-                if (exitCode == 0) {
-                    // El intersticial de operaciones de la pantalla principal
-                    // se retiró: solo queda el del visor hexadecimal.
+                if (finalExit == 0) {
                     File base = (operationWorkingDir != null && operationWorkingDir.isDirectory())
                             ? operationWorkingDir : getFilesDir();
                     List<File> outputs = new ArrayList<>();
-                    for (File candidate : FlashromLayout.findReadOutputs(args, base)) {
-                        // ch341eeprom devuelve exit code 0 incluso si falla; solo
-                        // marcamos como ROM activa un archivo realmente generado.
-                        if (candidate != null && candidate.isFile()) {
-                            outputs.add(candidate);
+                    if (evaluatedResult != null && evaluatedResult.outputFile != null
+                            && evaluatedResult.outputFile.isFile()) {
+                        outputs.add(evaluatedResult.outputFile);
+                    } else {
+                        for (File candidate : FlashromLayout.findReadOutputs(args, base)) {
+                            if (candidate != null && candidate.isFile()) {
+                                outputs.add(candidate);
+                            }
                         }
                     }
                     if (!outputs.isEmpty()) {
-                        // En lecturas multiarchivo (-l + varios -i region:file),
-                        // el archivo activo pasa a ser el último generado.
                         File outFile = outputs.get(outputs.size() - 1);
                         String relative = toWorkspaceRelative(outFile);
                         String active = (relative != null && !relative.isEmpty())
@@ -834,41 +999,65 @@ public class MainActivity extends AppCompatActivity {
             log(getString(R.string.str_log_auto_config_prog, selectedProgrammer));
         }));
 
-        btnProbe.setOnClickListener(v -> ensureProgrammerThenRun(() -> {
-            if (isDummyProgrammer()) {
-                executeMainDummyCommand("");
-            } else {
-                executeFlashromTask("-p", selectedProgrammer);
+        btnProbe.setOnClickListener(v -> {
+            if (isUnifiedNonFlashromMode()) {
+                dispatchUnifiedOperation(OperationType.PROBE);
+                return;
             }
-        }));
-        btnVerify.setOnClickListener(
-                v -> ensureProgrammerThenRun(() -> {
-                    if (isDummyProgrammer()) {
-                        executeMainDummyCommand("-v");
-                    } else {
-                        File active = requireActiveWorkspaceFile();
-                        if (active == null) return;
-                        executeFlashromTask("-p", selectedProgrammer, "-v", lastReadFile);
-                    }
-                }));
-        btnRead.setOnClickListener(
-                v -> ensureProgrammerThenRun(() -> runAfterConfirmUnexportedRead(() -> {
-                    if (isDummyProgrammer()) {
-                        executeMainDummyCommand("-r");
-                    } else {
-                        executeFlashromTask("-p", selectedProgrammer, "-r", "bios.bin");
-                    }
-                })));
-        btnWrite.setOnClickListener(
-                v -> ensureProgrammerThenRun(() -> {
-                    if (isDummyProgrammer()) {
-                        executeMainDummyCommand("-w");
-                        return;
-                    }
+            ensureProgrammerThenRun(() -> {
+                if (isDummyProgrammer()) {
+                    executeMainDummyCommand("");
+                } else {
+                    executeFlashromTask("-p", selectedProgrammer);
+                }
+            });
+        });
+        btnVerify.setOnClickListener(v -> {
+            if (isUnifiedNonFlashromMode()) {
+                dispatchUnifiedOperation(OperationType.VERIFY);
+                return;
+            }
+            ensureProgrammerThenRun(() -> {
+                if (isDummyProgrammer()) {
+                    executeMainDummyCommand("-v");
+                } else {
                     File active = requireActiveWorkspaceFile();
                     if (active == null) return;
-                    executeFlashromTask("-p", selectedProgrammer, "-w", lastReadFile);
-                }));
+                    executeFlashromTask("-p", selectedProgrammer, "-v", lastReadFile);
+                }
+            });
+        });
+        btnRead.setOnClickListener(v -> {
+            if (isUnifiedNonFlashromMode()) {
+                runAfterConfirmUnexportedRead(() -> dispatchUnifiedOperation(OperationType.READ));
+                return;
+            }
+            ensureProgrammerThenRun(() -> runAfterConfirmUnexportedRead(() -> {
+                if (isDummyProgrammer()) {
+                    executeMainDummyCommand("-r");
+                } else {
+                    executeFlashromTask("-p", selectedProgrammer, "-r", "bios.bin");
+                }
+            }));
+        });
+        btnWrite.setOnClickListener(v -> {
+            if (isUnifiedNonFlashromMode()) {
+                dispatchUnifiedOperation(OperationType.WRITE);
+                return;
+            }
+            ensureProgrammerThenRun(() -> {
+                if (isDummyProgrammer()) {
+                    executeMainDummyCommand("-w");
+                    return;
+                }
+                File active = requireActiveWorkspaceFile();
+                if (active == null) return;
+                confirmWriteBeforeExecution(active, () ->
+                        executeFlashromTask("-p", selectedProgrammer, "-w", lastReadFile),
+                        () -> runAfterConfirmUnexportedRead(() ->
+                                executeFlashromTask("-p", selectedProgrammer, "-r", "bios.bin")));
+            });
+        });
 
         btnExport.setOnClickListener(v -> {
             File sourceFile = requireActiveWorkspaceFile();
@@ -934,10 +1123,18 @@ public class MainActivity extends AppCompatActivity {
         btnQuickClear.setOnClickListener(v -> clearTransientRomState(true));
 
         btnEraseChip.setOnClickListener(v -> {
+            String devLabel = currentDeviceDisplayName();
+            String famLabel = familyDisplayName(selectedFamily);
+            String chipLabel = (selectedChip != null && !selectedChip.isEmpty())
+                    ? selectedChip : getString(R.string.str_chip_auto);
             new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.str_confirm_erase_title)
-                    .setMessage(R.string.str_confirm_erase_msg)
+                    .setMessage(getString(R.string.v2_confirm_erase_detail, devLabel, famLabel, chipLabel))
                     .setPositiveButton(R.string.str_yes_erase, (dialog, which) -> {
+                        if (isUnifiedNonFlashromMode()) {
+                            dispatchUnifiedOperation(OperationType.ERASE);
+                            return;
+                        }
                         ensureProgrammerThenRun(() -> {
                             if (isDummyProgrammer()) {
                                 executeMainDummyCommand("--erase");
@@ -1636,7 +1833,8 @@ public class MainActivity extends AppCompatActivity {
         operationWorkingDir = operationDir;
         maybeCreatePreFlashSnapshot(args, operationDir);
         flashromNotificationText = describeFlashromOperation(args);
-        log("$ flashrom " + android.text.TextUtils.join(" ", args));
+        lastEquivalentCommand = "flashrom " + android.text.TextUtils.join(" ", args);
+        log("$ " + lastEquivalentCommand);
         // Arrancar el servicio en primer plano mientras la app aún es visible;
         // la notificación persistente evita que Android mate el proceso nativo.
         FlashromOperationService.start(this, flashromNotificationText);
@@ -1772,7 +1970,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        log("$ flashrom " + android.text.TextUtils.join(" ", effectiveArgs));
+        lastEquivalentCommand = "flashrom " + android.text.TextUtils.join(" ", effectiveArgs);
+        log("$ " + lastEquivalentCommand);
 
         // Configurar si saltar verificación en escritura
         boolean isLongOp = false;
@@ -2208,6 +2407,22 @@ public class MainActivity extends AppCompatActivity {
         EepromTool tool = EepromTool.fromCommand(tokens[0]);
         if (tool != null) {
             handleEepromTerminalCommand(tool, tokens, workDir);
+            return;
+        }
+        if ("minipro".equals(cmd) || "./minipro".equals(cmd) || "minipro_bin".equals(cmd)) {
+            handleMiniproTerminalCommand(tokens, workDir);
+            return;
+        }
+        if ("memtool".equals(cmd) || "./memtool".equals(cmd)) {
+            handleMemtoolTerminalCommand(tokens, workDir);
+            return;
+        }
+        if ("avrdude".equals(cmd) || "./avrdude".equals(cmd) || "avrdude_bin".equals(cmd)) {
+            handleAvrdudeTerminalCommand(tokens, workDir);
+            return;
+        }
+        if ("espflasher".equals(cmd) || "./espflasher".equals(cmd) || "espflasher_bin".equals(cmd)) {
+            handleEspFlasherTerminalCommand(tokens, workDir);
             return;
         }
 
@@ -3099,6 +3314,18 @@ public class MainActivity extends AppCompatActivity {
         } else if (id == R.id.action_export_serprog) {
             exportSerprogFirmware();
             return true;
+        } else if (id == R.id.action_export_arduino_i2c) {
+            exportArduinoI2cFirmware();
+            return true;
+        } else if (id == R.id.action_firmware_assistant) {
+            showFirmwareAssistantDialog(null);
+            return true;
+        } else if (id == R.id.action_copy_command) {
+            copyEquivalentCommand();
+            return true;
+        } else if (id == R.id.action_share_sanitized_log) {
+            shareSanitizedLog();
+            return true;
         }
 
         return super.onOptionsItemSelected(item);
@@ -3357,50 +3584,89 @@ public class MainActivity extends AppCompatActivity {
                 getString(R.string.str_pinout_buspirate),
                 getString(R.string.str_pinout_spidriver),
                 getString(R.string.str_pinout_spi_bus),
-                getString(R.string.str_pinout_lpc_bus)
+                getString(R.string.str_pinout_lpc_bus),
+                getString(R.string.str_pinout_i2c_24c),
+                getString(R.string.str_pinout_24lc1025),
+                getString(R.string.str_pinout_ftdi_i2c),
+                getString(R.string.str_pinout_ch347),
+                getString(R.string.str_pinout_microwire),
+                getString(R.string.str_pinout_at45db),
+                getString(R.string.str_pinout_avr_icsp),
+                getString(R.string.str_pinout_esp_uart),
+                getString(R.string.str_pinout_minipro_zif)
         };
 
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.str_pinouts_de_hard)
-                .setItems(pinoutOptions, (dialog, which) -> {
-                    android.widget.ImageView iv = new android.widget.ImageView(this);
-                    iv.setBackgroundColor(getColor(R.color.surface_dark));
-                    int pad = (int) (8 * getResources().getDisplayMetrics().density);
-                    iv.setPadding(pad, pad, pad, pad);
-                    String title = pinoutOptions[which];
-                    switch (which) {
-                        case 0:
-                            PinoutView.dibujarCH341A(this, iv);
-                            break;
-                        case 1:
-                            PinoutView.dibujarSOIC8(this, iv);
-                            break;
-                        case 2:
-                            PinoutView.dibujarArduinoSerprog(this, iv);
-                            break;
-                        case 3:
-                            PinoutView.dibujarBusPirate(this, iv);
-                            break;
-                        case 4:
-                            PinoutView.dibujarSPIDriver(this, iv);
-                            break;
-                        case 5:
-                            PinoutView.dibujarSPI(this, iv);
-                            break;
-                        default:
-                            PinoutView.dibujarLPC(this, iv);
-                            break;
-                    }
-                    ScrollView scroll = new ScrollView(this);
-                    scroll.addView(iv);
-                    new MaterialAlertDialogBuilder(this)
-                            .setTitle(title)
-                            .setView(scroll)
-                            .setPositiveButton(R.string.str_close, null)
-                            .show();
-                })
+                .setItems(pinoutOptions, (dialog, which) -> showPinoutByIndex(pinoutOptions[which], which))
                 .setNegativeButton(R.string.str_close, null)
                 .show();
+    }
+
+    private void showPinoutByIndex(String title, int which) {
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setBackgroundColor(getColor(R.color.surface_dark));
+        int pad = (int) (8 * getResources().getDisplayMetrics().density);
+        iv.setPadding(pad, pad, pad, pad);
+        switch (which) {
+            case 0: PinoutView.dibujarCH341A(this, iv); break;
+            case 1: PinoutView.dibujarSOIC8(this, iv); break;
+            case 2: PinoutView.dibujarArduinoSerprog(this, iv); break;
+            case 3: PinoutView.dibujarBusPirate(this, iv); break;
+            case 4: PinoutView.dibujarSPIDriver(this, iv); break;
+            case 5: PinoutView.dibujarSPI(this, iv); break;
+            case 6: PinoutView.dibujarLPC(this, iv); break;
+            case 7: PinoutView.dibujarI2c24Cxx(this, iv, false); break;
+            case 8: PinoutView.dibujarI2c24Cxx(this, iv, true); break;
+            case 9: PinoutView.dibujarFtdiMpsseI2c(this, iv); break;
+            case 10: PinoutView.dibujarCh347(this, iv); break;
+            case 11: PinoutView.dibujarMicrowire93C(this, iv); break;
+            case 12: PinoutView.dibujarDataFlashAt45db(this, iv); break;
+            case 13: PinoutView.dibujarAvrIcsp(this, iv); break;
+            case 14: PinoutView.dibujarEspUart(this, iv); break;
+            default: PinoutView.dibujarMiniproZif(this, iv); break;
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(iv);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setView(scroll)
+                .setPositiveButton(R.string.str_close, null)
+                .show();
+    }
+
+    private void showContextualPinoutDialog() {
+        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+        if (selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL
+                || (profile != null && profile.role == DeviceProfile.Role.UNIVERSAL_PROGRAMMER)) {
+            showPinoutByIndex(getString(R.string.str_pinout_minipro_zif), 15);
+        } else if (selectedFamily == MemoryFamily.AVR_MCU) {
+            showPinoutByIndex(getString(R.string.str_pinout_avr_icsp), 13);
+        } else if (selectedFamily == MemoryFamily.ESP_FIRMWARE) {
+            showPinoutByIndex(getString(R.string.str_pinout_esp_uart), 14);
+        } else if (selectedFamily == MemoryFamily.MICROWIRE_EEPROM) {
+            showPinoutByIndex(getString(R.string.str_pinout_microwire), 11);
+        } else if (selectedFamily == MemoryFamily.DATAFLASH) {
+            showPinoutByIndex(getString(R.string.str_pinout_at45db), 12);
+        } else if (selectedFamily == MemoryFamily.I2C_EEPROM) {
+            if (profile != null && profile.id.startsWith("ft")) {
+                showPinoutByIndex(getString(R.string.str_pinout_ftdi_i2c), 9);
+            } else if (selectedChip != null && selectedChip.toLowerCase(Locale.US).contains("1025")) {
+                showPinoutByIndex(getString(R.string.str_pinout_24lc1025), 8);
+            } else {
+                showPinoutByIndex(getString(R.string.str_pinout_i2c_24c), 7);
+            }
+        } else if (profile != null && profile.id.startsWith("ch347")) {
+            showPinoutByIndex(getString(R.string.str_pinout_ch347), 10);
+        } else if ("buspirate_spi".equals(selectedProgrammer)) {
+            showPinoutByIndex(getString(R.string.str_pinout_buspirate), 3);
+        } else if ("spidriver".equals(selectedProgrammer)) {
+            showPinoutByIndex(getString(R.string.str_pinout_spidriver), 4);
+        } else if ("serprog".equals(selectedProgrammer)) {
+            showPinoutByIndex(getString(R.string.str_pinout_arduino), 2);
+        } else {
+            showPinoutByIndex(getString(R.string.str_pinout_ch341a), 0);
+        }
     }
 
     private void executeMainDummyCommand(String action) {
@@ -3566,20 +3832,43 @@ public class MainActivity extends AppCompatActivity {
             tvSelectedChip.setText(R.string.str_chip_auto);
             tvSelectedChip.setTextColor(getColor(R.color.secondary));
             if (btnClearChip != null) btnClearChip.setVisibility(View.GONE);
+            if (tvChipSummary != null) tvChipSummary.setVisibility(View.GONE);
         } else {
             tvSelectedChip.setText(selectedChip.trim());
             tvSelectedChip.setTextColor(getColor(R.color.success));
             if (btnClearChip != null) btnClearChip.setVisibility(View.VISIBLE);
+            if (tvChipSummary != null) {
+                if (selectedChipProfile != null) {
+                    String extra = selectedChipProfile.formatVoltageRange();
+                    if (extra.isEmpty()) extra = selectedChipProfile.packageType;
+                    tvChipSummary.setText(getString(R.string.v2_chip_summary_fmt,
+                            selectedChipProfile.summaryLine(),
+                            extra.isEmpty() ? selectedChipProfile.family.id : extra,
+                            selectedChipProfile.pin1Note.isEmpty() ? selectedChipProfile.datasheet : selectedChipProfile.pin1Note));
+                    tvChipSummary.setVisibility(View.VISIBLE);
+                } else {
+                    tvChipSummary.setVisibility(View.GONE);
+                }
+            }
         }
     }
 
     private void setSelectedChip(String chip) {
         if (chip == null) chip = "";
         selectedChip = chip.trim();
+        selectedChipProfile = (chipCatalog != null && !selectedChip.isEmpty())
+                ? chipCatalog.findExact(selectedChip, selectedFamily) : null;
+        if (selectedChipProfile == null && chipCatalog != null && !selectedChip.isEmpty()) {
+            selectedChipProfile = chipCatalog.findExact(selectedChip, null);
+        }
+        if (selectedChipProfile != null) {
+            ChipCatalog.recordRecent(this, selectedChipProfile.family, selectedChipProfile.id);
+        }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_SELECTED_CHIP, selectedChip)
                 .apply();
         updateChipSelectorUI();
+        updateActiveFileUI();
         if (!selectedChip.isEmpty()) {
             log("[CHIP] " + getString(R.string.str_chip_set_toast, selectedChip));
             Toast.makeText(this, getString(R.string.str_chip_set_toast, selectedChip), Toast.LENGTH_SHORT).show();
@@ -3590,10 +3879,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearSelectedChip() {
+        selectedChipProfile = null;
         setSelectedChip("");
     }
 
     private void showChipSelectionDialog() {
+        if (selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL) {
+            showMiniproCatalogSearchDialog();
+            return;
+        }
+        if (chipCatalog != null && isUnifiedNonFlashromMode()) {
+            showUnifiedCatalogSearchDialog();
+            return;
+        }
         AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(R.string.str_dialog_set_chip_title);
 
@@ -3764,6 +4062,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        OperationCoordinator.getInstance().removeObserver(coordinatorObserver);
         proTimerHandler.removeCallbacks(proTimerRunnable);
         optionsMenu = null;
         releaseWakeLockAndScreenOn();
@@ -3967,6 +4266,1100 @@ public class MainActivity extends AppCompatActivity {
         }
 
         adView.setNativeAd(nativeAd);
+    }
+
+    // ── Flujo unificado multimotor v2.0.0 ────────────────────────────────
+
+    private boolean isUnifiedNonFlashromMode() {
+        if (isDummyProgrammer() || isLocalProgrammer()) {
+            return false;
+        }
+        if (selectedFunction == DeviceFunction.FLASHROM_DIRECT) {
+            return false;
+        }
+        return selectedFamily != MemoryFamily.SPI_NOR && selectedFamily != MemoryFamily.LOCAL_BUS;
+    }
+
+    private String currentDeviceDisplayName() {
+        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+        if (profile != null) {
+            if (!detectedMiniproModel.isEmpty()) {
+                return profile.displayName + " (" + detectedMiniproModel + ")";
+            }
+            return profile.displayName;
+        }
+        return selectedProgrammer != null ? selectedProgrammer : "ch341a_spi";
+    }
+
+    private String functionDisplayName(DeviceFunction fn) {
+        if (fn == null) return getString(R.string.v2_func_external_memory);
+        switch (fn) {
+            case AVR_MCU: return getString(R.string.v2_func_avr_mcu);
+            case ESPRESSIF_BOARD: return getString(R.string.v2_func_espressif);
+            case UNIVERSAL_PROGRAMMER: return getString(R.string.v2_func_universal_minipro);
+            case FLASHROM_DIRECT: return getString(R.string.v2_func_flashrom_direct);
+            case EXTERNAL_MEMORY:
+            default: return getString(R.string.v2_func_external_memory);
+        }
+    }
+
+    private String familyDisplayName(MemoryFamily fam) {
+        if (fam == null) return getString(R.string.v2_family_spi_nor);
+        switch (fam) {
+            case I2C_EEPROM: return getString(R.string.v2_family_i2c_24c);
+            case SPI_EEPROM: return getString(R.string.v2_family_spi_eeprom);
+            case MICROWIRE_EEPROM: return getString(R.string.v2_family_microwire_93c);
+            case DATAFLASH: return getString(R.string.v2_family_dataflash);
+            case SPI_NAND: return getString(R.string.v2_family_spi_nand);
+            case AVR_MCU: return getString(R.string.v2_family_avr);
+            case ESP_FIRMWARE: return getString(R.string.v2_family_esp);
+            case MINIPRO_UNIVERSAL:
+                return miniproLogicMode
+                        ? getString(R.string.v2_family_minipro_logic)
+                        : getString(R.string.v2_family_minipro_ic);
+            case SPI_NOR:
+            case LOCAL_BUS:
+            default: return getString(R.string.v2_family_spi_nor);
+        }
+    }
+
+    private void onDeviceProfileConnected(DeviceProfile profile, String deviceName) {
+        if (profile != null && profile.isBootloaderMode) {
+            refreshUnifiedWorkbenchUI();
+            showFirmwareAssistantDialog(profile.firmwareAssistantHint);
+            return;
+        }
+        if (profile != null && profile.role == DeviceProfile.Role.UNIVERSAL_PROGRAMMER) {
+            switchModeAndInvalidate(DeviceFunction.UNIVERSAL_PROGRAMMER, MemoryFamily.MINIPRO_UNIVERSAL, false);
+            log(getString(R.string.v2_minipro_preparing_catalog));
+            executor.execute(() -> {
+                boolean ready = AssetHelper.ensureMiniproCatalogsReady(getApplicationContext());
+                runOnUiThread(() -> {
+                    if (ready) {
+                        runMiniproHardwareProbe();
+                    } else {
+                        log(getString(R.string.v2_minipro_catalog_error));
+                    }
+                });
+            });
+            return;
+        }
+        if (profile != null && (profile.id.equals("usbasp") || profile.id.equals("usbtiny") || profile.id.equals("avrispmk2"))) {
+            switchModeAndInvalidate(DeviceFunction.AVR_MCU, MemoryFamily.AVR_MCU, false);
+            return;
+        }
+        if (profile != null && profile.requiresUserModeSelection) {
+            refreshUnifiedWorkbenchUI();
+            showSerialBridgeModeDialog(profile, deviceName);
+            return;
+        }
+        if (profile != null && !profile.supportedFunctions.isEmpty()) {
+            if (!profile.supportsFunction(selectedFunction)) {
+                selectedFunction = profile.supportedFunctions.get(0);
+            }
+            if (!profile.supportedFamilies.isEmpty() && !profile.supportsFamily(selectedFamily)) {
+                selectedFamily = profile.supportedFamilies.get(0);
+                selectedChipProfile = null;
+            }
+        }
+        refreshUnifiedWorkbenchUI();
+    }
+
+    private void switchModeAndInvalidate(DeviceFunction fn, MemoryFamily fam, boolean announce) {
+        boolean changed = (selectedFunction != fn || selectedFamily != fam);
+        selectedFunction = fn != null ? fn : DeviceFunction.EXTERNAL_MEMORY;
+        selectedFamily = fam != null ? fam : MemoryFamily.SPI_NOR;
+        if (changed) {
+            // Al cambiar de familia/función se cierra transporte serie previo e
+            // invalida la selección anterior del chip para evitar comandos cruzados.
+            if (selectedFamily != MemoryFamily.SPI_NOR
+                    && selectedFamily != MemoryFamily.ESP_FIRMWARE
+                    && selectedFamily != MemoryFamily.AVR_MCU
+                    && selectedFamily != MemoryFamily.I2C_EEPROM) {
+                if (usbController != null) {
+                    usbController.closePtyBridge();
+                }
+            }
+            selectedChip = "";
+            selectedChipProfile = null;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_SELECTED_CHIP, "").apply();
+            updateChipSelectorUI();
+            if (announce) {
+                log(getString(R.string.v2_mode_switched_reset,
+                        functionDisplayName(selectedFunction), familyDisplayName(selectedFamily)));
+            }
+        }
+        refreshUnifiedWorkbenchUI();
+    }
+
+    private void refreshUnifiedWorkbenchUI() {
+        if (btnSelectFunction != null) {
+            btnSelectFunction.setText(functionDisplayName(selectedFunction));
+        }
+        if (btnSelectFamily != null) {
+            btnSelectFamily.setText(familyDisplayName(selectedFamily));
+        }
+        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+        boolean usbConnected = usbController != null && usbController.isConnected();
+        boolean localOrDummy = isDummyProgrammer() || isLocalProgrammer();
+        boolean bootloader = profile != null && profile.isBootloaderMode;
+        boolean miniproT56T76Blocked = selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL
+                && MiniproCatalog.programmerNeedsAlgorithmXml(detectedMiniproModel)
+                && !MiniproBackend.hasAlgorithmXml(AssetHelper.getMiniproShareDir(this));
+
+        boolean canOperate = !bootloader && (usbConnected || localOrDummy);
+        if (btnProbe != null) {
+            boolean showProbe = selectedFamily.supportsReliableDetect || !isUnifiedNonFlashromMode();
+            btnProbe.setEnabled(canOperate && showProbe);
+        }
+        if (btnRead != null) btnRead.setEnabled(canOperate && !miniproT56T76Blocked);
+        if (btnVerify != null) btnVerify.setEnabled(canOperate && !miniproT56T76Blocked);
+        if (btnWrite != null) {
+            boolean allowWrite = canOperate && !miniproT56T76Blocked
+                    && !(selectedFamily == MemoryFamily.SPI_NAND);
+            btnWrite.setEnabled(allowWrite);
+        }
+        if (btnEraseChip != null) {
+            boolean allowErase = canOperate && !miniproT56T76Blocked
+                    && !(selectedFamily == MemoryFamily.SPI_NAND)
+                    && !(selectedFamily == MemoryFamily.ESP_FIRMWARE);
+            btnEraseChip.setEnabled(allowErase);
+        }
+
+        if (tvSupportBadge != null) {
+            if (bootloader) {
+                tvSupportBadge.setText(R.string.v2_badge_bootloader);
+                tvSupportBadge.setTextColor(getColor(R.color.warning));
+            } else if (!usbConnected && !localOrDummy) {
+                tvSupportBadge.setText(R.string.v2_badge_offline);
+                tvSupportBadge.setTextColor(getColor(R.color.text_secondary));
+            } else if (isDummyProgrammer()) {
+                tvSupportBadge.setText(R.string.v2_badge_simulated);
+                tvSupportBadge.setTextColor(getColor(R.color.secondary));
+            } else {
+                CapabilityRegistry.CapabilityEntry cap = profile != null
+                        ? CapabilityRegistry.findCapability(profile.id, selectedFamily) : null;
+                SupportLevel level = cap != null ? cap.supportLevel : SupportLevel.EXPERIMENTAL;
+                if (level == SupportLevel.VALIDATED) {
+                    tvSupportBadge.setText(R.string.v2_badge_validated);
+                    tvSupportBadge.setTextColor(getColor(R.color.success));
+                } else if (level == SupportLevel.SIMULATED) {
+                    tvSupportBadge.setText(R.string.v2_badge_simulated);
+                    tvSupportBadge.setTextColor(getColor(R.color.secondary));
+                } else {
+                    tvSupportBadge.setText(R.string.v2_badge_experimental);
+                    tvSupportBadge.setTextColor(getColor(R.color.warning));
+                }
+            }
+        }
+    }
+
+    private void showFunctionPickerDialog() {
+        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+        final List<DeviceFunction> options = new ArrayList<>();
+        if (profile != null && !profile.supportedFunctions.isEmpty()) {
+            options.addAll(profile.supportedFunctions);
+        } else {
+            options.add(DeviceFunction.EXTERNAL_MEMORY);
+            options.add(DeviceFunction.AVR_MCU);
+            options.add(DeviceFunction.ESPRESSIF_BOARD);
+            options.add(DeviceFunction.UNIVERSAL_PROGRAMMER);
+            options.add(DeviceFunction.FLASHROM_DIRECT);
+        }
+        String[] labels = new String[options.size()];
+        for (int i = 0; i < options.size(); i++) {
+            labels[i] = functionDisplayName(options.get(i));
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.v2_select_function_title)
+                .setItems(labels, (dialog, which) -> {
+                    DeviceFunction chosen = options.get(which);
+                    MemoryFamily defaultFam;
+                    switch (chosen) {
+                        case AVR_MCU: defaultFam = MemoryFamily.AVR_MCU; break;
+                        case ESPRESSIF_BOARD: defaultFam = MemoryFamily.ESP_FIRMWARE; break;
+                        case UNIVERSAL_PROGRAMMER: defaultFam = MemoryFamily.MINIPRO_UNIVERSAL; break;
+                        default: defaultFam = MemoryFamily.SPI_NOR; break;
+                    }
+                    switchModeAndInvalidate(chosen, defaultFam, true);
+                })
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
+    }
+
+    private void showFamilyPickerDialog() {
+        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+        final List<MemoryFamily> options = new ArrayList<>();
+        if (selectedFunction == DeviceFunction.UNIVERSAL_PROGRAMMER) {
+            String[] items = {
+                    getString(R.string.v2_family_minipro_ic),
+                    getString(R.string.v2_family_minipro_logic)
+            };
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.v2_select_family_title)
+                    .setItems(items, (d, which) -> {
+                        miniproLogicMode = (which == 1);
+                        switchModeAndInvalidate(DeviceFunction.UNIVERSAL_PROGRAMMER, MemoryFamily.MINIPRO_UNIVERSAL, true);
+                    })
+                    .setNegativeButton(R.string.str_cancelar, null)
+                    .show();
+            return;
+        }
+        if (selectedFunction == DeviceFunction.AVR_MCU) {
+            options.add(MemoryFamily.AVR_MCU);
+        } else if (selectedFunction == DeviceFunction.ESPRESSIF_BOARD) {
+            options.add(MemoryFamily.ESP_FIRMWARE);
+        } else if (selectedFunction == DeviceFunction.FLASHROM_DIRECT) {
+            options.add(MemoryFamily.SPI_NOR);
+        } else {
+            MemoryFamily[] memoryFamilies = {
+                    MemoryFamily.SPI_NOR,
+                    MemoryFamily.I2C_EEPROM,
+                    MemoryFamily.SPI_EEPROM,
+                    MemoryFamily.MICROWIRE_EEPROM,
+                    MemoryFamily.DATAFLASH,
+                    MemoryFamily.SPI_NAND
+            };
+            for (MemoryFamily f : memoryFamilies) {
+                if (profile == null || profile.supportsFamily(f)) {
+                    options.add(f);
+                }
+            }
+            if (options.isEmpty()) {
+                options.add(MemoryFamily.SPI_NOR);
+            }
+        }
+        String[] labels = new String[options.size()];
+        for (int i = 0; i < options.size(); i++) {
+            MemoryFamily f = options.get(i);
+            CapabilityRegistry.CapabilityEntry cap = profile != null
+                    ? CapabilityRegistry.findCapability(profile.id, f) : null;
+            String badge = "";
+            if (cap != null) {
+                badge = " [" + (cap.supportLevel == SupportLevel.VALIDATED
+                        ? getString(R.string.v2_badge_validated)
+                        : (cap.supportLevel == SupportLevel.SIMULATED
+                        ? getString(R.string.v2_badge_simulated)
+                        : getString(R.string.v2_badge_experimental))) + "]";
+            }
+            labels[i] = familyDisplayName(f) + badge;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.v2_select_family_title)
+                .setItems(labels, (d, which) -> switchModeAndInvalidate(selectedFunction, options.get(which), true))
+                .setNegativeButton(R.string.str_cancelar, null)
+                .show();
+    }
+
+    private void showSerialBridgeModeDialog(DeviceProfile profile, String deviceName) {
+        String[] choices = {
+                getString(R.string.v2_func_external_memory) + " · " + getString(R.string.v2_family_spi_nor) + " (serprog)",
+                getString(R.string.v2_func_external_memory) + " · " + getString(R.string.v2_family_i2c_24c) + " (Arduino I2C)",
+                getString(R.string.v2_func_avr_mcu) + " (AVRDUDE STK500 / Arduino)",
+                getString(R.string.v2_func_espressif) + " (ESP Serial Flasher 2.2.0)"
+        };
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.v2_serial_mode_title)
+                .setItems(choices, (d, which) -> {
+                    switch (which) {
+                        case 0:
+                            selectedProgrammer = "serprog";
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_PROGRAMMER, "serprog").apply();
+                            switchModeAndInvalidate(DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR, true);
+                            break;
+                        case 1:
+                            switchModeAndInvalidate(DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.I2C_EEPROM, true);
+                            break;
+                        case 2:
+                            switchModeAndInvalidate(DeviceFunction.AVR_MCU, MemoryFamily.AVR_MCU, true);
+                            break;
+                        case 3:
+                        default:
+                            switchModeAndInvalidate(DeviceFunction.ESPRESSIF_BOARD, MemoryFamily.ESP_FIRMWARE, true);
+                            break;
+                    }
+                })
+                .setNegativeButton(R.string.str_close, null)
+                .show();
+        log(getString(R.string.v2_serial_mode_msg, deviceName));
+    }
+
+    private void showUnifiedCatalogSearchDialog() {
+        final List<ChipCatalog.ChipProfile> all = chipCatalog.getByFamily(selectedFamily);
+        if (all.isEmpty()) {
+            showChipSelectionDialogLegacy();
+            return;
+        }
+        int density = (int) getResources().getDisplayMetrics().density;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(14 * density, 10 * density, 14 * density, 6 * density);
+
+        EditText etSearch = new EditText(this);
+        etSearch.setHint(R.string.v2_select_chip_search_hint);
+        etSearch.setSingleLine(true);
+        etSearch.setTextColor(getColor(R.color.text_primary));
+        etSearch.setHintTextColor(getColor(R.color.text_secondary));
+        etSearch.setBackgroundResource(R.drawable.bg_input_field);
+        etSearch.setPadding(10 * density, 10 * density, 10 * density, 10 * density);
+        root.addView(etSearch);
+
+        android.widget.ListView listView = new android.widget.ListView(this);
+        LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 300 * density);
+        listLp.topMargin = 8 * density;
+        root.addView(listView, listLp);
+
+        final List<ChipCatalog.ChipProfile> filtered = new ArrayList<>();
+        final List<String> displayItems = new ArrayList<>();
+        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, displayItems);
+        listView.setAdapter(adapter);
+
+        final Runnable updateList = () -> {
+            String q = etSearch.getText() == null ? "" : etSearch.getText().toString();
+            List<ChipCatalog.ChipProfile> hits = chipCatalog.search(q, selectedFamily, null, null, null);
+            List<String> recents = ChipCatalog.getRecentIds(this, selectedFamily);
+            filtered.clear();
+            displayItems.clear();
+            if (q.trim().isEmpty() && !recents.isEmpty()) {
+                for (String rid : recents) {
+                    ChipCatalog.ChipProfile rp = chipCatalog.findById(rid);
+                    if (rp != null && rp.family == selectedFamily && !filtered.contains(rp)) {
+                        filtered.add(rp);
+                        displayItems.add("★ " + rp.summaryLine());
+                    }
+                }
+            }
+            for (ChipCatalog.ChipProfile p : hits) {
+                if (!filtered.contains(p)) {
+                    filtered.add(p);
+                    displayItems.add(p.summaryLine());
+                }
+            }
+            adapter.notifyDataSetChanged();
+        };
+        updateList.run();
+
+        etSearch.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable s) { updateList.run(); }
+        });
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(familyDisplayName(selectedFamily))
+                .setView(root)
+                .setNegativeButton(R.string.str_cancelar, null)
+                .create();
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < filtered.size()) {
+                ChipCatalog.ChipProfile chosen = filtered.get(position);
+                selectedChipProfile = chosen;
+                setSelectedChip(chosen.model);
+                dialog.dismiss();
+            }
+        });
+        dialog.show();
+    }
+
+    private void showChipSelectionDialogLegacy() {
+        selectedFamily = MemoryFamily.SPI_NOR;
+        showChipSelectionDialog();
+    }
+
+    private void showMiniproCatalogSearchDialog() {
+        log(getString(R.string.v2_minipro_preparing_catalog));
+        executor.execute(() -> {
+            boolean ready = AssetHelper.ensureMiniproCatalogsReady(getApplicationContext());
+            if (!ready) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.v2_minipro_catalog_error, Toast.LENGTH_LONG).show());
+                return;
+            }
+            File shareDir = AssetHelper.getMiniproShareDir(getApplicationContext());
+            File xmlFile = new File(shareDir, miniproLogicMode ? "logicic.xml" : "infoic.xml");
+            final String model = detectedMiniproModel.isEmpty() ? "TL866II+" : detectedMiniproModel;
+            runOnUiThread(() -> openMiniproSaxSearchDialog(xmlFile, model, miniproLogicMode));
+        });
+    }
+
+    private void openMiniproSaxSearchDialog(File xmlFile, String programmerModel, boolean logicMode) {
+        int density = (int) getResources().getDisplayMetrics().density;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(14 * density, 10 * density, 14 * density, 6 * density);
+
+        EditText etSearch = new EditText(this);
+        etSearch.setHint(R.string.v2_select_chip_search_hint);
+        etSearch.setSingleLine(true);
+        etSearch.setTextColor(getColor(R.color.text_primary));
+        etSearch.setHintTextColor(getColor(R.color.text_secondary));
+        etSearch.setBackgroundResource(R.drawable.bg_input_field);
+        etSearch.setPadding(10 * density, 10 * density, 10 * density, 10 * density);
+        root.addView(etSearch);
+
+        android.widget.ListView listView = new android.widget.ListView(this);
+        LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 300 * density);
+        listLp.topMargin = 8 * density;
+        root.addView(listView, listLp);
+
+        final List<MiniproCatalog.ChipInfo> hits = new ArrayList<>();
+        final List<String> rows = new ArrayList<>();
+        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, rows);
+        listView.setAdapter(adapter);
+
+        final Runnable runSearch = () -> {
+            final String q = etSearch.getText() == null ? "" : etSearch.getText().toString().trim();
+            executor.execute(() -> {
+                try {
+                    List<MiniproCatalog.ChipInfo> found;
+                    if (logicMode) {
+                        try (InputStream in = new FileInputStream(xmlFile)) {
+                            found = MiniproCatalog.searchLogicIc(in, q, 60);
+                        }
+                    } else {
+                        found = MiniproCatalog.searchInfoIc(xmlFile, programmerModel, q, 60);
+                    }
+                    runOnUiThread(() -> {
+                        hits.clear();
+                        rows.clear();
+                        hits.addAll(found);
+                        for (MiniproCatalog.ChipInfo ci : found) {
+                            rows.add(ci.summary());
+                        }
+                        adapter.notifyDataSetChanged();
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> log("[MiniPro] Error buscando catálogo: " + e.getMessage()));
+                }
+            });
+        };
+        runSearch.run();
+
+        etSearch.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable s) { runSearch.run(); }
+        });
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("MiniPro (" + programmerModel + ")")
+                .setView(root)
+                .setNegativeButton(R.string.str_cancelar, null)
+                .create();
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < hits.size()) {
+                MiniproCatalog.ChipInfo ci = hits.get(position);
+                selectedChipProfile = null;
+                setSelectedChip(ci.name);
+                if (tvChipSummary != null) {
+                    tvChipSummary.setText(ci.summary() + " · " + ci.adapterHint);
+                    tvChipSummary.setVisibility(View.VISIBLE);
+                }
+                dialog.dismiss();
+            }
+        });
+        dialog.show();
+    }
+
+    private void runMiniproHardwareProbe() {
+        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+            return;
+        }
+        MiniproBackend backend = new MiniproBackend();
+        OperationRequest req = new OperationRequest.Builder(CapabilityRegistry.ENGINE_MINIPRO, OperationType.IDENTIFY_PROGRAMMER)
+                .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
+                .function(DeviceFunction.UNIVERSAL_PROGRAMMER)
+                .family(MemoryFamily.MINIPRO_UNIVERSAL)
+                .workingDir(getFilesDir())
+                .build();
+        pendingMiniproProbe = true;
+        executeUnifiedBackendRequest(backend, req);
+    }
+
+    private void dispatchUnifiedOperation(OperationType op) {
+        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+            Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+        if (profile != null && profile.isBootloaderMode) {
+            showFirmwareAssistantDialog(profile.firmwareAssistantHint);
+            return;
+        }
+        if (usbController == null || !usbController.isConnected()) {
+            log(getString(R.string.str_log_err_no_usb_connected));
+            return;
+        }
+
+        // Resolver motor activo según familia y dispositivo
+        String engineId = resolveUnifiedEngineId(profile, selectedFamily);
+        if (CapabilityRegistry.ENGINE_ARDUINO_I2C.equals(engineId)
+                || CapabilityRegistry.ENGINE_BUSPIRATE_I2C.equals(engineId)) {
+            executeDirectSerialI2cOperation(engineId, op);
+            return;
+        }
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String ftdiChannel = prefs.getString(ProgrammerSettingsActivity.KEY_FTDI_CHANNEL, "A");
+        String ch347Variant = prefs.getString(ProgrammerSettingsActivity.KEY_CH347_VARIANT, "auto");
+        String i2cAddr = prefs.getString(ProgrammerSettingsActivity.KEY_I2C_BASE_ADDR, "0x50");
+        boolean rawOob = prefs.getBoolean(ProgrammerSettingsActivity.KEY_NAND_RAW_OOB, false);
+
+        File targetFile = null;
+        if (op == OperationType.READ) {
+            String outName = (selectedChip != null && !selectedChip.isEmpty()
+                    ? sanitizeWorkspaceName(selectedChip.toLowerCase(Locale.US)) : "dump") + ".bin";
+            targetFile = new File(getFilesDir(), outName);
+        } else if (op == OperationType.WRITE || op == OperationType.VERIFY) {
+            targetFile = requireActiveWorkspaceFile();
+            if (targetFile == null) return;
+        }
+
+        if (selectedChip == null || selectedChip.trim().isEmpty()) {
+            if (op != OperationType.PROBE && selectedFamily != MemoryFamily.ESP_FIRMWARE) {
+                showChipSelectionDialog();
+                return;
+            }
+        }
+
+        String progSpec = selectedProgrammer;
+        if (profile != null) {
+            if ("ch347f".equals(profile.id) || "ch347f".equals(ch347Variant)) progSpec = "ch347f";
+            else if ("ch347t".equals(profile.id) || "ch347t".equals(ch347Variant)) progSpec = "ch347t";
+            else if (profile.id.startsWith("ft")) progSpec = profile.id;
+            else if (profile.id.equals("usbasp") || profile.id.equals("usbtiny") || profile.id.equals("avrispmk2")) {
+                progSpec = profile.id;
+            } else if (!detectedMiniproModel.isEmpty()) {
+                progSpec = detectedMiniproModel;
+            }
+        }
+
+        OperationRequest req = new OperationRequest.Builder(engineId, op)
+                .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
+                .function(selectedFunction)
+                .family(selectedFamily)
+                .programmerSpec(progSpec)
+                .channel(profile != null && profile.id.startsWith("ft") ? ftdiChannel : "")
+                .chipProfile(selectedChipProfile)
+                .chipName(selectedChip)
+                .targetFile(targetFile)
+                .verifyAfterWrite(cbVerifyWrite == null || cbVerifyWrite.isChecked())
+                .rawOob(rawOob)
+                .i2cAddressHex(i2cAddr)
+                .regionName(selectedFamily == MemoryFamily.AVR_MCU ? "flash"
+                        : (selectedFamily == MemoryFamily.ESP_FIRMWARE && selectedChipProfile != null
+                        && selectedChipProfile.esp != null ? selectedChipProfile.esp.defaultOffsetHex : ""))
+                .workingDir(getFilesDir())
+                .build();
+
+        ProgrammerBackend backend = createBackendForEngine(engineId);
+        String err = backend.validate(req);
+        if (err != null) {
+            log("[VALIDACIÓN] " + err);
+            Toast.makeText(this, err, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (op == OperationType.WRITE) {
+            final File writeFile = targetFile;
+            confirmWriteBeforeExecution(writeFile,
+                    () -> executeUnifiedBackendRequest(backend, req),
+                    () -> dispatchUnifiedOperation(OperationType.READ));
+            return;
+        }
+        executeUnifiedBackendRequest(backend, req);
+    }
+
+    private String resolveUnifiedEngineId(DeviceProfile profile, MemoryFamily family) {
+        if (family == MemoryFamily.MINIPRO_UNIVERSAL) return CapabilityRegistry.ENGINE_MINIPRO;
+        if (family == MemoryFamily.AVR_MCU) return CapabilityRegistry.ENGINE_AVRDUDE;
+        if (family == MemoryFamily.ESP_FIRMWARE) return CapabilityRegistry.ENGINE_ESPFLASHER;
+        if (family == MemoryFamily.SPI_EEPROM || family == MemoryFamily.MICROWIRE_EEPROM
+                || family == MemoryFamily.DATAFLASH || family == MemoryFamily.SPI_NAND) {
+            return CapabilityRegistry.ENGINE_MEMTOOL;
+        }
+        if (family == MemoryFamily.I2C_EEPROM) {
+            if (profile != null) {
+                if ("ch347t".equals(profile.id) || "ch347f".equals(profile.id)) {
+                    return CapabilityRegistry.ENGINE_CH347EEPROM;
+                }
+                if (profile.id.startsWith("ft")) {
+                    return CapabilityRegistry.ENGINE_FT232HEEPROM;
+                }
+                if ("buspirate".equals(profile.id)) {
+                    return CapabilityRegistry.ENGINE_BUSPIRATE_I2C;
+                }
+                if (profile.transport == DeviceProfile.Transport.SERIAL_BRIDGE) {
+                    return CapabilityRegistry.ENGINE_ARDUINO_I2C;
+                }
+            }
+            return CapabilityRegistry.ENGINE_CH341EEPROM;
+        }
+        return CapabilityRegistry.ENGINE_FLASHROM;
+    }
+
+    private ProgrammerBackend createBackendForEngine(String engineId) {
+        if (CapabilityRegistry.ENGINE_MINIPRO.equals(engineId)) return new MiniproBackend();
+        if (CapabilityRegistry.ENGINE_AVRDUDE.equals(engineId)) return new AvrdudeBackend();
+        if (CapabilityRegistry.ENGINE_ESPFLASHER.equals(engineId)) return new EspFlasherBackend();
+        if (CapabilityRegistry.ENGINE_FLASHROM.equals(engineId)) return new FlashromBackend();
+        return new Eeprom24Backend(engineId);
+    }
+
+    private void confirmWriteBeforeExecution(File file, Runnable onWriteNow, Runnable onBackupFirst) {
+        if (file == null || !file.isFile()) return;
+        executor.execute(() -> {
+            String shaShort = "N/A";
+            try {
+                String full = IntegrityManager.computeHashes(file).getSha256();
+                if (full != null && full.length() >= 16) {
+                    shaShort = full.substring(0, 16) + "…";
+                }
+            } catch (Exception ignored) {
+            }
+            final String shaFinal = shaShort;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                String dev = currentDeviceDisplayName();
+                String fam = familyDisplayName(selectedFamily);
+                String chip = (selectedChip != null && !selectedChip.isEmpty())
+                        ? selectedChip : getString(R.string.str_chip_auto);
+                String sizeStr = TerminalExecutor.formatFileSize(file.length());
+                String body = getString(R.string.v2_confirm_write_body,
+                        dev, fam, chip, file.getName(), sizeStr, shaFinal);
+                if (selectedChipProfile != null && selectedChipProfile.capacityBytes > 0
+                        && selectedFamily.requiresExactImageSize
+                        && file.length() != selectedChipProfile.capacityBytes) {
+                    body = body + "\n\n⚠ " + getString(R.string.v2_size_mismatch_warn,
+                            sizeStr, selectedChipProfile.formatCapacity());
+                }
+                DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
+                CapabilityRegistry.CapabilityEntry cap = profile != null
+                        ? CapabilityRegistry.findCapability(profile.id, selectedFamily) : null;
+                if (cap != null && cap.supportLevel != SupportLevel.VALIDATED) {
+                    body = body + "\n\n⚠ " + getString(R.string.v2_experimental_warn_banner);
+                }
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.v2_confirm_write_title)
+                        .setMessage(body)
+                        .setPositiveButton(R.string.v2_confirm_write_proceed, (d, w) -> onWriteNow.run())
+                        .setNeutralButton(R.string.v2_confirm_write_backup_first, (d, w) -> onBackupFirst.run())
+                        .setNegativeButton(R.string.str_cancelar, null)
+                        .show();
+            });
+        });
+    }
+
+    private void executeUnifiedBackendRequest(ProgrammerBackend backend, OperationRequest initialRequest) {
+        if (flashromExecutor.isRunning()) {
+            Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        executor.execute(() -> {
+            OperationRequest req = initialRequest;
+            OperationCoordinator coordinator = OperationCoordinator.getInstance();
+            if (!coordinator.isUsbSessionStillValid(req)) {
+                runOnUiThread(() -> log(getString(R.string.str_err_logical_usb_lost)));
+                return;
+            }
+            if (req.operationType == OperationType.WRITE && req.targetFile != null && req.targetFile.isFile()) {
+                try {
+                    req = OperationCoordinator.freezeInputForWrite(req, new File(getCacheDir(), "staging"));
+                } catch (Exception e) {
+                    final String msg = e.getMessage();
+                    runOnUiThread(() -> {
+                        log("[ERROR] " + msg);
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                    });
+                    return;
+                }
+            }
+            final ProgrammerBackend.PreparedInvocation inv;
+            try {
+                inv = backend.prepare(getApplicationContext(), req);
+            } catch (Exception e) {
+                final String msg = e.getMessage();
+                runOnUiThread(() -> {
+                    log("[ERROR] " + msg);
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
+            final OperationRequest finalReq = req;
+            final OperationCoordinator.ActiveSession session = coordinator.tryReserve(finalReq);
+            if (session == null) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show());
+                return;
+            }
+
+            runOnUiThread(() -> {
+                if (inv.requiresUsbDirectFd && !inv.requiresSerialBridge && usbController != null) {
+                    usbController.closePtyBridge();
+                }
+                activeCoordinatorSession = session;
+                activeOperationRequest = finalReq;
+                activeOperationBackend = backend;
+                activeOperationStartedAt = System.currentTimeMillis();
+                operationWorkingDir = finalReq.workingDir != null ? finalReq.workingDir : getFilesDir();
+                lastEquivalentCommand = inv.equivalentCommand;
+                flashromNotificationText = finalReq.engineId + " · " + finalReq.operationType.name();
+                log("$ " + inv.equivalentCommand);
+                FlashromOperationService.start(this, flashromNotificationText);
+                int fd = (inv.requiresUsbDirectFd && usbController != null) ? usbController.getCurrentFd() : -1;
+                flashromExecutor.execute(inv.executable, inv.args, fd, inv.requiresSerialBridge, operationWorkingDir);
+            });
+        });
+    }
+
+    private void executeDirectSerialI2cOperation(String engineId, OperationType op) {
+        if (selectedChipProfile == null && op != OperationType.PROBE) {
+            showChipSelectionDialog();
+            return;
+        }
+        OperationRequest req = new OperationRequest.Builder(engineId, op)
+                .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
+                .function(DeviceFunction.EXTERNAL_MEMORY)
+                .family(MemoryFamily.I2C_EEPROM)
+                .chipProfile(selectedChipProfile)
+                .chipName(selectedChip)
+                .workingDir(getFilesDir())
+                .build();
+        OperationCoordinator.ActiveSession session = OperationCoordinator.getInstance().tryReserve(req);
+        if (session == null) {
+            Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        executor.execute(() -> {
+            long start = System.currentTimeMillis();
+            boolean ok = false;
+            String message = "";
+            File outFile = null;
+            try {
+                if (!usbController.ensurePtyBridge("serprog")) {
+                    throw new IOException("Could not open USB serial port");
+                }
+                PtyBridge bridge = usbController.getPtyBridge();
+                if (bridge == null || !bridge.isOpen()) {
+                    throw new IOException("Serial bridge unavailable");
+                }
+                bridge.setControlLines(true, true);
+                bridge.purge();
+                InputStream sin = bridge.createDirectSerialInputStream();
+                OutputStream sout = bridge.createDirectSerialOutputStream();
+                if (sin == null || sout == null) {
+                    throw new IOException("Serial transport busy");
+                }
+                if (CapabilityRegistry.ENGINE_ARDUINO_I2C.equals(engineId)) {
+                    ArduinoI2cProtocol.HelloInfo hi = ArduinoI2cProtocol.handshake(sin, sout);
+                    log("[Arduino I2C] Connected: proto v" + hi.version + " maxChunk=" + hi.maxChunk);
+                    if (op == OperationType.PROBE) {
+                        ok = true;
+                        message = "Arduino I2C v" + hi.version;
+                    } else if (op == OperationType.READ && selectedChipProfile != null) {
+                        outFile = new File(getFilesDir(), sanitizeWorkspaceName(selectedChipProfile.model) + ".bin");
+                        long total = selectedChipProfile.capacityBytes;
+                        int chunkMax = Math.min(ArduinoI2cProtocol.MAX_CHUNK, Math.max(1, hi.maxChunk));
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                            long pos = 0L;
+                            while (pos < total) {
+                                int addr7 = selectedChipProfile.computeI2cAddress7(pos, selectedChipProfile.baseAddress7);
+                                int internalAddr = (int) (pos % Math.max(1L, selectedChipProfile.bankBytes));
+                                int bankRem = (int) (selectedChipProfile.bankBytes - internalAddr);
+                                int n = (int) Math.min(chunkMax, Math.min(total - pos, bankRem));
+                                byte[] blk = ArduinoI2cProtocol.readBlock(sin, sout, addr7,
+                                        selectedChipProfile.addressBytes, internalAddr, n);
+                                fos.write(blk);
+                                pos += blk.length;
+                                OperationCoordinator.getInstance().publishProgress(
+                                        new OperationCoordinator.ProgressEvent("read", pos, total, "PROGRESS"));
+                            }
+                        }
+                        ok = true;
+                        message = "Read " + total + " bytes";
+                    } else {
+                        message = "Use READ or PROBE for Arduino I2C";
+                    }
+                } else {
+                    BusPirateI2cProtocol.enterBitbangMode(sin, sout);
+                    try {
+                        BusPirateI2cProtocol.enterI2cMode(sin, sout);
+                        if (op == OperationType.PROBE) {
+                            ok = true;
+                            message = "Bus Pirate I2C1 ready";
+                        } else if (op == OperationType.READ && selectedChipProfile != null) {
+                            outFile = new File(getFilesDir(), sanitizeWorkspaceName(selectedChipProfile.model) + ".bin");
+                            long total = selectedChipProfile.capacityBytes;
+                            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                long pos = 0L;
+                                while (pos < total) {
+                                    int addr7 = selectedChipProfile.computeI2cAddress7(pos, selectedChipProfile.baseAddress7);
+                                    int internalAddr = (int) (pos % Math.max(1L, selectedChipProfile.bankBytes));
+                                    int bankRem = (int) (selectedChipProfile.bankBytes - internalAddr);
+                                    int n = (int) Math.min(32, Math.min(total - pos, bankRem));
+                                    byte[] blk = BusPirateI2cProtocol.readEepromBlock(sin, sout, addr7,
+                                            selectedChipProfile.addressBytes, internalAddr, n);
+                                    fos.write(blk);
+                                    pos += blk.length;
+                                    OperationCoordinator.getInstance().publishProgress(
+                                            new OperationCoordinator.ProgressEvent("read", pos, total, "PROGRESS"));
+                                }
+                            }
+                            ok = true;
+                            message = "Read " + total + " bytes";
+                        }
+                    } finally {
+                        try { BusPirateI2cProtocol.returnToBbioAndSpi(sin, sout, true); } catch (Exception ignored) {}
+                    }
+                }
+            } catch (Exception e) {
+                message = e.getMessage() != null ? e.getMessage() : "Serial I2C error";
+                log("[ERROR] " + message);
+            }
+            OperationResult res = new OperationResult.Builder(req.sessionId,
+                    ok ? (op == OperationType.READ ? OperationResult.Status.READ_COMPLETE : OperationResult.Status.PROBE_OK)
+                            : OperationResult.Status.FAILED)
+                    .exitCode(ok ? 0 : 1)
+                    .outputFile(outFile)
+                    .message(message)
+                    .durationMs(System.currentTimeMillis() - start)
+                    .build();
+            OperationCoordinator.getInstance().finishSession(session, res);
+            if (ok && outFile != null && outFile.isFile()) {
+                final String rel = toWorkspaceRelative(outFile);
+                runOnUiThread(() -> {
+                    if (rel != null && !rel.isEmpty()) {
+                        hasReadData = true;
+                        hasUnexportedRead = true;
+                        setActiveFile(rel, true);
+                    }
+                });
+            }
+        });
+    }
+
+    // ── Comandos de terminal para motores v2.0.0 ─────────────────────────
+
+    private void handleMiniproTerminalCommand(String[] tokens, File workingDir) {
+        List<String> rawArgs = tokens.length > 1
+                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
+                : Collections.singletonList("-V");
+        String validationError = MiniproBackend.validateCustomArgs(rawArgs);
+        if (validationError != null) {
+            log("[MiniPro] " + validationError);
+            return;
+        }
+        MiniproBackend backend = new MiniproBackend();
+        OperationRequest req = new OperationRequest.Builder(CapabilityRegistry.ENGINE_MINIPRO, OperationType.CUSTOM)
+                .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
+                .function(DeviceFunction.UNIVERSAL_PROGRAMMER)
+                .family(MemoryFamily.MINIPRO_UNIVERSAL)
+                .programmerSpec(detectedMiniproModel)
+                .customArgs(rawArgs)
+                .workingDir(workingDir)
+                .build();
+        if (rawArgs.contains("-k")) pendingMiniproProbe = true;
+        executeUnifiedBackendRequest(backend, req);
+    }
+
+    private void handleMemtoolTerminalCommand(String[] tokens, File workingDir) {
+        List<String> rawArgs = tokens.length > 1
+                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
+                : Collections.singletonList("--list");
+        File binary = AssetHelper.resolveNativeBinary(this, "libmemtool.so");
+        if (binary == null) {
+            log(getString(R.string.v2_engine_missing, "memtool"));
+            return;
+        }
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
+            log(getString(R.string.v2_operation_locked));
+            return;
+        }
+        boolean offlineOnly = rawArgs.contains("--list") || rawArgs.contains("-h") || rawArgs.contains("--help")
+                || rawArgs.contains("--version");
+        int fd = (!offlineOnly && usbController != null) ? usbController.getCurrentFd() : -1;
+        if (fd >= 0 && usbController != null) usbController.closePtyBridge();
+        operationWorkingDir = workingDir;
+        lastEquivalentCommand = "memtool " + android.text.TextUtils.join(" ", rawArgs);
+        log("$ " + lastEquivalentCommand);
+        FlashromOperationService.start(this, "memtool");
+        flashromExecutor.execute(binary, rawArgs.toArray(new String[0]), fd, false, workingDir);
+    }
+
+    private void handleAvrdudeTerminalCommand(String[] tokens, File workingDir) {
+        List<String> rawArgs = tokens.length > 1
+                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
+                : Collections.singletonList("-?");
+        String validationError = AvrdudeBackend.validateCustomArgs(rawArgs);
+        if (validationError != null) {
+            log("[AVRDUDE] " + validationError);
+            return;
+        }
+        AvrdudeBackend backend = new AvrdudeBackend();
+        OperationRequest req = new OperationRequest.Builder(CapabilityRegistry.ENGINE_AVRDUDE, OperationType.CUSTOM)
+                .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
+                .function(DeviceFunction.AVR_MCU)
+                .family(MemoryFamily.AVR_MCU)
+                .customArgs(rawArgs)
+                .workingDir(workingDir)
+                .build();
+        executeUnifiedBackendRequest(backend, req);
+    }
+
+    private void handleEspFlasherTerminalCommand(String[] tokens, File workingDir) {
+        List<String> rawArgs = tokens.length > 1
+                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
+                : Collections.singletonList("--help");
+        File binary = AssetHelper.resolveNativeBinary(this, "libespflasher_bin.so");
+        if (binary == null) {
+            log(getString(R.string.v2_engine_missing, "espflasher"));
+            return;
+        }
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
+            log(getString(R.string.v2_operation_locked));
+            return;
+        }
+        operationWorkingDir = workingDir;
+        lastEquivalentCommand = "espflasher " + android.text.TextUtils.join(" ", rawArgs);
+        log("$ " + lastEquivalentCommand);
+        FlashromOperationService.start(this, "espflasher");
+        flashromExecutor.execute(binary, rawArgs.toArray(new String[0]), -1, false, workingDir);
+    }
+
+    // ── Barra de estado siempre visible, asistente y utilidades v2 ───────
+
+    private void abortActiveHardwareOperation() {
+        OperationCoordinator.getInstance().markCancelRequested();
+        FlashromOperationService.stop(getApplicationContext());
+        if (terminalExecutor != null) {
+            terminalExecutor.abortCurrentCommand();
+        }
+        if (flashromExecutor != null) {
+            flashromExecutor.abort();
+        }
+    }
+
+    private void syncActiveSessionUI() {
+        OperationCoordinator.ActiveSession current = OperationCoordinator.getInstance().getActiveSession();
+        if (current != null) {
+            showOperationStatusBar(current);
+        }
+    }
+
+    private void showOperationStatusBar(OperationCoordinator.ActiveSession session) {
+        if (layoutOpStatus == null) return;
+        layoutOpStatus.setVisibility(View.VISIBLE);
+        if (tvOpPhase != null && session != null) {
+            tvOpPhase.setText(session.request.engineId + " · " + session.currentPhase);
+        }
+        if (pbOpProgress != null) {
+            pbOpProgress.setIndeterminate(true);
+        }
+    }
+
+    private void updateOperationProgressBar(OperationCoordinator.ActiveSession session,
+                                            OperationCoordinator.ProgressEvent event) {
+        if (layoutOpStatus == null || event == null) return;
+        layoutOpStatus.setVisibility(View.VISIBLE);
+        int pct = event.percent();
+        if (tvOpPhase != null) {
+            String phaseText = event.phase;
+            if (pct >= 0) {
+                phaseText = event.phase + " (" + pct + "%)";
+            }
+            tvOpPhase.setText(phaseText);
+        }
+        if (pbOpProgress != null) {
+            if (pct >= 0) {
+                pbOpProgress.setIndeterminate(false);
+                pbOpProgress.setMax(100);
+                pbOpProgress.setProgress(pct);
+            } else {
+                pbOpProgress.setIndeterminate(true);
+            }
+        }
+    }
+
+    private void hideOperationStatusBar(OperationResult result) {
+        if (layoutOpStatus != null) {
+            layoutOpStatus.setVisibility(View.GONE);
+        }
+        if (result != null && tvOpPhase != null) {
+            tvOpPhase.setText(result.isSuccess()
+                    ? getString(R.string.v2_op_done_ok)
+                    : getString(R.string.v2_op_done_fail, result.exitCode));
+        }
+    }
+
+    private void showFirmwareAssistantDialog(String directHint) {
+        if (directHint != null && !directHint.isEmpty()) {
+            showSingleFirmwareGuide(FirmwareAssistant.forHint(directHint));
+            return;
+        }
+        final String[] hints = { "pico_serprog", "arduino_serprog", "arduino_i2c", "tl866ii_bootloader" };
+        String[] labels = new String[hints.length];
+        for (int i = 0; i < hints.length; i++) {
+            FirmwareAssistant.Guide g = FirmwareAssistant.forHint(hints[i]);
+            labels[i] = g.boardTitle + " (" + g.firmwareName + ")";
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.v2_firmware_assistant_title)
+                .setItems(labels, (d, which) -> showSingleFirmwareGuide(FirmwareAssistant.forHint(hints[which])))
+                .setNegativeButton(R.string.str_close, null)
+                .show();
+    }
+
+    private void showSingleFirmwareGuide(FirmwareAssistant.Guide guide) {
+        String body = guide.firmwareName + "\n\n" + guide.wiringSummary + "\n\n" + guide.stepsSummary;
+        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this)
+                .setTitle(guide.boardTitle)
+                .setMessage(body)
+                .setPositiveButton(R.string.str_close, null);
+        if ("arduino_i2c".equals(guide.id)) {
+            b.setNeutralButton(R.string.v2_menu_export_arduino_i2c, (d, w) -> exportArduinoI2cFirmware());
+        } else if ("arduino_serprog".equals(guide.id)) {
+            b.setNeutralButton(R.string.menu_export_serprog, (d, w) -> exportSerprogFirmware());
+        }
+        b.show();
+    }
+
+    private void exportArduinoI2cFirmware() {
+        File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        if (downloadsDir != null && exportAssetToDir("i2c_eeprom_arduino.ino", downloadsDir)) {
+            log(getString(R.string.v2_export_arduino_i2c_ok));
+            Toast.makeText(this, R.string.v2_export_arduino_i2c_ok, Toast.LENGTH_LONG).show();
+        } else {
+            log(getString(R.string.v2_export_arduino_i2c_err));
+            Toast.makeText(this, R.string.v2_export_arduino_i2c_err, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void copyEquivalentCommand() {
+        if (lastEquivalentCommand == null || lastEquivalentCommand.trim().isEmpty()) {
+            Toast.makeText(this, R.string.v2_no_command_yet, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("flash_spi_tool_cmd", lastEquivalentCommand));
+            Toast.makeText(this, R.string.v2_copied_command, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void shareSanitizedLog() {
+        String raw = tvLog != null && tvLog.getText() != null ? tvLog.getText().toString() : "";
+        if (raw.trim().isEmpty()) {
+            Toast.makeText(this, R.string.str_no_log_to_copy, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String sanitized = OperationCoordinator.sanitizeLogForShare(raw, getFilesDir());
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_SUBJECT, "Flash SPI Tool diagnostic log");
+        share.putExtra(Intent.EXTRA_TEXT, sanitized);
+        startActivity(Intent.createChooser(share, getString(R.string.v2_menu_share_sanitized_log)));
     }
 
     @SuppressWarnings("deprecation")

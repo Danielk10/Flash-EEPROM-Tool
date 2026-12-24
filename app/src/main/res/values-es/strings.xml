@@ -471,4 +471,114 @@
     <string name="str_default_layout_file">layout.txt</string>
     <string name="str_terminal_usage_file">Uso: %1$s &lt;archivo&gt;</string>
     <string name="str_about_version">Versión %1$s · Build %2$d</string>
+
+    <!-- v2.0.0 Diagramas de conexión -->
+    <string name="str_pinout_i2c_24c">EEPROM I2C (24C01–24C1024)</string>
+    <string name="str_pinout_i2c_24c_header">EEPROM I2C 24Cxx · Cableado SOIC8</string>
+    <string name="str_pinout_i2c_24c_note">SDA y SCL requieren pull-ups de 4.7k. Pon WP a GND para escribir. 24C1024 usa 0x50+0x51.</string>
+    <string name="str_pinout_24lc1025">Microchip 24LC1025 (A2=VCC)</string>
+    <string name="str_pinout_24lc1025_header">Microchip 24LC1025 · SOIC8 (A2 OBLIGATORIO A VCC)</string>
+    <string name="str_pinout_24lc1025_note">CRÍTICO: Pin 3 (A2) DEBE ir a VCC en 24LC1025. Banco 0=0x50, Banco 1=0x54 (bit B0).</string>
+    <string name="str_pinout_ftdi_i2c">FTDI MPSSE I2C (AN_113)</string>
+    <string name="str_pinout_ftdi_i2c_header">FT232H / FT2232H / FT4232H · AN_113 MPSSE I2C</string>
+    <string name="str_pinout_ftdi_i2c_note">Puentea AD1+AD2 para SDA, AD0 para SCL (pull-ups 4.7k a 3.3V). Solo canales A/B (C/D sin MPSSE).</string>
+    <string name="str_pinout_ch347">CH347T / CH347F (SPI e I2C)</string>
+    <string name="str_pinout_ch347_header">CH347T (55db) / CH347F (55de) · SPI e I2C 3.3V</string>
+    <string name="str_pinout_ch347_note">Comprueba el jumper de modo CH347 (Modo 1/2/3). Microwire 93Cxx está excluido en CH347.</string>
+    <string name="str_pinout_microwire">EEPROM Microwire (93C46/56/66/86)</string>
+    <string name="str_pinout_microwire_header">Microwire 93Cxx · SOIC8 (ORG x8/x16)</string>
+    <string name="str_pinout_microwire_note">Pin 6 ORG: GND=8 bits (x8), VCC=16 bits (x16). CS activo en ALTO. Solo CH341A y FTDI.</string>
+    <string name="str_pinout_at45db">DataFlash AT45DB (aviso SOIC8)</string>
+    <string name="str_pinout_at45db_header">DataFlash AT45DB · ¡Pinout SOIC8 distinto a 25Q!</string>
+    <string name="str_pinout_at45db_note">AVISO: ¡No es igual a 25Q! Pin 6=VCC, Pin 7=GND, Pin 8=SO. Página por defecto 264 B (binaria 256 B).</string>
+    <string name="str_pinout_avr_icsp">AVR ICSP 6 pines (USBasp / ISP)</string>
+    <string name="str_pinout_avr_icsp_header">Conector AVR ICSP 2x3 · ATmega / ATtiny</string>
+    <string name="str_pinout_avr_icsp_note">Iguala tensión (3.3V/5V). Lee firma y respalda Flash/EEPROM antes de grabar. No toques fusibles sin copia.</string>
+    <string name="str_pinout_esp_uart">Espressif ESP8266 / ESP32 UART</string>
+    <string name="str_pinout_esp_uart_header">ESP8266 / ESP32 / C3 / S3 · UART / CDC 3.3V</string>
+    <string name="str_pinout_esp_uart_note">¡SOLO LÓGICA 3.3V! Mantén GPIO0 en bajo y pulsa EN para modo bootloader ROM. eFuses bloqueados.</string>
+    <string name="str_pinout_minipro_zif">MiniPro / XGecu Orientación ZIF</string>
+    <string name="str_pinout_minipro_zif_header">MiniPro / XGecu · Guía Pin 1 en ZIF-40 / ZIF-48</string>
+    <string name="str_pinout_minipro_zif_note">Palanca ARRIBA, muesca ARRIBA, Pin 1 arriba-izquierda, alinear abajo. T56/T76 requieren algorithm.xml.</string>
+
+    <!-- v2.0.0 Flujo unificado -->
+    <string name="v2_badge_validated">Validado</string>
+    <string name="v2_badge_experimental">Experimental</string>
+    <string name="v2_badge_simulated">Simulado</string>
+    <string name="v2_badge_bootloader">Bootloader</string>
+    <string name="v2_badge_offline">Sin conexión</string>
+    <string name="v2_func_label">Función</string>
+    <string name="v2_family_label">Familia</string>
+    <string name="v2_btn_wiring">Conexión</string>
+    <string name="v2_btn_wiring_cd">Abrir diagrama de pines y conexión contextual</string>
+    <string name="v2_btn_switch_device">Cambiar</string>
+    <string name="v2_op_stop">Detener</string>
+    <string name="v2_op_phase_running">Operación en curso…</string>
+    <string name="v2_op_phase_connecting">Conectando…</string>
+    <string name="v2_op_phase_backup">Creando copia de recuperación…</string>
+    <string name="v2_op_phase_reading">Leyendo…</string>
+    <string name="v2_op_phase_writing">Escribiendo…</string>
+    <string name="v2_op_phase_verifying">Verificando…</string>
+    <string name="v2_op_phase_erasing">Borrando…</string>
+    <string name="v2_op_done_ok">Completado correctamente</string>
+    <string name="v2_op_done_fail">Finalizó con error (código %1$d)</string>
+    <string name="v2_func_external_memory">Memoria externa</string>
+    <string name="v2_func_avr_mcu">Microcontrolador AVR</string>
+    <string name="v2_func_espressif">Placa Espressif</string>
+    <string name="v2_func_universal_minipro">Programador universal (MiniPro)</string>
+    <string name="v2_func_flashrom_direct">Flashrom directo</string>
+    <string name="v2_family_spi_nor">Flash SPI NOR (25Q/25L)</string>
+    <string name="v2_family_i2c_24c">EEPROM I2C (24Cxx / 24LC1025)</string>
+    <string name="v2_family_spi_eeprom">EEPROM SPI (25LC / 95xxx)</string>
+    <string name="v2_family_microwire_93c">EEPROM Microwire (93Cxx)</string>
+    <string name="v2_family_dataflash">DataFlash (AT45DB)</string>
+    <string name="v2_family_spi_nand">SPI NAND (W25N01GV)</string>
+    <string name="v2_family_avr">AVR MCU (ATmega / ATtiny)</string>
+    <string name="v2_family_esp">Espressif (ESP8266 / ESP32)</string>
+    <string name="v2_family_minipro_ic">Catálogo MiniPro (Memoria / MCU)</string>
+    <string name="v2_family_minipro_logic">Test CI Lógico MiniPro (-T)</string>
+    <string name="v2_select_function_title">Seleccionar función de trabajo</string>
+    <string name="v2_select_family_title">Seleccionar familia de destino</string>
+    <string name="v2_select_chip_search_hint">Buscar modelo, alias o familia…</string>
+    <string name="v2_chip_summary_fmt">%1$s · %2$s · %3$s</string>
+    <string name="v2_size_match_ok">Tamaño OK (%1$s)</string>
+    <string name="v2_size_mismatch_warn">Tamaño distinto: archivo %1$s vs chip %2$s</string>
+    <string name="v2_confirm_write_title">Confirmar escritura</string>
+    <string name="v2_confirm_write_body">Dispositivo: %1$s\nFamilia: %2$s\nComponente: %3$s\nArchivo: %4$s (%5$s)\nSHA-256: %6$s\n\nVerifica cableado, voltaje y Pin 1 antes de grabar. Se recomienda respaldar el chip antes.</string>
+    <string name="v2_confirm_write_proceed">Escribir ahora</string>
+    <string name="v2_confirm_write_backup_first">Respaldar chip primero</string>
+    <string name="v2_confirm_erase_detail">Dispositivo: %1$s\nFamilia: %2$s\nComponente: %3$s\n\nEsto borrará todos los datos almacenados en el componente.</string>
+    <string name="v2_experimental_warn_banner">Soporte experimental: combinación pendiente de verificación en hardware físico.</string>
+    <string name="v2_minipro_t56_t76_blocked">MiniPro %1$s detectado. Las operaciones de chip requieren algorithm.xml (no incluido en esta compilación); siguen disponibles la detección y el catálogo offline.</string>
+    <string name="v2_minipro_preparing_catalog">Preparando catálogo offline de MiniPro (verificación SHA-256 inicial)…</string>
+    <string name="v2_minipro_catalog_ready">Catálogo MiniPro listo (%1$d entradas).</string>
+    <string name="v2_minipro_catalog_error">No se pudo preparar el catálogo MiniPro (revisa el espacio libre).</string>
+    <string name="v2_serial_mode_title">Elegir modo del puente serie</string>
+    <string name="v2_serial_mode_msg">Puente USB-serie genérico detectado (%1$s). Aún no se envió reset DTR/RTS. Elige cómo usarlo:</string>
+    <string name="v2_usb_picker_title">Seleccionar programador USB</string>
+    <string name="v2_firmware_assistant_title">Asistente de firmware</string>
+    <string name="v2_export_arduino_i2c_ok">Sketch Arduino I2C EEPROM exportado a Descargas (i2c_eeprom_arduino.ino).</string>
+    <string name="v2_export_arduino_i2c_err">No se pudo exportar i2c_eeprom_arduino.ino.</string>
+    <string name="v2_menu_firmware_assistant">Asistente de firmware</string>
+    <string name="v2_menu_export_arduino_i2c">Exportar firmware Arduino I2C</string>
+    <string name="v2_menu_copy_command">Copiar comando equivalente</string>
+    <string name="v2_menu_share_sanitized_log">Compartir registro saneado</string>
+    <string name="v2_copied_command">Comando copiado al portapapeles</string>
+    <string name="v2_no_command_yet">Aún no se ha ejecutado ningún comando</string>
+    <string name="v2_operation_locked">Ya hay una operación física en curso. Espera o pulsa Detener primero.</string>
+    <string name="v2_mode_switched_reset">Modo cambiado a %1$s / %2$s. Se limpió la selección previa del chip; confirma chip y archivo.</string>
+    <string name="v2_engine_missing">El motor nativo «%1$s» no está disponible en esta ABI.</string>
+    <string name="v2_esp_segment_prompt_title">Offset Flash Espressif</string>
+    <string name="v2_esp_segment_prompt_hint">Offset hex (alineado a 4 KiB, ej. 0x10000)</string>
+    <string name="v2_esp_invalid_map">Mapa de segmentos Espressif inválido: %1$s</string>
+    <string name="v2_avr_fuse_blocked">La escritura directa de fusibles/lock AVR está bloqueada en modo estándar por seguridad.</string>
+    <string name="v2_settings_v2_section_title">Opciones multimotor y bus</string>
+    <string name="v2_settings_ftdi_channel">Canal FTDI MPSSE (solo A/B; C/D no tienen MPSSE)</string>
+    <string name="v2_settings_ch347_variant">Variante / Modo CH347</string>
+    <string name="v2_settings_i2c_addr">Dirección base I2C de 7 bits (0x50–0x57)</string>
+    <string name="v2_settings_nand_raw_oob">SPI NAND: incluir zona OOB (--raw-oob)</string>
+    <string name="v2_settings_dataflash_256">DataFlash AT45DB: páginas binarias de 256 B (sin marcar = 264 B)</string>
+    <string name="v2_settings_firmware_assist_title">Asistentes de firmware</string>
+    <string name="v2_settings_firmware_assist_desc">Exporta sketches de Arduino serprog o Arduino I2C EEPROM, o consulta la guía RP2040 BOOTSEL pico-serprog.</string>
+    <string name="v2_btn_open_fw_assistant">Abrir asistente de firmware</string>
 </resources>

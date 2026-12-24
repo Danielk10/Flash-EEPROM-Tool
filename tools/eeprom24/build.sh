@@ -9,6 +9,9 @@ CC="${CC:-clang}"
 CXX="${CXX:-clang++}"
 name="${1:-}"
 
+# Mantener generated_profiles.h sincronizado con el catálogo común.
+python3 "$here/../catalog/generate_profiles.py"
+
 case "$name" in
     ch341eeprom)
         project=command-tab/ch341eeprom
@@ -23,9 +26,10 @@ case "$name" in
         adapter=ch347
         ;;
     ft232heeprom)
-        project=bigbigmdm/IMSProg
-        revision=83d142ede60b6765cee8ccc48c871a3bc00fcfae
-        checksum=9d33df89b38c168e3a7a51eb81278aec52459208934937ac9cdd3a47aa0a5452
+        # Implementación MPSSE I2C directa según FTDI AN_113 usando libftdi1 del proyecto.
+        project=local/an113-mpsse
+        revision=v2.0.0
+        checksum=""
         adapter=ft232h
         ;;
     *) echo "Uso: bash build.sh ch341eeprom|ch347eeprom|ft232heeprom" >&2; exit 2 ;;
@@ -58,42 +62,44 @@ if ! grep -aq ANDROID_USB_FD "$usb"; then
 fi
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
-echo "Preparando $project ($revision)"
-if [[ -n "${EEPROM_SOURCE_ARCHIVE:-}" ]]; then
-    cp "$EEPROM_SOURCE_ARCHIVE" "$tmp/source.tar.gz"
-else
-    curl --http1.1 -fsSL --retry 3 "https://codeload.github.com/$project/tar.gz/$revision" -o "$tmp/source.tar.gz"
-fi
-(cd "$tmp" && echo "$checksum  source.tar.gz" | sha256sum -c -)
-tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp"
 
 cflags=(-fPIE -Oz -flto -fstack-protector-strong -D_FORTIFY_SOURCE=2
         -ffunction-sections -fdata-sections "-ffile-prefix-map=$tmp=."
-        "-I$usr/include" "-I$usr/include/libusb-1.0" "-I$usr/include/libftdi1")
+        "-I$here" "-I$usr/include" "-I$usr/include/libusb-1.0" "-I$usr/include/libftdi1")
 ldflags=(-pie -flto -Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now -Wl,--gc-sections "-L$usr/lib")
-# La libftdi de Termux para ARMv7 importa __aeabi_* de Bionic (LIBC_PRIVATE).
 if [[ "${ANDROID_ABI:-}" == armeabi-v7a && "$adapter" == ft232h ]]; then ldflags+=(-Wl,--allow-shlib-undefined); fi
 libs=(-Wl,--no-as-needed "$usb" -llog)
+
 if [[ "$adapter" == ft232h ]]; then
-    src="$tmp/IMSProg_programmer"
-    patch --batch -d "$src" -p0 < "$here/ft232all.patch"
-    "$CXX" "${cflags[@]}" -std=c++17 -c "$src/ft232all.cpp" -o "$tmp/driver.o"
-    linker="$CXX"
-    header=ft232all.h
+    echo "Compilando $name (FTDI AN_113 MPSSE I2C para FT232H/FT2232H/FT4232H)"
     libs=("$ftdi" "${libs[@]}")
+    for unit in cli ft232h; do
+        "$CC" "${cflags[@]}" -Wall -Wextra -Werror -c "$here/$unit.c" -o "$tmp/$unit.o"
+    done
+    linker="$CC"
+    header=""
 else
+    echo "Preparando $project ($revision)"
+    if [[ -n "${EEPROM_SOURCE_ARCHIVE:-}" ]]; then
+        cp "$EEPROM_SOURCE_ARCHIVE" "$tmp/source.tar.gz"
+    else
+        curl --http1.1 -fsSL --retry 3 "https://codeload.github.com/$project/tar.gz/$revision" -o "$tmp/source.tar.gz"
+    fi
+    (cd "$tmp" && echo "$checksum  source.tar.gz" | sha256sum -c -)
+    tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp"
     src="$tmp"
     header="${name}.h"
     "$CC" "${cflags[@]}" -c "$src/${adapter}funcs.c" -o "$tmp/driver.o"
     linker="$CC"
+    if [[ "$adapter" == ch341 ]]; then
+        "$CC" "${cflags[@]}" -c "$src/ch341eeprom.c" -o "$tmp/cli.o"
+    else
+        for unit in cli "$adapter"; do
+            "$CC" "${cflags[@]}" -Wall -Wextra -isystem "$src" -c "$here/$unit.c" -o "$tmp/$unit.o"
+        done
+    fi
 fi
-if [[ "$adapter" == ch341 ]]; then
-    "$CC" "${cflags[@]}" -c "$src/ch341eeprom.c" -o "$tmp/cli.o"
-else
-    for unit in cli "$adapter"; do
-        "$CC" "${cflags[@]}" -Wall -Wextra -isystem "$src" -c "$here/$unit.c" -o "$tmp/$unit.o"
-    done
-fi
+
 bin="$tmp/$name"
 "$linker" "${ldflags[@]}" "$tmp"/*.o "${libs[@]}" -o "$bin"
 
@@ -110,9 +116,11 @@ fi
 grep NEEDED <<< "$dynamic"
 grep -Fq '[libusb-1.0.so]' <<< "$dynamic"
 if [[ -x /system/bin/linker64 || -x /system/bin/linker ]]; then
-    LD_LIBRARY_PATH="$usr/lib:${PREFIX:-/data/data/com.termux/files/usr}/lib" "$bin" -h | grep 24c1024
+    LD_LIBRARY_PATH="$usr/lib:${PREFIX:-/data/data/com.termux/files/usr}/lib" "$bin" -h | grep 24lc1025
 fi
 mkdir -p "$usr/bin" "$usr/include"
-sed -e 's/[[:space:]]*$//' -e '$ { /^$/d; }' "$src/$header" > "$usr/include/$header"
+if [[ -n "$header" && -f "$src/$header" ]]; then
+    sed -e 's/[[:space:]]*$//' -e '$ { /^$/d; }' "$src/$header" > "$usr/include/$header"
+fi
 install -m 0755 "$bin" "$usr/bin/$name"
 echo "Instalado en $usr/bin/$name"

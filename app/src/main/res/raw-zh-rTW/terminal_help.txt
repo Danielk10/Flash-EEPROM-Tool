@@ -45,11 +45,30 @@ CH341EEPROM 指令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a）：
         24c128, 24c256, 24c512, 24c1024
   其他參數：-v（詳細輸出）、-d（除錯）、-p low|fast|high（速度）、
             -c <0-7>（晶片選擇腳）
-  實驗性 (24Cxx I2C)
-  CH347T   ch347eeprom -s 24c256 -r dump.bin
-  FT232H   ft232heeprom -s 24c256 -r dump.bin
+  實驗性 (24Cxx / 24LC1025 I2C)
+  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
+  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
   -r 使用新檔名。-w 需要完整映像檔並會自動驗證。
   請先備份，寫入或清除會取代晶片內容。
+
+MINIPRO 指令（TL866A/CS, TL866II+, T48, T56, T76）：
+  minipro -k                      識別已連接的 XGecu / MiniPro 燒錄器
+  minipro -L <關鍵字>             在離線目錄中搜尋晶片
+  minipro -p <型號> -r|-w|-m <f>  讀取、寫入或驗證晶片
+  minipro -p <型號> -T            測試邏輯晶片 (TTL/CMOS)
+
+MEMTOOL 指令（SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND）：
+  memtool --list                  列出支援的晶片與系列
+  memtool -a ch341a|ch347|ft232h -c <型號> -r|-w|-v <檔案> [--raw-oob]
+
+AVRDUDE 指令（透過 USBasp / USBtiny / AVRISP mkII / Arduino）：
+  avrdude -c <燒錄器> -p <MCU>    讀取 AVR 簽章（使用相符版 avrdude.conf）
+  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+
+ESPFLASHER 指令（Espressif ESP8266/ESP32 序列埠/CDC）：
+  espflasher --validate-map <位移:檔案>...
+  espflasher --identify           識別 ESP 晶片、Flash 容量與安全狀態
+  espflasher --write <位移:檔案>... 寫入 4 KiB 對齊分段映像檔
 
 其他原生指令：
   也可使用 Android shell 工具（grep、wc、sha256sum…）

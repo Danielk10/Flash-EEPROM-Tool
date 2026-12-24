@@ -134,9 +134,12 @@ public class UsbControllerTest {
         assertEquals("serprog",
                 UsbController.resolveAutoProgrammer(0x1b4f, 0x9206, "SparkFun Pro Micro 5V", false));
 
-        // Raspberry Pi Pico stdio / debug probe
+        // Raspberry Pi Pico: 2e8a:0003 es RP2040 BOOTSEL (no serprog); 2e8a:0009 es Debug Probe CDC
+        assertNull(UsbController.resolveAutoProgrammer(0x2e8a, 0x0003, "RP2 Boot", false));
         assertEquals("serprog",
-                UsbController.resolveAutoProgrammer(0x2e8a, 0x0003, "Pico CDC", false));
+                UsbController.resolveAutoProgrammer(0x2e8a, 0x0005, "Pico MicroPython", false));
+        assertEquals("serprog",
+                UsbController.resolveAutoProgrammer(0x2e8a, 0x000a, "Pico SDK", false));
         assertEquals("serprog",
                 UsbController.resolveAutoProgrammer(0x2e8a, 0x0009, "Raspberry Pi Debug Probe", false));
     }

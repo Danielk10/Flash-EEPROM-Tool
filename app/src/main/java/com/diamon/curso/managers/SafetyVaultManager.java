@@ -39,6 +39,12 @@ public class SafetyVaultManager {
 
     private final File vaultDir;
 
+    /** Distingue un respaldo leído del chip original de una instantánea del archivo de entrada. */
+    public enum BackupKind {
+        INPUT_SNAPSHOT,
+        CHIP_ORIGINAL
+    }
+
     /**
      * Información descriptiva de un snapshot almacenado en la bóveda.
      */
@@ -49,15 +55,34 @@ public class SafetyVaultManager {
         private final long timestamp;
         private final long sizeBytes;
         private final String sha256;
+        private final BackupKind kind;
+        private final String engineId;
+        private final String family;
+        private final String origin;
 
         public VaultBackup(File file, File metaFile, String chipName, long timestamp, long sizeBytes, String sha256) {
+            this(file, metaFile, chipName, timestamp, sizeBytes, sha256,
+                    BackupKind.INPUT_SNAPSHOT, "", "", "");
+        }
+
+        public VaultBackup(File file, File metaFile, String chipName, long timestamp, long sizeBytes,
+                           String sha256, BackupKind kind, String engineId, String family, String origin) {
             this.file = file;
             this.metaFile = metaFile;
             this.chipName = chipName != null ? chipName : "SPI_CHIP";
             this.timestamp = timestamp;
             this.sizeBytes = sizeBytes;
             this.sha256 = sha256 != null ? sha256 : "";
+            this.kind = kind != null ? kind : BackupKind.INPUT_SNAPSHOT;
+            this.engineId = engineId != null ? engineId : "";
+            this.family = family != null ? family : "";
+            this.origin = origin != null ? origin : "";
         }
+
+        public BackupKind getKind() { return kind; }
+        public String getEngineId() { return engineId; }
+        public String getFamily() { return family; }
+        public String getOrigin() { return origin; }
 
         public File getFile() {
             return file;
@@ -180,12 +205,80 @@ public class SafetyVaultManager {
         String sha256 = IntegrityManager.computeHashes(targetBin).getSha256();
 
         // Escribir archivo de metadatos (.meta)
-        writeMetadata(metaFile, safeChip, now, targetBin.length(), sha256);
+        writeMetadata(metaFile, safeChip, now, targetBin.length(), sha256,
+                BackupKind.INPUT_SNAPSHOT, "", "", "pre_flash_input");
 
         // Pruning automático preventivo
         pruneOldBackups(DEFAULT_MAX_BACKUPS_TO_KEEP);
 
-        return new VaultBackup(targetBin, metaFile, safeChip, now, targetBin.length(), sha256);
+        return new VaultBackup(targetBin, metaFile, safeChip, now, targetBin.length(), sha256,
+                BackupKind.INPUT_SNAPSHOT, "", "", "pre_flash_input");
+    }
+
+    /**
+     * Guarda una copia de recuperación leída directamente del chip físico antes
+     * de modificarlo, diferenciándola de una instantánea del archivo de entrada.
+     */
+    public VaultBackup createChipRecoveryBackup(File chipDump, String chipName,
+                                                String engineId, String family,
+                                                String origin) throws IOException {
+        if (chipDump == null || !chipDump.exists() || !chipDump.isFile()) {
+            throw new IOException("Volcado de chip inválido: " + chipDump);
+        }
+        String safeChip = sanitizeChipName(chipName);
+        long now = System.currentTimeMillis();
+        String dateStr = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(now));
+        String baseName = String.format(Locale.US, "backup_%s_%s", dateStr, safeChip);
+        File targetBin = new File(vaultDir, baseName + ".bin");
+        File tempBin = new File(vaultDir, baseName + ".tmp");
+        File metaFile = new File(vaultDir, baseName + ".meta");
+
+        copyFile(chipDump, tempBin);
+        if (!tempBin.renameTo(targetBin)) {
+            copyFile(tempBin, targetBin);
+            tempBin.delete();
+        }
+        String sha256 = IntegrityManager.computeHashes(targetBin).getSha256();
+        writeMetadata(metaFile, safeChip, now, targetBin.length(), sha256,
+                BackupKind.CHIP_ORIGINAL, engineId, family, origin);
+        pruneOldBackups(DEFAULT_MAX_BACKUPS_TO_KEEP);
+        return new VaultBackup(targetBin, metaFile, safeChip, now, targetBin.length(), sha256,
+                BackupKind.CHIP_ORIGINAL, engineId, family, origin);
+    }
+
+    /** Busca la última copia compatible en perfil/tamaño, priorizando copias originales del chip. */
+    public VaultBackup getLatestCompatibleBackup(String chipName, long expectedSizeBytes) {
+        String safeChip = sanitizeChipName(chipName);
+        VaultBackup fallback = null;
+        for (VaultBackup vb : listBackups()) {
+            boolean chipMatches = safeChip.equalsIgnoreCase("UNKNOWN_CHIP")
+                    || vb.getChipName().equalsIgnoreCase(safeChip);
+            boolean sizeMatches = expectedSizeBytes <= 0L || vb.getSizeBytes() == expectedSizeBytes;
+            if (!chipMatches || !sizeMatches) continue;
+            if (vb.getKind() == BackupKind.CHIP_ORIGINAL) {
+                return vb;
+            }
+            if (fallback == null) {
+                fallback = vb;
+            }
+        }
+        return fallback;
+    }
+
+    /** Comprueba la integridad SHA-256 del archivo respaldado en disco. */
+    public boolean verifyBackupIntegrity(VaultBackup backup) {
+        if (backup == null || backup.getFile() == null || !backup.getFile().isFile()) {
+            return false;
+        }
+        if (backup.getSha256() == null || backup.getSha256().isEmpty()) {
+            return backup.getFile().length() > 0L;
+        }
+        try {
+            String actual = IntegrityManager.computeHashes(backup.getFile()).getSha256();
+            return backup.getSha256().equalsIgnoreCase(actual);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
@@ -217,11 +310,13 @@ public class SafetyVaultManager {
         }
 
         String sha256 = IntegrityManager.computeHashes(targetBin).getSha256();
-        writeMetadata(metaFile, safeChip, now, targetBin.length(), sha256);
+        writeMetadata(metaFile, safeChip, now, targetBin.length(), sha256,
+                BackupKind.INPUT_SNAPSHOT, "", "", "memory_snapshot");
 
         pruneOldBackups(DEFAULT_MAX_BACKUPS_TO_KEEP);
 
-        return new VaultBackup(targetBin, metaFile, safeChip, now, targetBin.length(), sha256);
+        return new VaultBackup(targetBin, metaFile, safeChip, now, targetBin.length(), sha256,
+                BackupKind.INPUT_SNAPSHOT, "", "", "memory_snapshot");
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -350,6 +445,10 @@ public class SafetyVaultManager {
         long timestamp = binFile.lastModified();
         long size = binFile.length();
         String sha256 = "";
+        BackupKind kind = BackupKind.INPUT_SNAPSHOT;
+        String engineId = "";
+        String family = "";
+        String origin = "";
 
         if (metaFile.exists()) {
             try (BufferedReader br = new BufferedReader(new FileReader(metaFile))) {
@@ -362,6 +461,10 @@ public class SafetyVaultManager {
                         if ("chip".equalsIgnoreCase(k)) chip = v;
                         else if ("timestamp".equalsIgnoreCase(k)) timestamp = Long.parseLong(v);
                         else if ("sha256".equalsIgnoreCase(k)) sha256 = v;
+                        else if ("kind".equalsIgnoreCase(k) && "CHIP_ORIGINAL".equalsIgnoreCase(v)) kind = BackupKind.CHIP_ORIGINAL;
+                        else if ("engine".equalsIgnoreCase(k)) engineId = v;
+                        else if ("family".equalsIgnoreCase(k)) family = v;
+                        else if ("origin".equalsIgnoreCase(k)) origin = v;
                     }
                 }
             } catch (Exception ignored) {
@@ -375,15 +478,21 @@ public class SafetyVaultManager {
             }
         }
 
-        return new VaultBackup(binFile, metaFile, chip, timestamp, size, sha256);
+        return new VaultBackup(binFile, metaFile, chip, timestamp, size, sha256,
+                kind, engineId, family, origin);
     }
 
-    private void writeMetadata(File metaFile, String chip, long timestamp, long size, String sha256) throws IOException {
+    private void writeMetadata(File metaFile, String chip, long timestamp, long size, String sha256,
+                               BackupKind kind, String engineId, String family, String origin) throws IOException {
         StringBuilder sb = new StringBuilder();
         sb.append("chip=").append(chip).append("\n");
         sb.append("timestamp=").append(timestamp).append("\n");
         sb.append("size=").append(size).append("\n");
         sb.append("sha256=").append(sha256).append("\n");
+        sb.append("kind=").append(kind != null ? kind.name() : BackupKind.INPUT_SNAPSHOT.name()).append("\n");
+        if (engineId != null && !engineId.isEmpty()) sb.append("engine=").append(engineId).append("\n");
+        if (family != null && !family.isEmpty()) sb.append("family=").append(family).append("\n");
+        if (origin != null && !origin.isEmpty()) sb.append("origin=").append(origin).append("\n");
         try (FileOutputStream fos = new FileOutputStream(metaFile)) {
             fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
             fos.flush();

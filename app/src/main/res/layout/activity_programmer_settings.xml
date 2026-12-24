@@ -147,6 +147,133 @@
             </RadioGroup>
         </LinearLayout>
 
+        <!-- Multi-Engine & Bus Options (v2.0.0) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_panel_row"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/v2_settings_v2_section_title"
+                android:textColor="@color/secondary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/v2_settings_ftdi_channel"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_marginBottom="4dp" />
+
+            <Spinner
+                android:id="@+id/spinnerFtdiChannel"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="10dp"
+                android:backgroundTint="@color/secondary"
+                android:theme="@style/ThemeOverlay.AppCompat.Dark"
+                android:popupTheme="@style/ThemeOverlay.AppCompat.Dark" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/v2_settings_ch347_variant"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_marginBottom="4dp" />
+
+            <Spinner
+                android:id="@+id/spinnerCh347Variant"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="10dp"
+                android:backgroundTint="@color/secondary"
+                android:theme="@style/ThemeOverlay.AppCompat.Dark"
+                android:popupTheme="@style/ThemeOverlay.AppCompat.Dark" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/v2_settings_i2c_addr"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_marginBottom="4dp" />
+
+            <Spinner
+                android:id="@+id/spinnerI2cBaseAddr"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@color/secondary"
+                android:theme="@style/ThemeOverlay.AppCompat.Dark"
+                android:popupTheme="@style/ThemeOverlay.AppCompat.Dark" />
+
+            <CheckBox
+                android:id="@+id/cbNandRawOob"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/v2_settings_nand_raw_oob"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                app:buttonTint="@color/btn_tint_blue" />
+
+            <CheckBox
+                android:id="@+id/cbDataflash256"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/v2_settings_dataflash_256"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                app:buttonTint="@color/btn_tint_blue" />
+        </LinearLayout>
+
+        <!-- Firmware Assistants Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_panel_row"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/v2_settings_firmware_assist_title"
+                android:textColor="@color/secondary"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:layout_marginBottom="4dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/v2_settings_firmware_assist_desc"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_marginBottom="8dp" />
+
+            <Button
+                style="@style/Widget.FlashSPITool.Button"
+                android:id="@+id/btnOpenFirmwareAssistant"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/v2_btn_open_fw_assistant"
+                app:backgroundTint="@color/btn_tint_grey"
+                android:textColor="@color/btn_text_color" />
+        </LinearLayout>
+
         <Button
             style="@style/Widget.FlashSPITool.Button"
             android:id="@+id/btnSaveProgrammer"

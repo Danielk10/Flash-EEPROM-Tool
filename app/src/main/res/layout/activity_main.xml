@@ -87,25 +87,119 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tvStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/str_estado_usb_desc"
-                android:textColor="@color/success"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="4dp" />
+                <!-- Device & Support Level Header -->
+                <LinearLayout
+                    android:id="@+id/layoutDeviceHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="4dp">
 
-            <Button
-                    style="@style/Widget.FlashSPITool.Button"
-                android:id="@+id/btnConnect"
+                    <TextView
+                        android:id="@+id/tvStatus"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/str_estado_usb_desc"
+                        android:textColor="@color/success"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:accessibilityLiveRegion="polite" />
+
+                    <TextView
+                        android:id="@+id/tvSupportBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:background="@drawable/bg_panel_row"
+                        android:text="@string/v2_badge_offline"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:backgroundTint="@color/btn_tint_blue"
-                android:textColor="@color/btn_text_color"
-                android:text="@string/str_detectar_y_cone"
-                android:layout_marginBottom="4dp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="4dp">
+
+                <Button
+                    style="@style/Widget.FlashSPITool.Button"
+                    android:id="@+id/btnConnect"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    app:backgroundTint="@color/btn_tint_blue"
+                    android:textColor="@color/btn_text_color"
+                    android:text="@string/str_detectar_y_cone" />
+
+                <Space
+                    android:layout_width="6dp"
+                    android:layout_height="wrap_content" />
+
+                <Button
+                    style="@style/Widget.FlashSPITool.Button.Small"
+                    android:id="@+id/btnConnectionGuide"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:minWidth="48dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    app:backgroundTint="@color/btn_tint_grey"
+                    android:textColor="@color/btn_text_color"
+                    android:text="@string/v2_btn_wiring"
+                    android:contentDescription="@string/v2_btn_wiring_cd" />
+            </LinearLayout>
+
+            <!-- Unified Function & Family Selectors -->
+            <LinearLayout
+                android:id="@+id/layoutModeSelectors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="4dp">
+
+                <Button
+                    style="@style/Widget.FlashSPITool.Button.Small"
+                    android:id="@+id/btnSelectFunction"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="@string/v2_func_external_memory"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    app:backgroundTint="@color/surface_card" />
+
+                <Space
+                    android:layout_width="6dp"
+                    android:layout_height="wrap_content" />
+
+                <Button
+                    style="@style/Widget.FlashSPITool.Button.Small"
+                    android:id="@+id/btnSelectFamily"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="@string/v2_family_spi_nor"
+                    android:textColor="@color/secondary"
+                    android:textSize="12sp"
+                    app:backgroundTint="@color/surface_card" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -289,14 +383,25 @@
 
                 <ImageButton
                     android:id="@+id/btnClearChip"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@android:drawable/ic_menu_close_clear_cancel"
                     app:tint="@color/error"
                     android:contentDescription="@string/str_clear_chip"
                     android:visibility="gone" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvChipSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:layout_marginBottom="4dp"
+                android:visibility="gone" />
 
             <!-- Selector de ROM activa (permite trabajar con varios archivos) -->
             <LinearLayout
@@ -478,6 +583,63 @@
 
             </LinearLayout>
         </com.diamon.curso.ui.views.MaxHeightScrollView>
+
+        <!-- Always-visible active operation bar (never pushed off-screen by ads/keyboard) -->
+        <LinearLayout
+            android:id="@+id/layoutOpStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/surface_card"
+            android:paddingStart="8dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:layout_marginBottom="3dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginEnd="8dp">
+
+                <TextView
+                    android:id="@+id/tvOpPhase"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/v2_op_phase_running"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:accessibilityLiveRegion="polite" />
+
+                <ProgressBar
+                    android:id="@+id/pbOpProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_marginTop="3dp"
+                    android:indeterminate="true"
+                    android:progressTint="@color/secondary"
+                    android:indeterminateTint="@color/secondary" />
+            </LinearLayout>
+
+            <Button
+                style="@style/Widget.FlashSPITool.Button.Small"
+                android:id="@+id/btnOpStop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:minWidth="64dp"
+                android:text="@string/v2_op_stop"
+                android:textColor="@color/white"
+                app:backgroundTint="@color/error" />
+        </LinearLayout>
 
         <!-- Terminal interactiva: barra de acciones + consola + entrada -->
         <HorizontalScrollView

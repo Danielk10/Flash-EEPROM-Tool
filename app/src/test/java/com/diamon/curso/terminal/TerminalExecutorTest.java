@@ -303,13 +303,32 @@ public class TerminalExecutorTest {
                 assertEquals(tool, EepromTool.fromCommand(alias));
             }
             assertNull(EepromTool.fromCommand(tool.command + ".sh"));
-            assertFalse(tool.matches(0x1a86, 0x55de)); // CH347F
-            assertFalse(tool.matches(0x0403, 0x6010)); // FT2232H
+            // v2.0.0: CH347T/F (55db/55de) comparten ch347eeprom; FT232H/FT2232H/FT4232H comparten ft232heeprom
+            assertEquals(tool == EepromTool.CH347T, tool.matches(0x1a86, 0x55de)); // CH347F
+            assertEquals(tool == EepromTool.FT232H, tool.matches(0x0403, 0x6010)); // FT2232H
+            assertEquals(tool == EepromTool.FT232H, tool.matches(0x0403, 0x6011)); // FT4232H
+            assertFalse(tool.matches(0x1a86, 0x5523)); // CH341 UART
+            assertFalse(tool.matches(0x0403, 0x6001)); // FT232R
             assertEquals(tool == EepromTool.CH341A, tool.matches(0x1a86, 0x5512));
             assertEquals(tool == EepromTool.CH347T, tool.matches(0x1a86, 0x55db));
             assertEquals(tool == EepromTool.FT232H, tool.matches(0x0403, 0x6014));
         }
         assertNull(EepromTool.fromCommand("ftdi_eeprom"));
+    }
+
+    @Test
+    public void v2DirectEngines_areDelegatedWithQuotedPaths() throws Exception {
+        run("minipro -p AT24C02C -r \"my chip dump.bin\"");
+        run("memtool --family microwire --chip 93c46x16 -r \"file 2.bin\"");
+        run("avrdude -c usbasp -p m328p -U flash:r:avr.bin:r");
+        run("espflasher --validate-map 0x1000:boot.bin");
+        assertEquals(4, callback.flashromCalls.size());
+        assertEquals("minipro", callback.flashromCalls.get(0)[0]);
+        assertEquals("my chip dump.bin", callback.flashromCalls.get(0)[4]);
+        assertEquals("memtool", callback.flashromCalls.get(1)[0]);
+        assertEquals("file 2.bin", callback.flashromCalls.get(1)[6]);
+        assertEquals("avrdude", callback.flashromCalls.get(2)[0]);
+        assertEquals("espflasher", callback.flashromCalls.get(3)[0]);
     }
 
     @Test

@@ -66,6 +66,21 @@
                 android:id="@+id/action_quad_enable"
                 android:title="@string/menu_quad_enable"
                 app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_firmware_assistant"
+                android:title="@string/v2_menu_firmware_assistant"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_copy_command"
+                android:title="@string/v2_menu_copy_command"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_share_sanitized_log"
+                android:title="@string/v2_menu_share_sanitized_log"
+                app:showAsAction="never" />
         </menu>
     </item>
 
@@ -87,6 +102,11 @@
             <item
                 android:id="@+id/action_export_serprog"
                 android:title="@string/menu_export_serprog"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/action_export_arduino_i2c"
+                android:title="@string/v2_menu_export_arduino_i2c"
                 app:showAsAction="never" />
         </menu>
     </item>

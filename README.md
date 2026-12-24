@@ -1,10 +1,10 @@
 <div align="center">
 
-# Flash SPI Tool v1.9.39
+# Flash SPI Tool v2.0.0
 
-### Herramienta profesional para lectura, flasheo y recuperación de memorias Flash SPI, LPC/FWH y EEPROM vía USB OTG en Android
+### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v1.9.39%20(Build%20125)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
+[![Release](https://img.shields.io/badge/Release-v2.0.0%20(Build%20126)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.0.0)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
@@ -38,18 +38,18 @@ La interfaz principal usa **flashrom** para memorias flash. La terminal integrad
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v1.9.39`
-> - **Código de Versión (`versionCode`):** `125`
-> - **Novedades**. EEPROM 24C en la terminal para ARM32 y ARM64, dos controladores I2C experimentales y una corrección para iniciar `flashrom` desde Android 7.
+> - **Versión de la App:** `v2.0.0`
+> - **Código de Versión (`versionCode`):** `126`
+> - **Novedades:** Interfaz unificada multimotor (Función / Familia / Catálogo buscable / Diagramas contextuales), integración de **MiniPro 0.7.4** (`TL866A/CS`, `TL866II+`, `T48`, `T56`, `T76`), **EEPROM I²C 24C + 24LC1025** en CH341A/CH347T/F/FT232H/FT2232H/FT4232H, motor **`memtool`** (`25LC`/`95xxx`, `93Cxx`, `AT45DB`, `W25N01GV`), **AVRDUDE 8.3**, **ESP Serial Flasher 2.2.0** y asistentes de firmware (`pico-serprog`, `serprog_arduino`, `i2c_eeprom_arduino.ino`). Consulta [`RELEASE_NOTES_v2.0.0.md`](./RELEASE_NOTES_v2.0.0.md).
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). La variante de 64 bits usa alineación de páginas de memoria de 16KB para compatibilidad total con Android 15+.
+> - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). Todos los ejecutables nativos usan alineación ELF de páginas de 16 KiB y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
 
-## Próxima versión
+## Plan e informe de v2.0.0
 
-El [plan de implementación de v2.0.0](./PLAN_V2.0.0.md) reúne la ampliación de programadores y memorias, MiniPro, la nueva interfaz y las pruebas en una sola entrega prevista. La tabla siguiente describe la versión publicada.
+El [plan e informe de implementación de v2.0.0](./PLAN_V2.0.0.md) documenta la arquitectura multimotor, la matriz de soporte (**Validado** vs **Experimental**) y todas las evidencias de compilación y pruebas. La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -58,7 +58,7 @@ Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidel
 | Programador | Modo de Conexión | Identificador USB (VID:PID) | Descripción Técnica y Características |
 |---|---|---|---|
 | **CH341A / CH347T / CH347F** | USB Directo (`ANDROID_USB_FD`) | `1a86:5512` (CH341A SPI)<br>`1a86:55db` (CH347T Modo 3)<br>`1a86:55de` (CH347F SPI) | Programadores SPI/I2C de alta velocidad. CH347T/F aceptan frecuencia SPI seleccionable en la app (`spispeed=15M/30M/60M`). El descriptor USB se pasa directamente a `libusb` parcheada sin intermediación de drivers de kernel. |
-| **Serprog (Arduino, ESP32, RP2040, STM32, Adaptadores UART)** | Pseudo-Terminal PTY / Socket TCP Loopback (`127.0.0.1`) | `2341:0043`/`0001` (Arduino Uno)<br>`2341:0042`/`0010` (Arduino Mega)<br>`2341:8036` (Arduino Leonardo)<br>`2341:8037` (Arduino Micro)<br>`2341:003e` (Arduino Due)<br>`1b4f:9205`/`9206` (SparkFun Pro Micro)<br>`303a:1001` (ESP32-S3/C3/C6 CDC)<br>`303a:0002` (ESP32-S2 CDC)<br>`2e8a:0005`/`000a`/`0003`/`0009` (RPi Pico & Debug Probe)<br>`1a86:7523`/`e523` (CH340)<br>`1a86:55d4` (CH9102F)<br>`1a86:55d3` (CH343)<br>`1a86:55d2` (CH342)<br>`10c4:ea60`/`ea61`/`ea70`/`ea71` (CP2102/04/05/08)<br>`067b:2303`/`23a3`..`23f3` (PL2303)<br>`0403:6015` (FTDI FT230X/FT231X)<br>`0483:5740` (STM32 VCP)<br>`16c0:0483` (Teensyduino)<br>`03eb:2044` (Atmel LUFA) | Protocolo serie estándar configurado de forma transparente a **115.200 baudios** (o configurable). Handshake solicitado `HELLO` con fallback `NOP/ACK`, compatible con el firmware `frser-arduino`, `pico-serprog`, firmwares ESP32 y bridges serie dedicados. El forwarding es transparente: no corrompe secuencias binarias `0xAA 0x55` ni `0x11`/`0x13`. |
+| **Serprog (Arduino, ESP32, RP2040, STM32, Adaptadores UART)** | Pseudo-Terminal PTY / Socket TCP Loopback (`127.0.0.1`) | `2341:0043`/`0001` (Arduino Uno)<br>`2341:0042`/`0010` (Arduino Mega)<br>`2341:8036` (Arduino Leonardo)<br>`2341:8037` (Arduino Micro)<br>`2341:003e` (Arduino Due)<br>`1b4f:9205`/`9206` (SparkFun Pro Micro)<br>`303a:1001` (ESP32-S3/C3/C6 CDC)<br>`303a:0002` (ESP32-S2 CDC)<br>`2e8a:0005`/`000a`/`0009` (RPi Pico & Debug Probe; `2e8a:0003` es RP2040 BOOTSEL → asistente `pico-serprog`)<br>`1a86:7523`/`e523` (CH340)<br>`1a86:55d4` (CH9102F)<br>`1a86:55d3` (CH343)<br>`1a86:55d2` (CH342)<br>`10c4:ea60`/`ea61`/`ea70`/`ea71` (CP2102/04/05/08)<br>`067b:2303`/`23a3`..`23f3` (PL2303)<br>`0403:6015` (FTDI FT230X/FT231X)<br>`0483:5740` (STM32 VCP)<br>`16c0:0483` (Teensyduino)<br>`03eb:2044` (Atmel LUFA) | Protocolo serie estándar configurado de forma transparente a **115.200 baudios** (o configurable). Handshake solicitado `HELLO` con fallback `NOP/ACK`, compatible con el firmware `frser-arduino`, `pico-serprog`, firmwares ESP32 y bridges serie dedicados. El forwarding es transparente: no corrompe secuencias binarias `0xAA 0x55` ni `0x11`/`0x13`. |
 | **Bus Pirate (v3 / v3.6 / v4)** | PTY Serial Bridge | `0403:6001` (FTDI FT232R) | Dispositivo multiprotocolo. Conmutación automática a modo binario `BBIO` y control granular de líneas SPI mediante pseudo-terminal maestro/esclavo `/dev/pts/N`. |
 | **SPIDriver** | PTY Serial Bridge | `0403:6001` / `0403:6015` (FTDI FT232R / FT230X) | Herramienta de desarrollo SPI a 460.800 baudios con protocolo nativo binario/ASCII, validación de eco `e` y control de Chip Select. |
 | **FTDI High-Speed SPI (`ft2232_spi`)** | USB Directo (`ANDROID_USB_FD`) | `0403:6010` (FT2232H)<br>`0403:6011` (FT4232H)<br>`0403:6014` (FT232H)<br>`0403:6041` (FT4233H)<br>`0403:8a98`/`8a99` (TIAO TUMPA/Lite)<br>`0403:bbe2` (KT-LINK)<br>`0403:cff8` (Amontec JTAGkey)<br>`15ba:0003`/`0004`/`002a`/`002b` (Olimex)<br>`1457:5118` (OpenMoko)<br>`096c:1449` (PicoTAP)<br>`18d1:5001`..`5003` (Google Servo) | Soporte completo de hardware MPSSE FTDI de alta velocidad. Resolución inteligente de tipo (`type=232H`, `type=2232H`, `type=busblaster`, `type=flyswatter`) para evitar fallos de inicialización. |
@@ -67,6 +67,9 @@ Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidel
 | **ST-LINK V3 con SPI Bridge** | USB Directo (`ANDROID_USB_FD`) | `0483:374f` (STLINK-V3S)<br>`0483:3753` (V3 dual VCP)<br>`0483:3754` (V3 no MSD) | Programador de silicio oficial de STMicroelectronics con bridge SPI activo. Excluye variantes V2 o V3E sin bridge. |
 | **SEGGER J-Link & OpenSDA** | USB Directo (`ANDROID_USB_FD`) | `1366:*` (SEGGER J-Link)<br>`1fc9:000c` (J-Link OpenSDA) | Compatible con todos los modelos SEGGER mediante `libjaylink` y pasaje directo de descriptor. |
 | **Otros Programadores USB Directos** | USB Directo (`ANDROID_USB_FD`) | `0483:dada` (Dediprog SF100/200/600)<br>`04d8:0033` (PICkit 2)<br>`1443:0007` (Digilent SPI)<br>`0955:cf11` (NVIDIA SMA SPI)<br>`10c4:ea60` (Developerbox)<br>`18d1:*` (Google Raiden Debug) | Operación nativa directa en espacio de usuario mediante `dup()` sin flag `FD_CLOEXEC` y `libusb` modificada. |
+| **MiniPro / XGecu (v2.0.0)** | USB Directo (`ANDROID_USB_FD`) | `04d8:e11c`/`00de`/`00df` (TL866A/CS)<br>`a466:0a53` (TL866II+, T48, T56 vía `-k`)<br>`a466:1a86` (T76)<br>`04d8:00e0` (Bootloader TL866II+) | Motor MiniPro 0.7.4 integrado con catálogos offline `infoic.xml` y `logicic.xml` verificados por SHA-256. T56/T76 requieren `algorithm.xml` externo para operaciones de chip. |
+| **Programadores AVR (AVRDUDE 8.3)** | USB Directo (`ANDROID_USB_FD`) / Serie | `16c0:05dc` (USBasp)<br>`1781:0c9f` (USBtinyISP)<br>`03eb:2104` (AVRISP mkII)<br>Arduino ISP / STK500 | Lectura, escritura y verificación separadas de Flash y EEPROM interna (`-D`) en ATmega/ATtiny con `avrdude.conf` emparejado; fusibles bloqueados en modo estándar. |
+| **Placas Espressif (ESP Serial Flasher 2.2.0)** | USB-UART / CDC | `303a:1001`/`0002` (ESP32-S2/S3/C3/C6)<br>Puentes CH340/CP210x/FTDI | Identificación de chip/flash y escritura de segmentos alineados a 4 KiB con validación de solapamientos y límites; sin modificación de eFuses. |
 
 ### Cómo programar una EEPROM I2C de la serie 24C
 
@@ -415,7 +418,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de lanzamiento v1.9.39**](./RELEASE_NOTES_v1.9.39.md) | EEPROM 24C en ARM32 y ARM64, controladores CH347T y FT232H experimentales, USB y compatibilidad de `flashrom` desde Android 7. |
+| [**Notas de lanzamiento v2.0.0**](./RELEASE_NOTES_v2.0.0.md) | Lanzamiento navideño v2.0.0: interfaz unificada multimotor, MiniPro 0.7.4, 24C/24LC1025, `memtool`, AVRDUDE 8.3, ESP Serial Flasher 2.2.0 y asistentes de firmware. |
 
 ---
 

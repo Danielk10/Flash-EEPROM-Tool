@@ -45,11 +45,30 @@ CH341EEPROM 命令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a）：
         24c128, 24c256, 24c512, 24c1024
   其他参数：-v（详细输出）、-d（调试）、-p low|fast|high（速度）、
             -c <0-7>（片选）
-  实验性 (24Cxx I2C)
-  CH347T   ch347eeprom -s 24c256 -r dump.bin
-  FT232H   ft232heeprom -s 24c256 -r dump.bin
+  实验性 (24Cxx / 24LC1025 I2C)
+  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
+  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
   -r 使用新文件名。-w 需要完整镜像并会自动校验。
   请先备份，写入或擦除会替换芯片内容。
+
+MINIPRO 命令（TL866A/CS, TL866II+, T48, T56, T76）：
+  minipro -k                      识别已连接的 XGecu / MiniPro 编程器
+  minipro -L <关键字>             在离线目录中搜索芯片
+  minipro -p <型号> -r|-w|-m <f>  读取、写入或校验芯片
+  minipro -p <型号> -T            测试逻辑芯片 (TTL/CMOS)
+
+MEMTOOL 命令（SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND）：
+  memtool --list                  列出支持的芯片和系列
+  memtool -a ch341a|ch347|ft232h -c <型号> -r|-w|-v <文件> [--raw-oob]
+
+AVRDUDE 命令（通过 USBasp / USBtiny / AVRISP mkII / Arduino）：
+  avrdude -c <编程器> -p <MCU>    读取 AVR 签名（使用匹配版 avrdude.conf）
+  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+
+ESPFLASHER 命令（Espressif ESP8266/ESP32 串口/CDC）：
+  espflasher --validate-map <偏移:文件>...
+  espflasher --identify           识别 ESP 芯片、Flash 容量与安全状态
+  espflasher --write <偏移:文件>... 写入 4 KiB 对齐分段镜像
 
 其他原生命令：
   也可使用 Android shell 工具（grep、wc、sha256sum…）

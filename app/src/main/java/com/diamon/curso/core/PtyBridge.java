@@ -673,6 +673,107 @@ public class PtyBridge {
     }
 
     /**
+     * Ajusta las líneas DTR/RTS sobre el puerto serie abierto (solo cuando el
+     * usuario ya eligió el modo de trabajo y sin dispararlo automáticamente
+     * al conectar un puente serie genérico).
+     */
+    public boolean setControlLines(boolean dtr, boolean rts) {
+        final UsbSerialPort port = this.usbPort;
+        if (port == null || !port.isOpen()) {
+            return false;
+        }
+        try {
+            port.setDTR(dtr);
+            port.setRTS(rts);
+            return true;
+        } catch (Exception e) {
+            bridgeLog("Error ajustando DTR/RTS: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Secuencia clásica de entrada en bootloader ROM para placas Espressif
+     * (GPIO0/EN mediante DTR/RTS), invocada únicamente bajo petición explícita
+     * del flujo ESP Serial Flasher.
+     */
+    public boolean pulseEspBootloaderReset() {
+        final UsbSerialPort port = this.usbPort;
+        if (port == null || !port.isOpen()) {
+            return false;
+        }
+        try {
+            port.setDTR(false);
+            port.setRTS(true);
+            Thread.sleep(100);
+            port.setDTR(true);
+            port.setRTS(false);
+            Thread.sleep(50);
+            port.setDTR(false);
+            purge();
+            return true;
+        } catch (Exception e) {
+            bridgeLog("Error en pulso bootloader ESP: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Devuelve un {@link java.io.InputStream} directo sobre el {@link UsbSerialPort}
+     * abierto (para protocolos en espacio de usuario como Arduino I2C EEPROM o
+     * Bus Pirate binario I2C) cuando el forwarding PTY↔USB no está activo.
+     */
+    public java.io.InputStream createDirectSerialInputStream() {
+        final UsbSerialPort port = this.usbPort;
+        if (port == null || !port.isOpen() || running) {
+            return null;
+        }
+        return new java.io.InputStream() {
+            private final byte[] single = new byte[1];
+            @Override
+            public int read() throws IOException {
+                int n = read(single, 0, 1);
+                return n <= 0 ? -1 : (single[0] & 0xFF);
+            }
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                if (len <= 0) return 0;
+                byte[] tmp = new byte[Math.min(len, BUFFER_SIZE)];
+                for (int attempt = 0; attempt < 20; attempt++) {
+                    if (!port.isOpen()) return -1;
+                    int n = port.read(tmp, 100);
+                    if (n > 0) {
+                        System.arraycopy(tmp, 0, b, off, n);
+                        return n;
+                    }
+                }
+                return -1;
+            }
+        };
+    }
+
+    /** Devuelve un {@link java.io.OutputStream} directo sobre el {@link UsbSerialPort} abierto. */
+    public java.io.OutputStream createDirectSerialOutputStream() {
+        final UsbSerialPort port = this.usbPort;
+        if (port == null || !port.isOpen() || running) {
+            return null;
+        }
+        return new java.io.OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                port.write(new byte[] { (byte) (b & 0xFF) }, 1, USB_TIMEOUT_MS * 4);
+            }
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                if (len <= 0) return;
+                byte[] chunk = (off == 0 && len == b.length)
+                        ? b : java.util.Arrays.copyOfRange(b, off, off + len);
+                port.write(chunk, chunk.length, USB_TIMEOUT_MS * 4);
+            }
+        };
+    }
+
+    /**
      * Descarta toda la basura acumulada en el buffer USB y el PTY master.
      * Llamar ANTES de iniciar flashrom para que lo primero que lea sea
      * el ACK real del Arduino y no restos del bootloader o ruido del CH340.

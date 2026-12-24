@@ -45,11 +45,30 @@ COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, arm64-v8a / armeabi-v7a):
            24c128, 24c256, 24c512, 24c1024
   Otras opciones: -v (detallado), -d (depuración), -p low|fast|high (velocidad),
                   -c <0-7> (chip select)
-  Experimentales (24Cxx I2C)
-  CH347T   ch347eeprom -s 24c256 -r dump.bin
-  FT232H   ft232heeprom -s 24c256 -r dump.bin
+  Experimentales (24Cxx / 24LC1025 I2C)
+  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
+  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
   Usa un archivo nuevo para -r. La opción -w requiere una imagen completa
   y verifica los datos. Guarda un respaldo antes de escribir o borrar.
+
+COMANDOS MINIPRO (TL866A/CS, TL866II+, T48, T56, T76):
+  minipro -k                      Identificar programador XGecu / MiniPro
+  minipro -L <patrón>             Buscar chips en el catálogo offline
+  minipro -p <chip> -r|-w|-m <f>  Leer, escribir o verificar chip
+  minipro -p <chip> -T            Test de circuito integrado lógico
+
+COMANDOS MEMTOOL (SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND):
+  memtool --list                  Listar chips y familias soportadas
+  memtool -a ch341a|ch347|ft232h -c <chip> -r|-w|-v <archivo> [--raw-oob]
+
+COMANDOS AVRDUDE (MCU AVR vía USBasp / USBtiny / AVRISP mkII / Arduino):
+  avrdude -c <prog> -p <mcu>      Leer firma AVR (usa avrdude.conf verificado)
+  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+
+COMANDOS ESPFLASHER (Espressif ESP8266/ESP32 vía USB-UART/CDC):
+  espflasher --validate-map <off:archivo>...
+  espflasher --identify           Identificar chip ESP, flash y seguridad
+  espflasher --write <off:archivo>... Grabar segmentos alineados a 4 KiB
 
 OTROS COMANDOS NATIVOS:
   También funcionan las herramientas del shell de Android (grep, wc,

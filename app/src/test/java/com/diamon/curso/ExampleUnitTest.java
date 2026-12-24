@@ -143,7 +143,7 @@ public class ExampleUnitTest {
         assertEquals("serprog", UsbController.USB_AUTO_MAP.get("1b4f:9206"));
         assertEquals("serprog", UsbController.USB_AUTO_MAP.get("2e8a:0005"));
         assertEquals("serprog", UsbController.USB_AUTO_MAP.get("2e8a:000a"));
-        assertEquals("serprog", UsbController.USB_AUTO_MAP.get("2e8a:0003"));
+        assertNull(UsbController.USB_AUTO_MAP.get("2e8a:0003")); // RP2040 BOOTSEL, no serprog
         assertEquals("serprog", UsbController.USB_AUTO_MAP.get("2e8a:0009"));
         assertEquals("serprog", UsbController.USB_AUTO_MAP.get("0483:5740"));
     }

@@ -1,0 +1,6 @@
+AVRDUDE 8.3 | armeabi-v7a / arm64-v8a
+GNU GPL v2 or later (see COPYING).
+Source: https://github.com/avrdudes/avrdude/releases/download/v8.3/avrdude-8.3.tar.gz
+SHA-256: 6c6fe3606f2ef331e502fb9c1d418ba09eb9705e811efbe18259025a9787ee3d
+Built with Android NDK API 24 and Flash SPI Tool patched libusb-1.0.so (ANDROID_USB_FD).
+Configuration file avrdude.conf matches this exact revision.

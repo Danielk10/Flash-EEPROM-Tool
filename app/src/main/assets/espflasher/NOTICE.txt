@@ -1,0 +1,5 @@
+esp-serial-flasher 2.2.0 | armeabi-v7a / arm64-v8a
+Espressif Systems (Shanghai) CO LTD — Apache License 2.0 (see LICENSE).
+Source: https://codeload.github.com/espressif/esp-serial-flasher/tar.gz/refs/tags/v2.2.0
+SHA-256: a09913c27a6b2e3ff96026d64b1e96ed78065ddc81a240a3ee43280ddaebd38d
+Built with Android NDK API 24 and POSIX/Android UART adapter (eFuse burn excluded).

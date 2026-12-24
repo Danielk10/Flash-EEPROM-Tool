@@ -150,6 +150,197 @@ public class PinoutView {
         aplicar(bmp, target);
     }
 
+    public static void dibujarI2c24Cxx(Context ctx, ImageView target, boolean is24lc1025) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(is24lc1025
+                ? R.string.str_pinout_24lc1025_header
+                : R.string.str_pinout_i2c_24c_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        String pin3 = is24lc1025 ? "A2=VCC!" : "A2";
+        dibujarChipSOIC8(canvas, 90, 65,
+                new String[] { "A0", "A1", pin3, "GND", "SDA", "SCL", "WP", "VCC" }, true);
+        dibujarFlecha(canvas, 310, 165);
+        dibujarTablaConexionGeneral(canvas, 360, 60,
+                is24lc1025 ? "24LC1025" : "24Cxx I2C",
+                "CH341A / CH347",
+                ctx.getString(R.string.str_pinout_pin_chip),
+                new String[] { "1-A0", "2-A1", "3-A2", "4-GND", "5-SDA", "6-SCL", "7-WP", "8-VCC" },
+                new String[] {
+                        "GND (0x50)", "GND", is24lc1025 ? "VCC (REQUIRED!)" : "GND",
+                        "GND", "SDA (+4.7k)", "SCL (+4.7k)", "GND (Write)", "3.3V / 5V"
+                });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(is24lc1025
+                ? R.string.str_pinout_24lc1025_note
+                : R.string.str_pinout_i2c_24c_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarFtdiMpsseI2c(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_ftdi_i2c_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarChipSOIC8(canvas, 90, 65,
+                new String[] { "A0", "A1", "A2", "GND", "SDA", "SCL", "WP", "VCC" }, true);
+        dibujarFlecha(canvas, 310, 165);
+        dibujarTablaConexionGeneral(canvas, 360, 60,
+                "24Cxx I2C", "FTDI MPSSE A/B", ctx.getString(R.string.str_pinout_pin_chip),
+                new String[] { "1-A0", "2-A1", "3-A2", "4-GND", "5-SDA", "6-SCL", "7-WP", "8-VCC" },
+                new String[] { "GND", "GND", "GND (VCC 1025)", "GND", "AD1+AD2 (+4.7k)", "AD0 (+4.7k)", "GND", "3.3V" });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_ftdi_i2c_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarCh347(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_ch347_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarChipSOIC8(canvas, 90, 65,
+                new String[] { "CS", "DO", "WP", "GND", "DI", "CLK", "HOLD", "VCC" }, true);
+        dibujarFlecha(canvas, 310, 165);
+        dibujarTablaConexionGeneral(canvas, 360, 60,
+                "Flash / I2C", "CH347T/F", ctx.getString(R.string.str_pinout_pin_chip),
+                new String[] { "1-CS", "2-DO", "3-WP", "4-GND", "5-DI", "6-CLK", "7-HOLD", "8-VCC" },
+                new String[] { "CS0 (SPI)", "MISO", "3.3V", "GND", "MOSI / SDA", "SCK / SCL", "3.3V", "3.3V" });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_ch347_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarMicrowire93C(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_microwire_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarChipSOIC8(canvas, 90, 65,
+                new String[] { "CS", "SK", "DI", "DO", "GND", "ORG", "NC", "VCC" }, true);
+        dibujarFlecha(canvas, 310, 165);
+        dibujarTablaConexionGeneral(canvas, 360, 60,
+                "93Cxx SOIC8", "CH341A / FTDI", ctx.getString(R.string.str_pinout_pin_chip),
+                new String[] { "1-CS", "2-SK", "3-DI", "4-DO", "5-GND", "6-ORG", "7-NC", "8-VCC" },
+                new String[] { "CS (active H)", "CLK", "MOSI", "MISO", "GND", "GND=x8/VCC=x16", "NC", "3.3V/5V" });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_microwire_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarDataFlashAt45db(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_at45db_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarChipSOIC8(canvas, 90, 65,
+                new String[] { "SI", "SCK", "RST#", "CS#", "WP#", "VCC", "GND", "SO" }, true);
+        dibujarFlecha(canvas, 310, 165);
+        dibujarTablaConexionGeneral(canvas, 360, 60,
+                "AT45DB SOIC8", "SPI Adapter", ctx.getString(R.string.str_pinout_pin_chip),
+                new String[] { "1-SI", "2-SCK", "3-RST#", "4-CS#", "5-WP#", "6-VCC", "7-GND", "8-SO" },
+                new String[] { "MOSI", "CLK", "3.3V", "CS", "3.3V", "3.3V (Pin6!)", "GND (Pin7!)", "MISO (Pin8!)" });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_at45db_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarAvrIcsp(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_avr_icsp_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarTablaConexionGeneral(canvas, 70, 60,
+                "ICSP 6-Pin", "AVR MCU / USBasp", "Pin",
+                new String[] { "1-MISO", "2-VCC", "3-SCK", "4-MOSI", "5-RESET#", "6-GND" },
+                new String[] { "MISO (PB4)", "VCC (3.3V/5V)", "SCK (PB5)", "MOSI (PB3)", "RESET (PC6)", "GND" });
+        dibujarNotaInterna(canvas, 340, 80, new String[] {
+                "ICSP 2x3 HEADER",
+                "[1 MISO] [2 VCC ]",
+                "[3 SCK ] [4 MOSI]",
+                "[5 RST ] [6 GND ]",
+                "Pin 1 marked by dot",
+                "Never modify fuses",
+                "without backup!"
+        });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_avr_icsp_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarEspUart(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_esp_uart_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarTablaConexionGeneral(canvas, 70, 60,
+                "USB-UART 3.3V", "ESP8266 / ESP32", "Signal",
+                new String[] { "TX", "RX", "GND", "3.3V", "DTR", "RTS" },
+                new String[] { "RXD0", "TXD0", "GND (common)", "3.3V ONLY!", "GPIO0 (BOOT)", "EN / RST" });
+        dibujarNotaInterna(canvas, 340, 80, new String[] {
+                "BOOTLOADER MODE:",
+                "1. Hold BOOT (GPIO0=LOW)",
+                "2. Tap EN / RESET",
+                "3. Release BOOT",
+                "Logic level: 3.3V ONLY",
+                "No eFuse changes"
+        });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_esp_uart_note));
+        aplicar(bmp, target);
+    }
+
+    public static void dibujarMiniproZif(Context ctx, ImageView target) {
+        Bitmap bmp = crearBitmap();
+        Canvas canvas = new Canvas(bmp);
+        dibujarHeaderPinout(canvas, ctx.getString(R.string.str_pinout_minipro_zif_header));
+        canvas.save();
+        canvas.translate(-20, 47);
+        canvas.scale(1.45f, 1.45f);
+        dibujarTablaConexionGeneral(canvas, 70, 60,
+                "ZIF Socket", "Alignment Rule", "Check",
+                new String[] { "Lever", "Pin 1", "Bottom", "Adapter", "T56 / T76", "Logic IC" },
+                new String[] { "UP (top)", "Top-left notch UP", "Bottom-aligned", "Match package", "Needs algorithm.xml", "Use -T test mode" });
+        dibujarNotaInterna(canvas, 340, 80, new String[] {
+                "ZIF-40 / ZIF-48",
+                "  [LEVER UP]",
+                " 1 [o    ] 40",
+                "   [CHIP ]",
+                "20 [     ] 21",
+                "Align chip to BOTTOM",
+                "for <40 pin DIPs!"
+        });
+        canvas.restore();
+        dibujarNota(canvas, ctx.getString(R.string.str_pinout_minipro_zif_note));
+        aplicar(bmp, target);
+    }
+
+    private static void dibujarNotaInterna(Canvas g, float x, float y, String[] lines) {
+        float w = 210;
+        float h = 24 + lines.length * 22;
+        dibujarRectangulo(g, x, y, w, h, COL_PANEL);
+        bordes(g, x, y, w, h, COL_BORDE);
+        for (int i = 0; i < lines.length; i++) {
+            configurarTexto(i == 0 ? 11f : 9.5f, i == 0);
+            int col = (i == 0) ? COL_PIN_NUM : (lines[i].contains("ONLY") || lines[i].contains("!") ? COL_AVISO : COL_TITULO);
+            dibujarTexto(g, lines[i], x + 10, y + 20 + i * 22, col);
+        }
+    }
+
     // ────────── Helpers de dibujo ────────────────────────────────────────────
 
     private static Bitmap crearBitmap() {

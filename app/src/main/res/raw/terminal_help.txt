@@ -37,7 +37,7 @@ MULTI-FILE / REGIONS (flashrom):
   flashrom -p <prog> -l layout.txt -x     (extract regions)
   Also: --ifd, --fmap-file <f> and --read-repeated=3 <file>
 
-CH341EEPROM COMMANDS (24Cxx I2C EEPROM, arm64-v8a / armeabi-v7a):
+CH341EEPROM / I2C EEPROM COMMANDS (24Cxx + 24LC1025, arm64-v8a / armeabi-v7a):
   ch341eeprom -h                  Show help and supported chips
   ch341eeprom -s <model> -r|-w|-V <file> / -e
                                   Read, write, verify or erase a 24C EEPROM
@@ -45,11 +45,30 @@ CH341EEPROM COMMANDS (24Cxx I2C EEPROM, arm64-v8a / armeabi-v7a):
           24c128, 24c256, 24c512, 24c1024
   Other flags: -v (verbose), -d (debug), -p low|fast|high (speed),
                -c <0-7> (chip select)
-  Experimental (24Cxx I2C)
-  CH347T   ch347eeprom -s 24c256 -r dump.bin
-  FT232H   ft232heeprom -s 24c256 -r dump.bin
+  Experimental (24Cxx / 24LC1025 I2C):
+  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
+  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
   Use a new file for -r. The -w option requires a full image and verifies
   the result. Back up the chip before writing or erasing.
+
+MINIPRO COMMANDS (TL866A/CS, TL866II+, T48, T56, T76):
+  minipro -k                      Identify connected XGecu / MiniPro programmer
+  minipro -L <pattern>            Search supported chips in offline catalog
+  minipro -p <chip> -r|-w|-m <f>  Read, write or verify chip (XML paths enforced)
+  minipro -p <chip> -T            Test logic IC (TTL/CMOS)
+
+MEMTOOL COMMANDS (SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND):
+  memtool --list                  List supported chips and families
+  memtool -a ch341a|ch347|ft232h -c <chip> -r|-w|-v <file> [--raw-oob]
+
+AVRDUDE COMMANDS (AVR MCU via USBasp / USBtiny / AVRISP mkII / Arduino):
+  avrdude -c <prog> -p <mcu>      Probe AVR signature (matching avrdude.conf)
+  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+
+ESPFLASHER COMMANDS (Espressif ESP8266/ESP32 via USB-UART/CDC):
+  espflasher --validate-map <off:file>...
+  espflasher --identify           Identify ESP chip, flash size & security state
+  espflasher --write <off:file>...Write validated 4 KiB-aligned segments
 
 OTHER NATIVE COMMANDS:
   Android shell tools (grep, wc, sha256sum...) and pipes/redirection

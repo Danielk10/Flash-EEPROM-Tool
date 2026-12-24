@@ -7,13 +7,18 @@ import android.system.Os;
 import android.util.Log;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.zip.GZIPInputStream;
 import android.content.SharedPreferences;
 import java.util.Set;
 
@@ -21,7 +26,14 @@ public class AssetHelper {
     private static final String TAG = "AssetHelper";
     private static final String PREFS_NAME = "AssetHelperPrefs";
     private static final String KEY_EXTRACTED = "assets_extracted_v2";
-    private static final int BUFFER_SIZE = 8192;
+    private static final String KEY_MINIPRO_CATALOG_VER = "minipro_catalog_ver";
+    private static final String MINIPRO_CATALOG_VERSION = "0.7.4-3e2f491";
+    public static final String MINIPRO_INFOIC_SHA256 =
+            "9bb35ee9821cd60d43a709c0534888ab6ac29445370d81fb87d2ba7f3a3f179e";
+    public static final String MINIPRO_LOGICIC_SHA256 =
+            "139938ae704a4b9efcd63e1038213b30c8af0c4a002f84ee57210cbf772dce14";
+    private static final long MINIPRO_REQUIRED_FREE_BYTES = 28L * 1024L * 1024L;
+    private static final int BUFFER_SIZE = 16384;
     private static volatile String cachedAssetRuntimeRoot;
     private static final String COMPILED_RUNTIME_ROOT = "data/data/com.diamon.curso/files/usr";
 
@@ -291,6 +303,11 @@ public class AssetHelper {
         for (EepromTool tool : EepromTool.values()) {
             ok &= linkTool(new File(usrBin, tool.command), new File(nativeLibDir, tool.library));
         }
+        // Motores adicionales v2.0.0: opcionales para no bloquear flashrom si falta un binario
+        linkOptionalTool(new File(usrBin, "minipro"), new File(nativeLibDir, "libminipro_bin.so"));
+        linkOptionalTool(new File(usrBin, "memtool"), new File(nativeLibDir, "libmemtool.so"));
+        linkOptionalTool(new File(usrBin, "avrdude"), new File(nativeLibDir, "libavrdude_bin.so"));
+        linkOptionalTool(new File(usrBin, "espflasher"), new File(nativeLibDir, "libespflasher_bin.so"));
         // libftdi1-config is a shell script extracted from assets (not ELF), no jniLibs link needed
 
         // Sonames esperados por binarios/nativas: apuntan al nombre Android copiable
@@ -376,6 +393,210 @@ public class AssetHelper {
     public static File resolveEepromBinary(Context context, EepromTool tool) {
         File binary = new File(context.getApplicationInfo().nativeLibraryDir, tool.library);
         return binary.isFile() ? binary : null;
+    }
+
+    /** Resuelve un ejecutable nativo opcional desde nativeLibraryDir. */
+    public static File resolveNativeBinary(Context context, String libFileName) {
+        if (context == null || libFileName == null || libFileName.isEmpty()) return null;
+        File binary = new File(context.getApplicationInfo().nativeLibraryDir, libFileName);
+        return binary.isFile() ? binary : null;
+    }
+
+    public static File getMiniproShareDir(Context context) {
+        return new File(context.getFilesDir(), "usr/share/minipro");
+    }
+
+    /**
+     * Prepara bajo demanda los catálogos XML de MiniPro ({@code infoic.xml} y
+     * {@code logicic.xml}) en {@code getFilesDir()/usr/share/minipro} mediante
+     * descompresión GZIP, archivo temporal, verificación SHA-256 y reemplazo
+     * atómico. No afecta al resto de motores si falla (p. ej. falta de espacio).
+     */
+    public static synchronized boolean ensureMiniproCatalogsReady(Context context) {
+        if (context == null) return false;
+        File shareDir = getMiniproShareDir(context);
+        File infoic = new File(shareDir, "infoic.xml");
+        File logicic = new File(shareDir, "logicic.xml");
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String savedVer = prefs.getString(KEY_MINIPRO_CATALOG_VER, "");
+        boolean versionMatches = MINIPRO_CATALOG_VERSION.equals(savedVer);
+
+        try {
+            boolean infoicValid = versionMatches && verifyFileSha256(infoic, MINIPRO_INFOIC_SHA256);
+            boolean logicicValid = versionMatches && verifyFileSha256(logicic, MINIPRO_LOGICIC_SHA256);
+            if (infoicValid && logicicValid) {
+                return true;
+            }
+            if (!shareDir.exists() && !shareDir.mkdirs()) {
+                Log.e(TAG, "No se pudo crear directorio minipro: " + shareDir);
+                return false;
+            }
+            long usable = shareDir.getUsableSpace();
+            if (usable > 0L && usable < MINIPRO_REQUIRED_FREE_BYTES) {
+                Log.e(TAG, "Espacio insuficiente para descomprimir catálogos de MiniPro: " + usable + " B");
+                return false;
+            }
+            AssetManager assets = context.getAssets();
+            if (!infoicValid) {
+                try (InputStream in = openAssetWithGzFallback(assets, "minipro/infoic.xml.gz", "minipro/infoic.xml")) {
+                    if (!extractGzipVerified(in, infoic, MINIPRO_INFOIC_SHA256)) {
+                        return false;
+                    }
+                }
+            }
+            if (!logicicValid) {
+                try (InputStream in = openAssetWithGzFallback(assets, "minipro/logicic.xml.gz", "minipro/logicic.xml")) {
+                    if (!extractGzipVerified(in, logicic, MINIPRO_LOGICIC_SHA256)) {
+                        return false;
+                    }
+                }
+            }
+            prefs.edit().putString(KEY_MINIPRO_CATALOG_VER, MINIPRO_CATALOG_VERSION).apply();
+            return true;
+        } catch (IOException e) {
+            Log.e(TAG, "Error preparando catálogos MiniPro: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static InputStream openAssetWithGzFallback(AssetManager assets, String gzPath, String plainPath) throws IOException {
+        try {
+            return assets.open(gzPath);
+        } catch (IOException first) {
+            return assets.open(plainPath);
+        }
+    }
+
+    /**
+     * Extrae un flujo (GZIP o texto plano si AAPT2 ya descomprimió el asset
+     * {@code .gz} durante el empaquetado del APK/AAB) a un archivo temporal,
+     * valida su SHA-256 y lo sustituye de forma atómica. Pure-Java para tests JVM.
+     */
+    public static boolean extractGzipVerified(InputStream rawInput, File destFile, String expectedSha256) throws IOException {
+        if (rawInput == null || destFile == null) return false;
+        File parent = destFile.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return false;
+        }
+        File temp = new File(parent, destFile.getName() + ".tmp." + System.nanoTime());
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException("SHA-256 unavailable", e);
+        }
+        java.io.BufferedInputStream bis = new java.io.BufferedInputStream(rawInput, BUFFER_SIZE);
+        bis.mark(2);
+        int b0 = bis.read();
+        int b1 = bis.read();
+        bis.reset();
+        boolean isGzip = (b0 == 0x1F && b1 == 0x8B);
+        try (InputStream src = isGzip ? new GZIPInputStream(bis, BUFFER_SIZE) : bis;
+             FileOutputStream fos = new FileOutputStream(temp)) {
+            byte[] buf = new byte[BUFFER_SIZE];
+            int n;
+            while ((n = src.read(buf)) != -1) {
+                if (n > 0) {
+                    digest.update(buf, 0, n);
+                    fos.write(buf, 0, n);
+                }
+            }
+            fos.flush();
+            try {
+                fos.getFD().sync();
+            } catch (IOException ignored) {
+            }
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            throw e;
+        }
+
+        String actualSha = toHex(digest.digest());
+        if (expectedSha256 != null && !expectedSha256.isEmpty()
+                && !expectedSha256.equalsIgnoreCase(actualSha)) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            return false;
+        }
+
+        if (destFile.exists() && !destFile.delete()) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            return false;
+        }
+        if (!temp.renameTo(destFile)) {
+            boolean copied = copyFile(temp, destFile);
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            return copied;
+        }
+        return true;
+    }
+
+    public static boolean verifyFileSha256(File file, String expectedSha256) throws IOException {
+        if (file == null || !file.isFile() || file.length() <= 0L) return false;
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException("SHA-256 unavailable", e);
+        }
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buf = new byte[BUFFER_SIZE];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                if (n > 0) digest.update(buf, 0, n);
+            }
+        }
+        return expectedSha256 != null && expectedSha256.equalsIgnoreCase(toHex(digest.digest()));
+    }
+
+    /** Extrae bajo demanda {@code assets/avrdude/avrdude.conf} en {@code usr/etc/avrdude.conf}. */
+    public static synchronized File ensureAvrdudeConfigReady(Context context) {
+        if (context == null) return null;
+        File etcDir = new File(context.getFilesDir(), "usr/etc");
+        File target = new File(etcDir, "avrdude.conf");
+        if (target.isFile() && target.length() > 10_000L) {
+            return target;
+        }
+        if (!etcDir.exists() && !etcDir.mkdirs()) return null;
+        File temp = new File(etcDir, "avrdude.conf.tmp");
+        try (InputStream in = context.getAssets().open("avrdude/avrdude.conf");
+             FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buf = new byte[BUFFER_SIZE];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+            out.flush();
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            Log.w(TAG, "avrdude.conf no disponible en assets: " + e.getMessage());
+            return null;
+        }
+        if (target.exists()) target.delete();
+        if (!temp.renameTo(target)) {
+            boolean ok = copyFile(temp, target);
+            temp.delete();
+            return ok ? target : null;
+        }
+        return target;
+    }
+
+    private static void linkOptionalTool(File linkPath, File target) {
+        if (!target.exists()) return;
+        linkTool(linkPath, target);
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+        }
+        return sb.toString();
     }
 
     private static File resolveNativeLibrary(File nativeLibDir, String runtimeSoname) {

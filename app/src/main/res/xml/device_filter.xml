@@ -169,7 +169,7 @@
         product-id="10" /> <!-- 0x2E8A / 0x000A: Raspberry Pi Pico SDK -->
     <usb-device
         vendor-id="11914"
-        product-id="3" /> <!-- 0x2e8a / 0x0003: Raspberry Pi Pico stdio USB -->
+        product-id="3" /> <!-- 0x2e8a / 0x0003: Raspberry Pi RP2040 BOOTSEL Bootloader -->
     <usb-device
         vendor-id="11914"
         product-id="9" /> <!-- 0x2e8a / 0x0009: Raspberry Pi Debug Probe CDC -->
@@ -202,4 +202,18 @@
 
     <!-- NVIDIA SMA USB-to-SPI -->
     <usb-device vendor-id="2389" product-id="53009" /> <!-- 0x0955 / 0xcf11: NVIDIA SMA -->
+
+    <!-- MiniPro / XGecu (TL866CS, TL866A, TL866II+, T48, T56, T76)
+         Nota: 2e8a:000a y 2e8a:0005 quedan reservados a Raspberry Pi Pico. -->
+    <usb-device vendor-id="1240" product-id="57628" /> <!-- 0x04d8 / 0xe11c: MiniPro TL866A/CS -->
+    <usb-device vendor-id="1240" product-id="222" />   <!-- 0x04d8 / 0x00de: MiniPro TL866A alt -->
+    <usb-device vendor-id="1240" product-id="223" />   <!-- 0x04d8 / 0x00df: MiniPro TL866CS alt -->
+    <usb-device vendor-id="1240" product-id="224" />   <!-- 0x04d8 / 0x00e0: TL866II+ Bootloader -->
+    <usb-device vendor-id="42086" product-id="2643" /> <!-- 0xa466 / 0x0a53: XGecu TL866II+/T48/T56 -->
+    <usb-device vendor-id="42086" product-id="6790" /> <!-- 0xa466 / 0x1a86: XGecu T76 -->
+
+    <!-- Programadores AVR USB directos (AVRDUDE) -->
+    <usb-device vendor-id="5824" product-id="1500" />  <!-- 0x16c0 / 0x05dc: USBasp -->
+    <usb-device vendor-id="6017" product-id="3231" />  <!-- 0x1781 / 0x0c9f: USBtinyISP -->
+    <usb-device vendor-id="1003" product-id="8452" />  <!-- 0x03eb / 0x2104: AVRISP mkII -->
 </resources>
