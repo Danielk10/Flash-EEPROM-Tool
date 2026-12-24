@@ -1,0 +1,15 @@
+MiniPro 0.7.4 | armeabi-v7a / arm64-v8a
+David Griffith y colaboradores de MiniPro
+GNU GPL v3 o posterior. Texto de la licencia incluido en assets/eeprom24/COPYING.
+
+Fuentes de MiniPro y bases de datos
+https://gitlab.com/DavidGriffith/minipro/-/tree/3e2f4911fa86f72a57ae0ace777342e75da5e7cc
+
+Procedencia de los ejecutables Android y de infoic.xml y logicic.xml
+https://github.com/Danielk10/Lector-De-Memorias/tree/ba31c5ffaf8375cc4c4383f2f9955af947ee754f
+Compilación de referencia
+https://github.com/Danielk10/Lector-De-Memorias/blob/ba31c5ffaf8375cc4c4383f2f9955af947ee754f/build_minipro_custom.sh
+
+Ejecutables sin modificar. Los dos XML se comprimen con gzip sin cambiar su contenido.
+Importación y sumas SHA-256 de los originales
+https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/minipro

@@ -47,6 +47,10 @@ La interfaz principal usa **flashrom** para memorias flash. La terminal integrad
 
 ---
 
+## Próxima versión
+
+El [plan de implementación de v2.0.0](./PLAN_V2.0.0.md) reúne la ampliación de programadores y memorias, MiniPro, la nueva interfaz y las pruebas en una sola entrega prevista. La tabla siguiente describe la versión publicada.
+
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
 Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidelidad que admite los programadores de silicio más populares del mercado sin necesidad de controladores propietarios en el sistema operativo del teléfono: USB directo, puente serie PTY/TCP y acceso a bus local (PCI, I2C/DDC, MTD/SPI y puerto paralelo).
