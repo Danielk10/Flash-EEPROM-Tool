@@ -22,7 +22,7 @@ public class FlashromExecutor {
     private static native void closeDupedFd(int fd);
 
     // Native process control to bypass ProcessBuilder FD closure
-    private static native int[] startNativeProcess(String executable, String[] args, int usbFd, String ldLibraryPath, String miniproData, String workingDir);
+    private static native int[] startNativeProcess(String executable, String[] args, int usbFd, String ldLibraryPath, String languageTag, String workingDir);
     private static native int waitForNativeProcess(int pid);
     private static native void terminateNativeProcess(int pid);
 
@@ -224,54 +224,25 @@ public class FlashromExecutor {
         return currentPid > 0;
     }
 
-    /**
-     * Ejecuta {@code ch341eeprom} (EEPROM I2C 24Cxx sobre CH341A) sin PTY y
-     * con el mismo FD USB inyectado por JNI que usa flashrom para
-     * {@code ch341a_spi}.
-     */
-    public void executeCh341Eeprom(File ch341eepromBin, String[] args, int currentFd, File workingDir) {
-        if (ch341eepromBin == null || !ch341eepromBin.exists()) {
-            String path = ch341eepromBin != null ? ch341eepromBin.getAbsolutePath() : "(missing)";
-            callback.log(context.getString(R.string.str_err_critical_ch341eeprom_missing, path));
-            return;
-        }
-        execute(ch341eepromBin, args, currentFd, false, "ch341a_spi", workingDir);
-    }
-
-    public void execute(File flashromBin, String[] args, int currentFd, boolean needsPty, String selectedProgrammer) {
-        execute(flashromBin, args, currentFd, needsPty, selectedProgrammer, context.getFilesDir());
-    }
-
-    /**
-     * Ejecuta flashrom usando un directorio de trabajo concreto (la terminal
-     * interactiva puede cambiar de carpeta con {@code cd}).
-     */
-    public void execute(File flashromBin, String[] args, int currentFd, boolean needsPty,
-                        String selectedProgrammer, File workingDir) {
+    /** Ejecuta la herramienta en el directorio activo de la terminal. */
+    public void execute(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
         if (!nativeLibraryLoaded) {
-            callback.log("[CRITICAL] La librería nativa no está disponible en este dispositivo. Verifica que tu arquitectura (ABI) sea arm64-v8a.");
+            callback.log(context.getString(R.string.str_err_native_unavailable));
             callback.onProcessFinished(-1, args);
             return;
         }
-        if (!flashromBin.exists()) {
-            callback.log(context.getString(R.string.str_err_critical_flashrom_missing, flashromBin.getAbsolutePath()));
+        if (!binary.isFile()) {
+            callback.log(context.getString(R.string.str_err_native_missing, binary.getName()));
+            callback.onProcessFinished(-1, args);
             return;
         }
 
         File workDir = workingDir != null && workingDir.isDirectory()
                 ? workingDir : context.getFilesDir();
-        executor.execute(() -> runProcess(flashromBin, args, currentFd, needsPty, selectedProgrammer, workDir));
+        executor.execute(() -> runProcess(binary, args, currentFd, needsPty, workDir));
     }
 
-    private void runProcess(File flashromBin, String[] args, int currentFd, boolean needsPty,
-                            String selectedProgrammer, File workingDir) {
-        List<String> command = new ArrayList<>();
-        command.add(flashromBin.getAbsolutePath());
-        for (String arg : args) {
-            command.add(arg);
-        }
-        String[] commandArgs = command.subList(1, command.size()).toArray(new String[0]);
-
+    private void runProcess(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
         int inheritableFd = -1;
         int childPid = -1;
         int readFd = -1;
@@ -289,8 +260,9 @@ public class FlashromExecutor {
             callback.onProcessStarted();
 
             // Start process natively to prevent ProcessBuilder from closing the file descriptor
-            int[] processInfo = startNativeProcess(flashromBin.getAbsolutePath(), commandArgs, fdToPass, ldPath, "",
-                    workingDir != null ? workingDir.getAbsolutePath() : context.getFilesDir().getAbsolutePath());
+            String languageTag = context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+            int[] processInfo = startNativeProcess(binary.getAbsolutePath(), args, fdToPass, ldPath,
+                    languageTag, workingDir.getAbsolutePath());
             if (processInfo == null || processInfo[0] <= 0) {
                 callback.log(context.getString(R.string.str_log_err_start_native_process));
                 callback.onProcessFinished(-1, args);
@@ -337,7 +309,7 @@ public class FlashromExecutor {
 
         } catch (Exception e) {
             Log.e(TAG, "Error fatal ejecutando flashrom", e);
-            callback.log("[CRITICAL] Proceso nativo falló: " + e.getMessage());
+            callback.log(context.getString(R.string.str_err_native_process, e.getMessage()));
             callback.log(stackTrace(e));
             synchronized (this) {
                 currentPid = -1;

@@ -3,7 +3,17 @@ package com.diamon.curso.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import android.content.Context;
+import android.content.res.Resources;
+
+import com.diamon.curso.R;
+import com.diamon.curso.core.EepromTool;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,7 +43,20 @@ public class TerminalExecutorTest {
     public void setUp() throws Exception {
         root = temporaryFolder.newFolder("workspace");
         callback = new RecordingCallback();
-        executor = new TerminalExecutor(root, callback);
+        Context context = mock(Context.class);
+        Resources resources = mock(Resources.class);
+        when(context.getResources()).thenReturn(resources);
+        when(resources.openRawResource(R.raw.terminal_help)).thenAnswer(call -> {
+            Locale locale = Locale.getDefault();
+            String qualifier = "es".equals(locale.getLanguage()) ? "-es" :
+                    "zh".equals(locale.getLanguage()) ? ("TW".equals(locale.getCountry()) ? "-zh-rTW" : "-zh") : "";
+            return new java.io.FileInputStream("src/main/res/raw" + qualifier + "/terminal_help.txt");
+        });
+        for (String command : new String[]{"vi", "top", "less", "sh", "logcat"}) {
+            when(context.getString(R.string.terminal_interactive_not_supported, command))
+                    .thenReturn("Interactive command " + command);
+        }
+        executor = new TerminalExecutor(root, callback, null, context);
     }
 
     @After
@@ -262,20 +285,35 @@ public class TerminalExecutorTest {
     }
 
     @Test
-    public void isCh341EepromCommand_recognizesPackagedNamesOnly() {
-        assertTrue(TerminalExecutor.isCh341EepromCommand("ch341eeprom"));
-        assertTrue(TerminalExecutor.isCh341EepromCommand("./ch341eeprom"));
-        assertTrue(TerminalExecutor.isCh341EepromCommand("/data/data/com.diamon.curso/files/usr/bin/ch341eeprom"));
-        assertTrue(TerminalExecutor.isCh341EepromCommand("ch341eeprom_bin"));
-        assertTrue(TerminalExecutor.isCh341EepromCommand("libch341eeprom.so"));
-        assertFalse(TerminalExecutor.isCh341EepromCommand("flashrom"));
-        assertFalse(TerminalExecutor.isCh341EepromCommand("ch341eeprom.sh"));
-        assertFalse(TerminalExecutor.isCh341EepromCommand(""));
-        assertFalse(TerminalExecutor.isCh341EepromCommand(null));
+    public void eepromCommands_rejectUnknownExecutables() {
+        assertNull(EepromTool.fromCommand("flashrom"));
+        assertNull(EepromTool.fromCommand("ch341eeprom.sh"));
+        assertNull(EepromTool.fromCommand(""));
+        assertNull(EepromTool.fromCommand(null));
     }
 
     @Test
-    public void help_documentsCh341eepromInAllLocales() throws Exception {
+    public void eepromTools_delegateAliasesAndRequireExactUsbIds() throws Exception {
+        int count = 0;
+        for (EepromTool tool : EepromTool.values()) {
+            for (String alias : new String[]{tool.command, "./" + tool.command, tool.command + "_bin",
+                    "/usr/bin/" + tool.library}) {
+                run(alias + " -s 24c256 -r backup.bin");
+                assertEquals(alias, callback.flashromCalls.get(count++)[0]);
+                assertEquals(tool, EepromTool.fromCommand(alias));
+            }
+            assertNull(EepromTool.fromCommand(tool.command + ".sh"));
+            assertFalse(tool.matches(0x1a86, 0x55de)); // CH347F
+            assertFalse(tool.matches(0x0403, 0x6010)); // FT2232H
+            assertEquals(tool == EepromTool.CH341A, tool.matches(0x1a86, 0x5512));
+            assertEquals(tool == EepromTool.CH347T, tool.matches(0x1a86, 0x55db));
+            assertEquals(tool == EepromTool.FT232H, tool.matches(0x0403, 0x6014));
+        }
+        assertNull(EepromTool.fromCommand("ftdi_eeprom"));
+    }
+
+    @Test
+    public void help_documentsAllEepromToolsInAllLocales() throws Exception {
         Locale previous = Locale.getDefault();
         Locale[] locales = {
                 Locale.TRADITIONAL_CHINESE,
@@ -288,6 +326,8 @@ public class TerminalExecutorTest {
                 Locale.setDefault(locale);
                 String help = run("help");
                 assertTrue("ch341eeprom missing in " + locale, help.contains("ch341eeprom"));
+                assertTrue(help.contains("ch347eeprom"));
+                assertTrue(help.contains("ft232heeprom"));
                 assertTrue("24c1024 missing in " + locale, help.contains("24c1024"));
                 assertTrue("arm64-v8a missing in " + locale, help.contains("arm64-v8a"));
                 assertTrue("armeabi-v7a missing in " + locale, help.contains("armeabi-v7a"));

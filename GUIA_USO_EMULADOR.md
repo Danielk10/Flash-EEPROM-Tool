@@ -1,6 +1,6 @@
-# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.38
+# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.39
 
-Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.38** (versionCode 124).
+Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.39** (versionCode 125).
 
 El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, o **Macronix MX25L128** de 16 MB con `--mx25l128`) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H** y una **EEPROM I2C 24Cxx** virtual (24C01 a 24C1024, por defecto 24C1024) para validar **`ch341eeprom`**.
 
@@ -343,14 +343,18 @@ cmp imagen.bin leido.bin
 
 > Usa `-s <modelo>` antes de la operación. `-r`, `-w` y `-V` reciben un archivo. `-e` borra la memoria sin recibir archivo. Comprueba los mensajes y los datos, ya que `ch341eeprom` puede terminar con código 0 incluso cuando falla la verificación.
 
-### Cómo ampliar el soporte I2C
+### Integración I2C en Android
 
-En v1.9.38, [`UsbController`](./app/src/main/java/com/diamon/curso/core/UsbController.java) reconoce varios programadores SPI. El comando `ch341eeprom` sigue una ruta propia y busca el [VID y PID del CH341A](./app/src/main/cpp/include/ch341eeprom.h). Para ampliar el soporte, la app podría separar la elección de memoria de la elección de programador.
+La [tabla de controladores](./app/src/main/java/com/diamon/curso/core/EepromTool.java) asocia `ch341eeprom` al CH341A (`1a86:5512`), `ch347eeprom` al CH347T (`1a86:55db`) y `ft232heeprom` al FT232H (`0403:6014`). Las tres herramientas se incluyen en ARM32 y ARM64. La ayuda `-h` funciona sin USB. Para operar, la terminal comprueba el VID y el PID, duplica el descriptor autorizado por Android y lo pasa como `ANDROID_USB_FD` a la `libusb` parcheada de la app. FT232H pasa por `libftdi1.so.2`, que a su vez carga esa misma `libusb-1.0.so`.
 
-1. **Seleccionar el bus y el modelo.** Al elegir `EEPROM I2C 24Cxx`, mostrar los perfiles disponibles para el dispositivo conectado. Validar la capacidad del archivo antes de escribir.
-2. **Elegir el controlador por dispositivo.** Mantener `ch341eeprom` para el CH341A. Como siguiente paso, evaluar [`ch347eeprom`](https://github.com/minkione/ch347eeprom) para el CH347T (`1a86:55db`). Habría que compilarlo con el NDK y la `libusb` de Android, empaquetarlo y pasarle el descriptor `ANDROID_USB_FD` de la conexión autorizada. El CH347F requiere validación independiente.
-3. **Verificar los datos.** Compartir las acciones de lectura, escritura, verificación y borrado. Si el controlador carece de verificación, releer el chip en un archivo temporal, comprobar su tamaño y comparar cada byte con la imagen original.
-4. **Probar cada controlador.** Añadir al emulador las transferencias USB e I2C propias de ese programador. Repetir las pruebas de memoria y de selección de dispositivo. Validar después con hardware real antes de anunciar compatibilidad.
+El emulador de este directorio solo reproduce **I2C del CH341A**. Su modo FT232H simula SPI. Los adaptadores nuevos se comprobaron por separado con respuestas simuladas bajo QEMU. Sus pruebas de memoria no validan el cableado ni el comportamiento eléctrico.
+
+En la raíz del repositorio, ejecuta `python3 emulador_flashrom/test_eeprom24_cli.py` con Python 3.9 o posterior y un compilador C. Esta prueba compila la misma CLI que usan los dos adaptadores y sustituye el transporte USB por un archivo en un directorio temporal. Comprueba los 11 perfiles, la protección contra escritura, el tamaño de la imagen, errores de lectura y los límites de banco de la 24C1024.
+
+1. [Recompila los ejecutables](./README.md#recompilar-las-herramientas-eeprom-en-android) o utiliza los incluidos. En la terminal de la app ejecuta `ch347eeprom -h` y `ft232heeprom -h`.
+2. Conecta un dispositivo de otro modelo. Una lectura debe mostrar el programador requerido sin generar archivos ni iniciar una escritura.
+3. Con el modelo correcto, concede el permiso USB y utiliza una EEPROM de prueba de capacidad conocida. Por ejemplo, ejecuta `ch347eeprom -s 24c256 -r primera.bin`, repite con `segunda.bin` y compara con `ch347eeprom -s 24c256 -V primera.bin`. Para FT232H sustituye el comando por `ft232heeprom`.
+4. Conserva la copia original fuera del dispositivo. Solo en un chip de prueba, comprueba la escritura y el borrado, la primera diferencia y los límites de banco. Las herramientas experimentales rechazan imágenes de tamaño incorrecto y no sobrescriben archivos de lectura existentes.
 
 ---
 

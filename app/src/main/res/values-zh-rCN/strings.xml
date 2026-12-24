@@ -92,11 +92,11 @@
     <string name="str_log_connect_help">开始前，请连接 USB 编程器并点击“自动检测并连接”。</string>
     <string name="str_yes_erase">是的，立即擦除</string>
     <string name="str_log_write_command_help">请输入要执行的指令。例如：flashrom --version、flashrom -p ch341a_spi -r bios.bin 或 ch341eeprom -s 24c256 -r dump.bin</string>
-    <string name="str_err_ch341eeprom_running">正在运行 ch341eeprom 操作。请中止或等待其完成。</string>
-    <string name="str_err_critical_ch341eeprom_missing">严重故障：未找到 \'ch341eeprom\' 二进制文件。(%1$s)</string>
-    <string name="str_err_ch341eeprom_unavailable">错误：当前 ABI 不支持 \'ch341eeprom\'。它仅打包于 arm64-v8a（64 位）；armeabi-v7a（32 位）暂不支持。</string>
-    <string name="str_err_ch341eeprom_no_usb">[警告] ch341eeprom 需要连接 CH341A USB 编程器。</string>
-    <string name="str_log_ch341eeprom_usage">用法：ch341eeprom -s &lt;型号&gt; -r|-w|-V|-e &lt;文件&gt;\n型号：24c01、24c02、24c04、24c08、24c16、24c32、24c64、24c128、24c256、24c512、24c1024。\n示例：ch341eeprom -s 24c256 -r dump.bin\n输入 \'help\' 并查看 CH341EEPROM 部分获取全部选项。</string>
+    <string name="str_err_eeprom_running">EEPROM 操作正在进行中。</string>
+    <string name="str_err_native_unavailable">无法加载原生库。</string>
+    <string name="str_err_native_process">原生进程失败。%1$s</string>
+    <string name="str_err_native_missing">缺少可执行文件 %1$s。</string>
+    <string name="str_err_eeprom_usb">%1$s 需要连接 %2$s 编程器并授予 USB 权限。</string>
     <string name="str_log_warn_no_usb">[警告] 指令使用了 \'-p\' 但未连接 USB 设备。</string>
     <string name="str_log_dummy_ok">如果使用 \'dummy\' 虚拟模式则无需连接硬件。对于真实硬件，请先连接编程器。</string>
     <string name="str_usb_device">USB 设备</string>
@@ -133,7 +133,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_pinout_arduino_header">Arduino UNO serprog — 连接至 Flash SPI</string>
     <string name="str_pinout_buspirate_header">Bus Pirate — 连接至 Flash SPI</string>
     <string name="str_pinout_spidriver_header">SPIDriver — 连接至 Flash SPI</string>
-    <string name="str_pinout_ch341a_note">⚠ 跳线 1-2：SPI 模式（flashrom 25xx + ch341eeprom 24C，arm64）  ⚠ 跳线 2-3：TTL/UART 串口模式  ⚠ 3.3V 电压</string>
+    <string name="str_pinout_ch341a_note">⚠ 跳线 1-2：SPI 模式（flashrom 25xx + ch341eeprom 24C）  ⚠ 跳线 2-3：TTL/UART 串口模式  ⚠ 3.3V 电压</string>
     <string name="str_pinout_soic8_note">⚠ HOLD 与 WP 未使用时连接至 VCC  ⚠ 最高 3.3V</string>
     <string name="str_pinout_spi_note">CPOL=0, CPHA=0 | Mode 0  |  典型速率：1–50 MHz</string>
     <string name="str_pinout_lpc_note">flashrom 原生支持 PLCC32 封装的 LPC/FWH 芯片</string>
@@ -182,7 +182,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_dummy_opt_probe">识别模拟芯片</string>
     <string name="str_dummy_opt_select">选择预定义芯片</string>
     <string name="str_dummy_opt_info">支持模拟的芯片列表</string>
-    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基于原生 <b>flashrom</b> 引擎的 Android 专业工具，可通过 USB OTG 读取、校验、擦除和写入闪存，无需 root 权限。</p><h3>支持的存储器</h3><p><b>SPI 闪存（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及兼容芯片。<br/><b>其他总线：</b>flashrom 支持的 LPC、FWH 和 MTD 芯片。</p><h3>24C I2C EEPROM 支持（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 协议（SDA/SCL），可通过同一 CH341A USB 编程器使用内置的 <b>ch341eeprom</b> 工具进行读写（可在终端执行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。ch341eeprom 目前仅打包于 <b>arm64-v8a（64 位）</b>；<b>armeabi-v7a（32 位）</b>暂不支持。</p><h3>CH341A 快速检查</h3><p><b>编程器模式：</b>跳线接 1–2 脚（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用于 25xx SPI 闪存，配合 <b>ch341eeprom</b> 用于 24C I2C EEPROM。<br/><b>串口 TTL/UART 模式：</b>跳线接 2–3 脚（PID 0x5523），不可用于烧录闪存。<br/><b>ZIF 插座：</b>25xx SPI 芯片插入 <b>25 SPI FLASH</b> 区域，24C EEPROM 插入 <b>24Cxx</b> 区域。</p><h3>许可证与开源组件</h3><p><b>项目许可证：</b>GNU GPLv3。<br/><b>核心库：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>贡献者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬件规格与测试<br/>• <b>mingming987</b> — FT232H（FT2232）硬件测试与多芯片识别问题反馈</p><h3>更多 Google Play 应用</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基于 P018A 协议的 PIC 编程器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 编译器图形界面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和闪存编程器</p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基于原生 <b>flashrom</b> 引擎的 Android 专业工具，可通过 USB OTG 读取、校验、擦除和写入闪存，无需 root 权限。</p><h3>支持的存储器</h3><p><b>SPI 闪存（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及兼容芯片。<br/><b>其他总线：</b>flashrom 支持的 LPC、FWH 和 MTD 芯片。</p><h3>24C I2C EEPROM 支持（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 协议（SDA/SCL），可通过同一 CH341A USB 编程器使用内置的 <b>ch341eeprom</b> 工具进行读写（可在终端执行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。arm64-v8a / armeabi-v7a.</p><p><b>实验性 I2C 工具</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A 快速检查</h3><p><b>编程器模式：</b>跳线接 1–2 脚（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用于 25xx SPI 闪存，配合 <b>ch341eeprom</b> 用于 24C I2C EEPROM。<br/><b>串口 TTL/UART 模式：</b>跳线接 2–3 脚（PID 0x5523），不可用于烧录闪存。<br/><b>ZIF 插座：</b>25xx SPI 芯片插入 <b>25 SPI FLASH</b> 区域，24C EEPROM 插入 <b>24Cxx</b> 区域。</p><h3>许可证与开源组件</h3><p><b>项目许可证：</b>GNU GPLv3。<br/><b>核心库：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>贡献者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬件规格与测试<br/>• <b>mingming987</b> — FT232H（FT2232）硬件测试与多芯片识别问题反馈</p><h3>更多 Google Play 应用</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基于 P018A 协议的 PIC 编程器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 编译器图形界面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和闪存编程器</p>]]></string>
     <string name="donate_thank_you_title">非常感谢您的支持！❤️</string>
     <string name="donate_thank_you_message">您的支持对我们意义重大！感谢您支持 Flash SPI Tool 的开发。</string>
     <string name="str_hint_programmer_param">示例：ch341a_spi 或 ft2232_spi:type=2232H</string>
@@ -438,7 +438,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_sha256_menu">SHA-256 校验和</string>
     <!-- Interactive terminal -->
     <string name="terminal_welcome">Flash SPI Tool 终端 — 输入 \'help\' 查看命令列表。</string>
-    <string name="terminal_hint">flashrom -p ch341a_spi -L · ch341eeprom -h · help</string>
+    <string name="terminal_hint">flashrom -p ch341a_spi -L · ch341eeprom -h · ch347eeprom -h · ft232heeprom -h · help</string>
     <string name="terminal_prompt">$</string>
     <string name="terminal_cd_prev">上一条命令</string>
     <string name="terminal_cd_next">下一条命令</string>

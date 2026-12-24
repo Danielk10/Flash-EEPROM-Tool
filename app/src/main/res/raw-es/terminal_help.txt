@@ -1,0 +1,73 @@
+======================================================
+  Terminal Flash SPI Tool - Comandos disponibles
+======================================================
+
+COMANDOS DE ARCHIVOS (sandbox ~ = espacio de trabajo):
+  pwd                          Mostrar directorio actual
+  ls [-a] [ruta...]            Listar archivos y directorios
+  cd [ruta]                    Cambiar de directorio (~ para inicio)
+  cat <archivo...>             Mostrar contenido de archivos de texto
+  touch <archivo...>           Crear archivo vacío o actualizar fecha
+  mkdir [-p] <dir...>          Crear directorio(s)
+  cp [-r] <origen...> <dest>   Copiar archivo(s) o directorio(s)
+  mv <origen...> <dest>        Mover o renombrar
+  rm / del [-r|-rf] <ruta...> Eliminar archivo(s) o directorio(s)
+  echo <texto> [> archivo]     Imprimir o escribir texto (>> para añadir)
+  clear / cls                  Limpiar la pantalla
+  history                      Ver comandos anteriores
+  help / ?                     Mostrar esta ayuda
+
+COMANDOS DE FLASHROM:
+  flashrom <argumentos>        Ejecuta flashrom con los argumentos dados
+  read <archivo>               Leer chip al archivo indicado
+  write <archivo>              Escribir archivo en el chip
+  verify <archivo>             Verificar archivo contra el chip
+  probe                        Identificar chip conectado
+  erase                        Borrar chip
+  chip [modelo]                Ver o fijar el modelo de chip (-c)
+  programmer [id]              Ver o fijar el programador actual
+  Se aceptan todos los parámetros nativos de flashrom: -h, -L, -R,
+  --flash-name, --flash-size, -c, -l, -i, -x, -E, -n, -f, --ifd,
+  --fmap-file, --read-repeated, --progress, --wp-status, --wp-list...
+  Las banderas Pro de protección de escritura (--wp-disable, --wp-enable,
+  --wp-range, --wp-region) requieren Pro (compra o pase de video).
+
+MULTIARCHIVO / REGIONES (flashrom):
+  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v
+  flashrom -p <prog> -l layout.txt -x     (extraer regiones)
+  También: --ifd, --fmap-file <f> y --read-repeated=3 <file>
+
+COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, arm64-v8a / armeabi-v7a):
+  ch341eeprom -h                  Mostrar ayuda y chips soportados
+  ch341eeprom -s <modelo> -r|-w|-V <archivo> / -e
+                                  Leer, escribir, verificar o borrar una EEPROM 24C
+  Modelos: 24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,
+           24c128, 24c256, 24c512, 24c1024
+  Otras opciones: -v (detallado), -d (depuración), -p low|fast|high (velocidad),
+                  -c <0-7> (chip select)
+  Experimentales (24Cxx I2C)
+  CH347T   ch347eeprom -s 24c256 -r dump.bin
+  FT232H   ft232heeprom -s 24c256 -r dump.bin
+  Usa un archivo nuevo para -r. La opción -w requiere una imagen completa
+  y verifica los datos. Guarda un respaldo antes de escribir o borrar.
+
+OTROS COMANDOS NATIVOS:
+  También funcionan las herramientas del shell de Android (grep, wc,
+  sha256sum...) y las tuberías/redirecciones (|, >, ;, &&).
+  Los comandos interactivos/TUI (vi, top, less, sh interactivo, logcat
+  sin -d) se rechazan y stdin se redirige a /dev/null.
+
+EJEMPLOS:
+  ls
+  mkdir backups
+  cp bios.bin backups/bios_original.bin
+  read dump1.bin
+  flashrom -p ch341a_spi -r dump2.bin
+  flashrom -p dummy:emulate=W25Q128FV -r test.bin
+  ch341eeprom -s 24c256 -r eeprom.bin
+  ch341eeprom -s 24c256 -V eeprom.bin
+  write dump1.bin
+  echo "hola" > notas.txt
+  help
+  clear
+======================================================

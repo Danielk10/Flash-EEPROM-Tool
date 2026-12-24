@@ -1,13 +1,13 @@
 <div align="center">
 
-# Flash SPI Tool v1.9.38
+# Flash SPI Tool v1.9.39
 
 ### Herramienta profesional para lectura, flasheo y recuperación de memorias Flash SPI, LPC/FWH y EEPROM vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v1.9.38%20(Build%20124)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.38)
+[![Release](https://img.shields.io/badge/Release-v1.9.39%20(Build%20125)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
-[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.38)
+[![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--rc1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
@@ -34,13 +34,13 @@
 
 **Flash SPI Tool** es la solución profesional para Android de lectura, escritura, borrado y verificación de memorias **Flash SPI, LPC/FWH y EEPROM** a través de **USB OTG sin requerir permisos de superusuario (root)**.
 
-La interfaz principal usa **flashrom** para memorias flash. La terminal integrada también permite [programar EEPROM I2C de la serie 24C](#cómo-programar-una-eeprom-i2c-de-la-serie-24c) con **ch341eeprom**, un CH341A y Android ARM64.
+La interfaz principal usa **flashrom** para memorias flash. La terminal integrada también permite [programar EEPROM I2C de la serie 24C](#cómo-programar-una-eeprom-i2c-de-la-serie-24c) en ARM de 32 y 64 bits con CH341A y, de forma experimental, CH347T y FT232H.
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v1.9.38`
-> - **Código de Versión (`versionCode`):** `124`
-> - **Novedad principal:** corrección definitiva del cierre del visor hexadecimal (`HexViewerActivity`) y unificación del tema MaterialComponents en todas las actividades secundarias (`HexDiffActivity`, `Sha256Activity`, `PolicyActivity`), además de protección contra `ForegroundServiceDidNotStartInTimeException` en `FlashromOperationService` y guardas ante archivos vacíos/nombres no seguros en el visor.
+> - **Versión de la App:** `v1.9.39`
+> - **Código de Versión (`versionCode`):** `125`
+> - **Novedades**. EEPROM 24C en la terminal para ARM32 y ARM64, dos controladores I2C experimentales y una corrección para iniciar `flashrom` desde Android 7.
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
 > - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). La variante de 64 bits usa alineación de páginas de memoria de 16KB para compatibilidad total con Android 15+.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -66,7 +66,7 @@ Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidel
 
 ### Cómo programar una EEPROM I2C de la serie 24C
 
-Desde la versión **1.9.36**, la terminal integrada incluye `ch341eeprom` para **Android ARM64** (`arm64-v8a`) con un **CH341A** en modo programador (`1a86:5512`) conectado por USB OTG. La variante de 32 bits (`armeabi-v7a`) aún carece de esta herramienta. Los botones de la pantalla principal ejecutan `flashrom` para memorias SPI.
+En la versión 1.9.38, `ch341eeprom` estaba disponible para el CH341A en ARM64. **La versión 1.9.39** incluye tres herramientas para `arm64-v8a` y `armeabi-v7a`. Usa la terminal integrada y concede permiso USB al programador. Los botones de la pantalla principal siguen usando `flashrom` para memorias SPI.
 
 Los 11 perfiles disponibles son **24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512 y 24C1024**. Selecciona el modelo con `-s`. Puedes consultar la lista en la terminal con `ch341eeprom -h`.
 
@@ -88,18 +88,44 @@ Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, 
 
 ### Qué programadores permiten usar las 24C en la app
 
-**En v1.9.38 solo el CH341A tiene soporte para EEPROM externas 24C.** Estas memorias usan I2C. Aunque un programador admita SPI e I2C, cada modo necesita sus propios comandos. Elegir otro programador de `flashrom` no cambia el dispositivo que busca [`ch341eeprom`](https://github.com/command-tab/ch341eeprom).
+Las EEPROM 24C usan I2C. Para cada programador, la terminal selecciona el controlador mediante el comando que escribes y comprueba el identificador del dispositivo conectado antes de la operación. Puedes usar `-h` sin conectar el programador.
 
-| Programador | 24C en v1.9.38 | Cómo se podría ampliar el soporte |
+| Programador | Comando de lectura en la terminal | Estado en el código actual |
 |---|---|---|
-| CH341A (`1a86:5512`) | Sí, por terminal en ARM64 | Ya incluye lectura, escritura, verificación y borrado. |
-| CH347T (`1a86:55db`) | Pendiente | Adaptar [`ch347eeprom`](https://github.com/minkione/ch347eeprom) al USB de Android y verificar cada escritura por relectura. |
-| CH347F (`1a86:55de`) | Pendiente | Validar su interfaz I2C y sus transferencias por separado. El [controlador SPI de flashrom](https://github.com/flashrom/flashrom/blob/main/programmers/ch347_spi.c) distingue las interfaces USB de los dos CH347. |
-| FT232H y FT2232H | Pendiente | Implementar I2C por MPSSE mediante `libftdi1`. [PyFtdi](https://eblot.github.io/pyftdi/api/i2c.html) documenta este tipo de acceso. `ftdi_eeprom` gestiona la configuración del propio FTDI. |
-| Bus Pirate | Pendiente | Integrar el modo I2C del firmware de cada versión. El [comando `eeprom`](https://docs.buspirate.com/docs/devices/identify-serial-memory-chips/) depende del firmware. La app usa actualmente `buspirate_spi`. |
-| Arduino con el firmware Serprog incluido | Pendiente | El [firmware actual](./serprog_arduino_uno_ch340g.ino) implementa SPI. Harían falta comandos I2C en el firmware y en la app. |
+| CH341A (`1a86:5512`) | `ch341eeprom -s 24c256 -r copia341.bin` | [ch341eeprom](https://github.com/command-tab/ch341eeprom) en ambas arquitecturas. |
+| CH347T (`1a86:55db`) | `ch347eeprom -s 24c256 -r copia347.bin` | Experimental. Usa el controlador I2C de [ch347eeprom](https://github.com/minkione/ch347eeprom). |
+| FT232H (`0403:6014`) | `ft232heeprom -s 24c256 -r copiaft.bin` | Experimental. Usa el controlador MPSSE de [IMSProg](https://github.com/bigbigmdm/IMSProg) con `libftdi1`. |
+| CH347F, FT2232H y otros FTDI | Pendiente | Requieren su propia validación de interfaces y protocolo I2C. `ftdi_eeprom` gestiona la configuración interna del FTDI. |
+| Bus Pirate y Arduino Serprog | Pendiente | Los modos actuales de la app y el [firmware Serprog incluido](./serprog_arduino_uno_ch340g.ino) se usan para SPI. |
 
-[IMSProg](https://github.com/bigbigmdm/IMSProg) muestra cómo combinar varios programadores y tipos de memoria en una sola interfaz. Consulta la [propuesta de integración para Android](./GUIA_USO_EMULADOR.md#cómo-ampliar-el-soporte-i2c).
+**CH347T y FT232H se probaron con memoria simulada. Falta la validación física.** Empieza con una EEPROM de prueba y haz dos lecturas independientes para comparar los datos. Comprueba el perfil en la ficha del chip. Las dos herramientas nuevas usan dirección base `0x50` y el perfil `24c1024` selecciona el segundo banco en `0x51`. Variantes con otra distribución, como la 24LC1025, requieren otro perfil.
+
+Los dos comandos experimentales aceptan `-s MODELO` seguido de `-r archivo`, `-V archivo`, `-w archivo` o `-e`. La lectura requiere un nombre nuevo. La escritura y la comparación exigen el tamaño exacto. La escritura y el borrado releen el chip completo y devuelven error si hay diferencias. Las opciones adicionales de `ch341eeprom` como `-p` y `-c` son exclusivas del CH341A.
+
+### Recompilar las herramientas EEPROM en Android
+
+Los binarios, cabeceras y licencias ya se incluyen en el repositorio. Si solo vas a generar la aplicación, puedes ejecutar directamente `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK y la firma de tu copia.
+
+Para regenerar las dos arquitecturas desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf` y `python3`. Ajusta la ruta al NDK instalado por `setup-sdk.sh`.
+
+```bash
+export ANDROID_NDK_HOME=/tmp/android-sdk/ndk/30.0.14904198
+# Opcional para regenerar la libusb ARMv7 parcheada que ya trae el repositorio.
+bash build_libusb_custom.sh --ndk-armv7
+bash build_eeprom_android.sh
+```
+
+El script comprueba el SHA-256 de las fuentes, enlaza contra `libusb_1_0.so` de cada ABI en `jniLibs` y usa `libftdi1_2.so` para FT232H. Actualiza `fake_root_32_bit`, `fake_root_64_bit`, `fake_root` (ARM64), `app/src/main/cpp/include` y `app/src/main/jniLibs`. Las licencias y referencias están en [assets/eeprom24](./app/src/main/assets/eeprom24/NOTICE.txt). Para reutilizar descargas locales, `EEPROM_ARCHIVES` acepta un directorio con `ch341eeprom.tar.gz`, `ch347eeprom.tar.gz` y `ft232heeprom.tar.gz`, este último con las fuentes de IMSProg.
+
+Para compilar individualmente en Termux ARM64 desde la raíz del clon, usa las bibliotecas y cabeceras de `fake_root`. Estos dos scripts solo actualizan el árbol indicado por `DESTDIR`.
+
+```bash
+export DESTDIR="$PWD/fake_root"
+sh build_ch347eeprom_custom.sh
+sh build_ft232heeprom_custom.sh
+```
+
+Consulta la [guía de validación USB e I2C](./GUIA_USO_EMULADOR.md#integración-i2c-en-android) para distinguir las pruebas con el emulador de las que requieren hardware.
 
 ### Programadores de bus local (PCI / I2C-DDC / MTD)
 
@@ -172,7 +198,7 @@ Estos backends de flashrom no usan USB y, por tanto, no tienen VID:PID ni aparec
 Todas las funciones indispensables para el trabajo con chips flash y recuperación de placas son y seguirán siendo **completamente gratuitas y sin límites de uso**:
 
 - 🔍 **Detección Automática y Sondeo (Probe)**: Identificación exhaustiva de fabricantes y modelos JEDEC mediante comandos `RDID` (`0x9F`), `REMS` (`0x90`) y `RES` (`0xAB`).
-- 💾 **EEPROM I2C 24Cxx (`ch341eeprom`, arm64-v8a)**: Lectura (`-r`), escritura (`-w`), verificación (`-V`) y borrado (`-e`) de EEPROM I2C 24C01–24C1024 sobre el mismo programador CH341A, invocable desde la terminal (p. ej. `ch341eeprom -s 24c256 -r dump.bin`). La variante `armeabi-v7a` (32 bits) aún no incluye `ch341eeprom`.
+- 💾 **EEPROM I2C 24Cxx en ARM32 y ARM64**. Lectura, escritura, verificación y borrado por terminal con CH341A, CH347T y FT232H. Los dos últimos son experimentales.
 - 📥 **Lectura Completa (Read / Dump)**: Volcado íntegro de la memoria SPI hacia el almacenamiento local o hacia una ruta elegida mediante Android Storage Access Framework (SAF).
 - ⚡ **Escritura y Flasheo Seguro (Write / Flash)**: Programación de bloques de memoria con verificación rigurosa byte a byte (`-v`) para certificar que el contenido grabado coincide exactamente con el archivo de origen.
 - 🧹 **Borrado Completo de Chip (`--erase`)**: Limpieza de todos los sectores del silicio a estado inicial (`0xFF`) con confirmación de seguridad previa para prevenir borrados accidentales.
@@ -182,7 +208,7 @@ Todas las funciones indispensables para el trabajo con chips flash y recuperaci�
   - **Cotejo Side-by-Side de Hashes MD5**: Cálculo simultáneo y visualización en paralelo de sumas de verificación MD5 y tamaños exactos en bytes de ambos archivos seleccionados.
   - **Cinta de Calor Visual (`DiffHeatmapView`)**: Mapeo dinámico por sectores de 4 KB con navegación instantánea hacia las diferencias exactas de firmware (`A → B`).
 - 📐 **Guía Interactiva de Pinouts de Hardware**: Diagramas visuales en pantalla con asignación de pines y jumpers para encapsulados **DIP-8**, **SOIC-8** y **WSON-8**, así como diagramas para CH341A, Arduino Serprog, Bus Pirate y SPIDriver.
-- 🎛️ **Terminal Interactiva Integrada**: Consola real en la parte inferior con comandos tipo shell dentro del espacio de trabajo (`ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `cp`, `mv`, `rm`, `echo`, `clear`, `history`, `help`), herramientas nativas del shell de Android (`grep`, `wc`, `sha256sum`, tuberías y redirecciones), historial de comandos, copiar/pegar, atajos de línea y ejecución directa de cualquier comando de flashrom (`flashrom -p ...`) o `ch341eeprom` (`ch341eeprom -s 24c256 -r dump.bin`, solo arm64-v8a) más atajos guiados (`read`, `write`, `verify`, `probe`, `erase`, `chip`, `programmer`). Los comandos interactivos/TUI que bloquearían la consola (`vi`, `top`, `less`, shells interactivos o `logcat` continuo) se rechazan con un aviso, la entrada estándar se redirige a `/dev/null` y el botón **Abortar** también detiene comandos del shell.
+- 🎛️ **Terminal Interactiva Integrada**: Consola real en la parte inferior con comandos tipo shell dentro del espacio de trabajo (`ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `cp`, `mv`, `rm`, `echo`, `clear`, `history`, `help`), herramientas nativas del shell de Android (`grep`, `wc`, `sha256sum`, tuberías y redirecciones), historial de comandos, copiar/pegar, atajos de línea y ejecución directa de cualquier comando de flashrom (`flashrom -p ...`) o de `ch341eeprom`, `ch347eeprom` y `ft232heeprom` más atajos guiados (`read`, `write`, `verify`, `probe`, `erase`, `chip`, `programmer`). Los comandos interactivos/TUI que bloquearían la consola (`vi`, `top`, `less`, shells interactivos o `logcat` continuo) se rechazan con un aviso, la entrada estándar se redirige a `/dev/null` y el botón **Abortar** también detiene comandos del shell.
 - 📂 **Espacio de Trabajo Multi-Archivo**: Importación de una o varias ROMs a la vez, selector visual de ROM activa (`bios.bin` o cualquier otro archivo o subcarpeta), lectura del chip a un archivo con nombre personalizado y gestión de archivos del workspace desde el menú **Archivos del espacio de trabajo**. Los archivos y carpetas internos del sistema quedan ocultos en la terminal y en los selectores.
 - 🗂️ **Operaciones Multiarchivo y por Regiones**: Soporte nativo del archivo de layout (`-l layout.txt`) combinado con múltiples `-i región:archivo` para leer (`-r`), escribir (`-w`), verificar (`-v`) o extraer (`-x`) regiones independientes en una sola pasada, con validación automática en el emulador local.
 - 🛰️ **Servicio en Primer Plano**: Las operaciones de lectura, escritura, verificación, borrado y extracción se ejecutan bajo un servicio en primer plano (`FlashromOperationService`) con notificación persistente, evitando que Android interrumpa el proceso nativo de flashrom.
@@ -232,8 +258,8 @@ Para respaldar el mantenimiento continuo del proyecto sin comprometer las operac
 ## 📱 Requisitos del Sistema
 
 - **Dispositivo Móvil:** Teléfono o tablet Android con puerto USB Type-C o Micro-USB y soporte para **USB Host / OTG**.
-- La instalación requiere **Android 7.0 (API 24)** o superior. Para las EEPROM I2C de la serie 24C se necesita la variante ARM64 y [la terminal integrada](#cómo-programar-una-eeprom-i2c-de-la-serie-24c).
-- Para **`flashrom` en v1.9.38**, la biblioteca `libpci.so.3` incluida requiere `glob` y `globfree`, disponibles desde Android 9 (API 28). En QEMU con las bibliotecas ARM64 de Android 7, `flashrom` falló al cargar `glob`. Con las de Android 9 completó las operaciones SPI simuladas. `ch341eeprom` funciona de forma independiente y se probó con ambas versiones usando un CH341A virtual.
+- La instalación requiere **Android 7.0 (API 24)** o superior. Para las EEPROM I2C de la serie 24C usa [la terminal integrada](#cómo-programar-una-eeprom-i2c-de-la-serie-24c).
+- En v1.9.39, `libpci.so.3` usa la ruta ACPI literal en Android 7 y 8, donde no están disponibles `glob` y `globfree`. En QEMU con las bibliotecas de Android 7, `flashrom` completó el borrado, la escritura, la verificación y la lectura SPI simulados en ambas arquitecturas.
 - **Permisos Root:** **No requeridos**. La aplicación se ejecuta de forma completamente estándar aprovechando el sistema de permisos de Android `UsbManager` y descriptores de archivo pasados a capas nativas.
 - **Accesorios Recomendados:**
   - Cable adaptador USB OTG de buena calidad.
@@ -258,7 +284,7 @@ Para garantizar que las librerías dinámicas y binarios nativos resuelvan sus d
 
 - **Ruta de compilación canónica:** `/data/data/com.diamon.curso/files/usr`
 - **Ruta en tiempo de ejecución:** `/data/user/0/com.diamon.curso/files/usr`
-- **Binarios nativos:** Empaquetados en `jniLibs/arm64-v8a` y `jniLibs/armeabi-v7a` con nombres terminados en `.so` para satisfacer las políticas de empaquetado del instalador de paquetes de Android. La variante de 64 bits se compila con alineación de páginas de 16KB (`-Wl,-z,max-page-size=16384`) para Android 15+; la de 32 bits mantiene la alineación estándar de 4KB de ARMv7.
+- **Binarios nativos:** Empaquetados en `jniLibs/arm64-v8a` y `jniLibs/armeabi-v7a` con nombres terminados en `.so` para satisfacer las políticas de empaquetado del instalador de paquetes de Android. La variante de 64 bits se compila con alineación de páginas de 16KB (`-Wl,-z,max-page-size=16384`) para Android 15+; los ejecutables EEPROM de 32 bits también usan alineación de 16 KiB.
 
 ### 3. Servicio en Primer Plano y Notificación Persistente
 Las operaciones que invocan el motor nativo de flashrom se notifican a `FlashromOperationService`, un servicio en primer plano de tipo `dataSync` que mantiene viva la ejecución mientras el usuario cambia de aplicación o apaga la pantalla. El servicio publica una notificación persistente con el estado de la operación (lectura, escritura, verificación, borrado o extracción) y se detiene automáticamente al finalizar, abortar o destruir la actividad principal. Requiere los permisos `FOREGROUND_SERVICE` y `FOREGROUND_SERVICE_DATA_SYNC`, además del permiso de notificaciones ya existente en Android 13+.
@@ -284,8 +310,10 @@ Una vez configurado el SDK, compila la aplicación utilizando el Gradle Wrapper 
   ```
 - **Compilación de producción (Release):**
   ```bash
-  ./gradlew assembleRelease
+  ./gradlew :app:assembleRelease :app:bundleRelease
   ```
+
+La biblioteca PCI de ambas arquitecturas se incluye en el repositorio. Para regenerarla con el NDK de Linux, exporta `ANDROID_NDK_HOME` y ejecuta `bash build_pciutils_custom.sh --ndk`. El [parche de compatibilidad](./tools/pciutils/android-api24.patch) conserva la expansión de comodines en versiones que la admiten.
 
 ### 3. Ubicación del APK Generado
 Para mantener el árbol de trabajo limpio, Gradle redirige todos los artefactos de salida hacia `/tmp/`:
@@ -333,13 +361,16 @@ El repositorio incluye un **emulador local de silicio y hardware multiprotocolo*
      ```bash
      ./emulador_flashrom --ftdi ./flashrom_local.sh -p ft2232_spi:type=232H -r dump.bin
      ```
-3. **Ejecutar las pruebas**. Para la última prueba, [prepara primero `ch341eeprom` para Linux](./emulador_flashrom/README.md#preparar-ch341eeprom-para-linux).
+3. **Ejecutar las pruebas**. Para la prueba del CH341A, [prepara primero `ch341eeprom` para Linux](./emulador_flashrom/README.md#preparar-ch341eeprom-para-linux).
    ```bash
    ./test_all_devices.sh
    ./test_multifile_regions.sh
    ./test_issue_101.sh
    ./test_ch341eeprom.sh
+   python3 test_eeprom24_cli.py
    ```
+   `test_eeprom24_cli.py` comprueba los 11 perfiles en la CLI común de CH347T y FT232H con un archivo de memoria temporal.
+
    `test_all_devices.sh` comprueba automáticamente los cinco modos. `test_multifile_regions.sh` valida las operaciones con archivo de layout y múltiples regiones (`-r`, `-w`, `-v` y `-x`) sobre un chip virtual de 1 MB. `test_ch341eeprom.sh` valida `ch341eeprom` sobre la EEPROM I2C 24Cxx virtual (escritura, verificación correcta/fallida, lectura y borrado en los 11 modelos). `flashrom_local.sh` ya carga la `libusb` parcheada y `libftdi1` desde `local_root/lib`; **no requiere `LD_LIBRARY_PATH` externo**.
 
 Para un desglose paso a paso de las opciones de emulación y validación de protocolos, consulta la [Guía de Uso del Emulador](./GUIA_USO_EMULADOR.md).
@@ -380,7 +411,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de Lanzamiento v1.9.38**](./RELEASE_NOTES_v1.9.38.md) | Registro técnico de cambios de la versión 1.9.38 (Build 124): tema MaterialComponents unificado en actividades secundarias (visor hexadecimal, comparador HEX, verificador SHA-256 y políticas), guardas en el visor hexadecimal y corrección del ciclo de vida de `FlashromOperationService`. | Registro de versiones y auditoría de seguridad. |
+| [**Notas de lanzamiento v1.9.39**](./RELEASE_NOTES_v1.9.39.md) | EEPROM 24C en ARM32 y ARM64, controladores CH347T y FT232H experimentales, USB y compatibilidad de `flashrom` desde Android 7. |
 
 ---
 

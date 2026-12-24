@@ -337,22 +337,22 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
         jobjectArray jArgs,
         jint usbFd,
         jstring jLdLibraryPath,
-        jstring jMiniproData,
+        jstring jLanguageTag,
         jstring jWorkingDir) {
 
-    if (jExecutable == nullptr || jArgs == nullptr || jLdLibraryPath == nullptr || jMiniproData == nullptr || jWorkingDir == nullptr) {
+    if (jExecutable == nullptr || jArgs == nullptr || jLdLibraryPath == nullptr || jLanguageTag == nullptr || jWorkingDir == nullptr) {
         return nullptr;
     }
 
     const char *execPath = env->GetStringUTFChars(jExecutable, nullptr);
     const char *ldLibPath = env->GetStringUTFChars(jLdLibraryPath, nullptr);
-    const char *miniproData = env->GetStringUTFChars(jMiniproData, nullptr);
+    const char *languageTag = env->GetStringUTFChars(jLanguageTag, nullptr);
     const char *workingDir = env->GetStringUTFChars(jWorkingDir, nullptr);
 
-    if (!execPath || !ldLibPath || !miniproData || !workingDir) {
+    if (!execPath || !ldLibPath || !languageTag || !workingDir) {
         if (execPath) env->ReleaseStringUTFChars(jExecutable, execPath);
         if (ldLibPath) env->ReleaseStringUTFChars(jLdLibraryPath, ldLibPath);
-        if (miniproData) env->ReleaseStringUTFChars(jMiniproData, miniproData);
+        if (languageTag) env->ReleaseStringUTFChars(jLanguageTag, languageTag);
         if (workingDir) env->ReleaseStringUTFChars(jWorkingDir, workingDir);
         return nullptr;
     }
@@ -383,7 +383,7 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
     auto releaseAllStrings = [&]() {
         env->ReleaseStringUTFChars(jExecutable, execPath);
         env->ReleaseStringUTFChars(jLdLibraryPath, ldLibPath);
-        env->ReleaseStringUTFChars(jMiniproData, miniproData);
+        env->ReleaseStringUTFChars(jLanguageTag, languageTag);
         env->ReleaseStringUTFChars(jWorkingDir, workingDir);
         for (const auto &entry : argEntries) {
             env->ReleaseStringUTFChars(entry.jstr, entry.chars);
@@ -438,9 +438,7 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
             setenv("ANDROID_USB_FD", fdStr, 1);
         }
         setenv("LD_LIBRARY_PATH", ldLibPath, 1);
-        if (miniproData && strlen(miniproData) > 0) {
-            setenv("MINIPRO_DATA", miniproData, 1);
-        }
+        setenv("EEPROM_LANG", languageTag, 1);
 
         // Remover O_CLOEXEC del FD de USB por si acaso
         if (usbFd >= 0) {

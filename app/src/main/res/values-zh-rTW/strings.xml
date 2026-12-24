@@ -92,11 +92,11 @@
     <string name="str_log_connect_help">開始前，請連接 USB 燒錄器並點擊「自動檢測並連線」。</string>
     <string name="str_yes_erase">是的，立即清除</string>
     <string name="str_log_write_command_help">請輸入要執行的指令。例如：flashrom --version、flashrom -p ch341a_spi -r bios.bin 或 ch341eeprom -s 24c256 -r dump.bin</string>
-    <string name="str_err_ch341eeprom_running">正在執行 ch341eeprom 操作。請中止或等待其完成。</string>
-    <string name="str_err_critical_ch341eeprom_missing">嚴重錯誤：找不到 \'ch341eeprom\' 二進位檔。(%1$s)</string>
-    <string name="str_err_ch341eeprom_unavailable">錯誤：目前的 ABI 不支援 \'ch341eeprom\'。它僅封裝於 arm64-v8a（64 位元）；armeabi-v7a（32 位元）尚未支援。</string>
-    <string name="str_err_ch341eeprom_no_usb">[警告] ch341eeprom 需要連接 CH341A USB 燒錄器。</string>
-    <string name="str_log_ch341eeprom_usage">用法：ch341eeprom -s &lt;型號&gt; -r|-w|-V|-e &lt;檔案&gt;\n型號：24c01、24c02、24c04、24c08、24c16、24c32、24c64、24c128、24c256、24c512、24c1024。\n範例：ch341eeprom -s 24c256 -r dump.bin\n輸入 \'help\' 並查看 CH341EEPROM 區段以取得所有選項。</string>
+    <string name="str_err_eeprom_running">EEPROM 操作正在進行中。</string>
+    <string name="str_err_native_unavailable">無法載入原生程式庫。</string>
+    <string name="str_err_native_process">原生程序失敗。%1$s</string>
+    <string name="str_err_native_missing">缺少執行檔 %1$s。</string>
+    <string name="str_err_eeprom_usb">%1$s 需要連接 %2$s 燒錄器並授予 USB 權限。</string>
     <string name="str_log_warn_no_usb">[警告] 指令使用了 \'-p\' 但未連接 USB 裝置。</string>
     <string name="str_log_dummy_ok">如果使用 \'dummy\' 虛擬模式則無需連接硬體。對於真實硬體，請先連接燒錄器。</string>
     <string name="str_usb_device">USB 裝置</string>
@@ -133,7 +133,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_pinout_arduino_header">Arduino UNO serprog — 連接至 Flash SPI</string>
     <string name="str_pinout_buspirate_header">Bus Pirate — 連接至 Flash SPI</string>
     <string name="str_pinout_spidriver_header">SPIDriver — 連接至 Flash SPI</string>
-    <string name="str_pinout_ch341a_note">⚠ 跳線 1-2：SPI 模式（flashrom 25xx + ch341eeprom 24C，arm64）  ⚠ 跳線 2-3：TTL/UART 串列埠模式  ⚠ 3.3V 電壓</string>
+    <string name="str_pinout_ch341a_note">⚠ 跳線 1-2：SPI 模式（flashrom 25xx + ch341eeprom 24C）  ⚠ 跳線 2-3：TTL/UART 串列埠模式  ⚠ 3.3V 電壓</string>
     <string name="str_pinout_soic8_note">⚠ HOLD 與 WP 未使用時連接至 VCC  ⚠ 最高 3.3V</string>
     <string name="str_pinout_spi_note">CPOL=0, CPHA=0 | Mode 0  |  典型速率：1–50 MHz</string>
     <string name="str_pinout_lpc_note">flashrom 原生支援 PLCC32 封裝的 LPC/FWH 晶片</string>
@@ -182,7 +182,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_dummy_opt_probe">識別模擬晶片</string>
     <string name="str_dummy_opt_select">選擇預定義晶片</string>
     <string name="str_dummy_opt_info">支援模擬的晶片列表</string>
-    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基於原生 <b>flashrom</b> 引擎的 Android 專業工具，可透過 USB OTG 讀取、校驗、抹除和寫入快閃記憶體，無需 root 權限。</p><h3>支援的記憶體</h3><p><b>SPI 快閃記憶體（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及相容晶片。<br/><b>其他匯流排：</b>flashrom 支援的 LPC、FWH 和 MTD 晶片。</p><h3>24C I2C EEPROM 支援（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 協定（SDA/SCL），可透過同一個 CH341A USB 燒錄器使用內建的 <b>ch341eeprom</b> 工具進行讀寫（可在終端機執行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。ch341eeprom 目前僅封裝於 <b>arm64-v8a（64 位元）</b>；<b>armeabi-v7a（32 位元）</b>尚未支援。</p><h3>CH341A 快速檢查</h3><p><b>燒錄器模式：</b>跳線接 1–2 腳（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用於 25xx SPI 快閃記憶體，配合 <b>ch341eeprom</b> 用於 24C I2C EEPROM。<br/><b>序列埠 TTL/UART 模式：</b>跳線接 2–3 腳（PID 0x5523），不可用於燒錄快閃記憶體。<br/><b>ZIF 插座：</b>25xx SPI 晶片插入 <b>25 SPI FLASH</b> 區域，24C EEPROM 插入 <b>24Cxx</b> 區域。</p><h3>授權條款與開源元件</h3><p><b>專案授權條款：</b>GNU GPLv3。<br/><b>核心函式庫：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>貢獻者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬體規格與測試<br/>• <b>mingming987</b> — FT232H（FT2232）硬體測試與多晶片識別問題回報</p><h3>更多 Google Play 應用程式</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基於 P018A 通訊協定的 PIC 燒錄器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 編譯器圖形介面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和快閃記憶體燒錄器</p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基於原生 <b>flashrom</b> 引擎的 Android 專業工具，可透過 USB OTG 讀取、校驗、抹除和寫入快閃記憶體，無需 root 權限。</p><h3>支援的記憶體</h3><p><b>SPI 快閃記憶體（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及相容晶片。<br/><b>其他匯流排：</b>flashrom 支援的 LPC、FWH 和 MTD 晶片。</p><h3>24C I2C EEPROM 支援（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 協定（SDA/SCL），可透過同一個 CH341A USB 燒錄器使用內建的 <b>ch341eeprom</b> 工具進行讀寫（可在終端機執行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。arm64-v8a / armeabi-v7a.</p><p><b>實驗性 I2C 工具</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A 快速檢查</h3><p><b>燒錄器模式：</b>跳線接 1–2 腳（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用於 25xx SPI 快閃記憶體，配合 <b>ch341eeprom</b> 用於 24C I2C EEPROM。<br/><b>序列埠 TTL/UART 模式：</b>跳線接 2–3 腳（PID 0x5523），不可用於燒錄快閃記憶體。<br/><b>ZIF 插座：</b>25xx SPI 晶片插入 <b>25 SPI FLASH</b> 區域，24C EEPROM 插入 <b>24Cxx</b> 區域。</p><h3>授權條款與開源元件</h3><p><b>專案授權條款：</b>GNU GPLv3。<br/><b>核心函式庫：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>貢獻者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬體規格與測試<br/>• <b>mingming987</b> — FT232H（FT2232）硬體測試與多晶片識別問題回報</p><h3>更多 Google Play 應用程式</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基於 P018A 通訊協定的 PIC 燒錄器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 編譯器圖形介面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和快閃記憶體燒錄器</p>]]></string>
     <string name="donate_thank_you_title">非常感謝您的支持！❤️</string>
     <string name="donate_thank_you_message">您的支持對我們意義重大！感謝您支持 Flash SPI Tool 的開發。</string>
     <string name="str_hint_programmer_param">範例：ch341a_spi 或 ft2232_spi:type=2232H</string>
@@ -438,7 +438,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_sha256_menu">SHA-256 校驗和</string>
     <!-- Interactive terminal -->
     <string name="terminal_welcome">Flash SPI Tool 終端機 — 輸入 \'help\' 查看指令列表。</string>
-    <string name="terminal_hint">flashrom -p ch341a_spi -L · ch341eeprom -h · help</string>
+    <string name="terminal_hint">flashrom -p ch341a_spi -L · ch341eeprom -h · ch347eeprom -h · ft232heeprom -h · help</string>
     <string name="terminal_prompt">$</string>
     <string name="terminal_cd_prev">上一條指令</string>
     <string name="terminal_cd_next">下一條指令</string>

@@ -25,8 +25,8 @@ android {
         applicationId "com.diamon.curso"
         minSdk 24
         targetSdk 37
-        versionCode 124
-        versionName "1.9.38"
+        versionCode 125
+        versionName "1.9.39"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

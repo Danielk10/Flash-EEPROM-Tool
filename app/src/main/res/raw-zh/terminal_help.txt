@@ -1,0 +1,73 @@
+======================================================
+  Flash SPI Tool 终端 - 可用命令
+======================================================
+
+文件命令（沙箱 ~ = 应用工作区）：
+  pwd                          显示当前目录
+  ls [-a] [路径...]            列出文件和目录
+  cd [路径]                    切换目录（~ 回到根目录）
+  cat <文件...>                显示文本文件内容
+  touch <文件...>              创建空文件或更新时间
+  mkdir [-p] <目录...>         创建目录
+  cp [-r] <源...> <目标>       复制文件或目录
+  mv <源...> <目标>            移动或重命名
+  rm / del [-r|-rf] <路径...> 删除文件或目录
+  echo <文本> [> 文件]         输出文本或写入文件（>> 追加）
+  clear / cls                  清空终端屏幕
+  history                      显示之前的命令
+  help / ?                     显示此帮助
+
+FLASHROM 命令：
+  flashrom <参数>              使用指定参数运行 flashrom
+  read <文件>                  读取芯片到指定文件
+  write <文件>                 将文件写入芯片
+  verify <文件>                校验文件与芯片内容
+  probe                        识别连接的芯片
+  erase                        擦除芯片
+  chip [型号]                  查看或设置芯片型号 (-c)
+  programmer [id]              查看或设置当前编程器
+  支持 flashrom 所有原生参数：-h、-L、-R、--flash-name、--flash-size、
+  -c、-l、-i、-x、-E、-n、-f、--ifd、--fmap-file、--read-repeated、
+  --progress、--wp-status、--wp-list 等。
+  Pro 写保护参数（--wp-disable、--wp-enable、--wp-range、
+  --wp-region）需要 Pro（永久购买或视频通行证）。
+
+MULTI-FILE / REGIONS (flashrom):
+  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v
+  flashrom -p <prog> -l layout.txt -x     (提取分区)
+  也支持：--ifd、--fmap-file <f> 和 --read-repeated=3 <file>
+
+CH341EEPROM 命令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a）：
+  ch341eeprom -h                  显示帮助与支持的芯片
+  ch341eeprom -s <型号> -r|-w|-V <文件> / -e
+                                  读取、写入、校验或擦除 24C EEPROM
+  型号：24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,
+        24c128, 24c256, 24c512, 24c1024
+  其他参数：-v（详细输出）、-d（调试）、-p low|fast|high（速度）、
+            -c <0-7>（片选）
+  实验性 (24Cxx I2C)
+  CH347T   ch347eeprom -s 24c256 -r dump.bin
+  FT232H   ft232heeprom -s 24c256 -r dump.bin
+  -r 使用新文件名。-w 需要完整镜像并会自动校验。
+  请先备份，写入或擦除会替换芯片内容。
+
+其他原生命令：
+  也可使用 Android shell 工具（grep、wc、sha256sum…）
+  以及管道与重定向（|、>、;、&&）。
+  不接受交互式/TUI 命令（vi、top、less、交互式 sh、未加 -d 的 logcat），
+  且 stdin 从 /dev/null 读取以避免卡死。
+
+示例：
+  ls
+  mkdir backups
+  cp bios.bin backups/bios_original.bin
+  read dump1.bin
+  flashrom -p ch341a_spi -r dump2.bin
+  flashrom -p dummy:emulate=W25Q128FV -r test.bin
+  ch341eeprom -s 24c256 -r eeprom.bin
+  ch341eeprom -s 24c256 -V eeprom.bin
+  write dump1.bin
+  echo "hello" > notes.txt
+  help
+  clear
+======================================================

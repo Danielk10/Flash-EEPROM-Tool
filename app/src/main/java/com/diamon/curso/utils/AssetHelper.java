@@ -1,5 +1,6 @@
 package com.diamon.curso.utils;
 
+import com.diamon.curso.core.EepromTool;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.system.Os;
@@ -287,15 +288,8 @@ public class AssetHelper {
         ok &= linkTool(new File(usrSbin, "pcilmr"), new File(nativeLibDir, "libpcilmr.so"));
         // update-pciids is a bash script in assets, no symlink needed from jniLibs
         ok &= linkTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
-        // ch341eeprom solo está empaquetado para arm64-v8a. En armeabi-v7a
-        // (32 bits) todavía no hay soporte: no es un enlace obligatorio.
-        File ch341EepromNative = new File(nativeLibDir, "libch341eeprom.so");
-        if (ch341EepromNative.exists()) {
-            if (!linkTool(new File(usrBin, "ch341eeprom"), ch341EepromNative)) {
-                Log.w(TAG, "No se pudo enlazar ch341eeprom (arm64) en runtime");
-            }
-        } else {
-            Log.i(TAG, "ch341eeprom no disponible en esta ABI (solo arm64-v8a por ahora)");
+        for (EepromTool tool : EepromTool.values()) {
+            ok &= linkTool(new File(usrBin, tool.command), new File(nativeLibDir, tool.library));
         }
         // libftdi1-config is a shell script extracted from assets (not ELF), no jniLibs link needed
 
@@ -378,30 +372,10 @@ public class AssetHelper {
         return linkTool(new File(usrLib, runtimeSoname), source);
     }
 
-    /** True si ch341eeprom está disponible en esta instalación (arm64-v8a). */
-    public static boolean isCh341EepromAvailable(Context context) {
-        if (context == null) {
-            return false;
-        }
-        File runtimeBin = new File(context.getFilesDir(), "usr/bin/ch341eeprom");
-        if (runtimeBin.exists()) {
-            return true;
-        }
-        File nativeBin = new File(context.getApplicationInfo().nativeLibraryDir, "libch341eeprom.so");
-        return nativeBin.exists();
-    }
-
-    /** Devuelve el binario ch341eeprom runtime o el fallback de jniLibs, o null. */
-    public static File resolveCh341EepromBinary(Context context) {
-        if (context == null) {
-            return null;
-        }
-        File preferred = new File(context.getFilesDir(), "usr/bin/ch341eeprom");
-        if (preferred.exists()) {
-            return preferred;
-        }
-        File fallback = new File(context.getApplicationInfo().nativeLibraryDir, "libch341eeprom.so");
-        return fallback.exists() ? fallback : null;
+    /** Ejecutar únicamente el ELF empaquetado para la ABI seleccionada por Android. */
+    public static File resolveEepromBinary(Context context, EepromTool tool) {
+        File binary = new File(context.getApplicationInfo().nativeLibraryDir, tool.library);
+        return binary.isFile() ? binary : null;
     }
 
     private static File resolveNativeLibrary(File nativeLibDir, String runtimeSoname) {

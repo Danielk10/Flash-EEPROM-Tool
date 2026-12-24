@@ -1,7 +1,7 @@
 # Guía Técnica: Parche Quirúrgico de Libusb en Android (Operación USB sin Root)
 
 > **Proyecto:** Flash SPI Tool  
-> **Versión vigente:** `v1.9.38` (Código de Versión `124`)
+> **Versión vigente:** `v1.9.39` (Código de Versión `125`)
 > **Parche introducido en:** `v1.9.2` (Código de Versión `88`)  
 > **Área:** Biblioteca Nativa `libusb-1.0` / Subsistema Linux USBFS / Android NDK C++  
 > **Herramientas Beneficiadas:** `flashrom`, `ftdi_eeprom`, programadores USB directos (CH341A, CH347, ST-LINK v2/v3, J-Link, FT2232H, Dediprog SF100/SF600).
@@ -220,3 +220,12 @@ Esto garantiza que las secciones de código (`LOAD`) y datos de las librerías c
                      ▼
 [ Acceso directo y completo al hardware SPI en espacio de usuario no-root ]
 ```
+
+
+## EEPROM 24C y tamaño del descriptor USB en ARMv7
+
+Los ejecutables `ch341eeprom`, `ch347eeprom` y `ft232heeprom` declaran `libusb-1.0.so` como dependencia dinámica. `AssetHelper` enlaza ese nombre a `libusb_1_0.so` de la ABI instalada. `libftdi1.so.2` usa la misma biblioteca. El ejecutor pasa solo el descriptor del programador autorizado mediante `ANDROID_USB_FD`.
+
+En ARMv7 la estructura `usbdevfs_ctrltransfer` tiene 16 bytes y en ARM64 tiene 24. El código de petición para `USBDEVFS_CONTROL` depende de ese tamaño. El modo `bash build_libusb_custom.sh --ndk-armv7` aplica el parche compartido y recompila con los encabezados ARMv7 del NDK. La prueba local de descriptores simulados registró `0xc0105500` en ARM32 y `0xc0185500` en ARM64.
+
+Para reconstruir los ejecutables y comprobar los identificadores de cada programador, consulta la [guía de integración](./GUIA_USO_EMULADOR.md#integración-i2c-en-android).

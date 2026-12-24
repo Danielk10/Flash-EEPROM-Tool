@@ -1,5 +1,6 @@
 package com.diamon.curso.ui.activities;
 
+import com.diamon.curso.core.EepromTool;
 import com.diamon.curso.R;
 import com.diamon.curso.ads.ConsentManager;
 import com.diamon.curso.ads.MostrarPublicidad;
@@ -1642,7 +1643,7 @@ public class MainActivity extends AppCompatActivity {
 
         flashromExecutor.execute(preferredFlashromBin, args, usbController.getCurrentFd(),
                 UsbController.needsPtyBridge(detectedSerialProg != null ? detectedSerialProg : ""),
-                detectedSerialProg != null ? detectedSerialProg : "", operationDir);
+                operationDir);
     }
 
     private String describeFlashromOperation(String[] args) {
@@ -1800,7 +1801,7 @@ public class MainActivity extends AppCompatActivity {
         FlashromOperationService.start(this, flashromNotificationText);
 
         flashromExecutor.execute(preferredFlashromBin, resolvedArgs, usbController.getCurrentFd(),
-                UsbController.needsPtyBridge(selectedProgrammer), selectedProgrammer, operationDir);
+                UsbController.needsPtyBridge(selectedProgrammer), operationDir);
     }
 
     /**
@@ -2204,8 +2205,9 @@ public class MainActivity extends AppCompatActivity {
         String cmd = tokens[0].toLowerCase(Locale.US);
         File workDir = (workingDir != null && workingDir.isDirectory()) ? workingDir : getFilesDir();
 
-        if (TerminalExecutor.isCh341EepromCommand(tokens[0])) {
-            handleCh341EepromTerminalCommand(tokens, workDir);
+        EepromTool tool = EepromTool.fromCommand(tokens[0]);
+        if (tool != null) {
+            handleEepromTerminalCommand(tool, tokens, workDir);
             return;
         }
 
@@ -2298,56 +2300,37 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Ejecuta {@code ch341eeprom} desde la terminal sobre el programador
-     * CH341A USB conectado. El binario solo existe en arm64-v8a; en
-     * armeabi-v7a se informa del soporte pendiente.
-     */
-    private void handleCh341EepromTerminalCommand(String[] tokens, File workingDir) {
-        if (tokens == null || tokens.length == 0) {
+    private void handleEepromTerminalCommand(EepromTool tool, String[] tokens, File workingDir) {
+        File binary = AssetHelper.resolveEepromBinary(this, tool);
+        if (binary == null) {
+            log(getString(R.string.str_err_native_missing, tool.command));
             return;
         }
-        String[] args = tokens.length > 1
-                ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
-        File ch341eepromBin = AssetHelper.resolveCh341EepromBinary(this);
-        if (ch341eepromBin == null) {
-            log(getString(R.string.str_err_ch341eeprom_unavailable));
-            return;
-        }
-        if (args.length == 0) {
-            log(getString(R.string.str_log_ch341eeprom_usage));
-            return;
-        }
-        boolean needsUsb = false;
-        for (String arg : args) {
-            if ("-r".equals(arg) || "--read".equals(arg)
-                    || "-w".equals(arg) || "--write".equals(arg)
-                    || "-V".equals(arg) || "--verify".equals(arg)
-                    || "-e".equals(arg) || "--erase".equals(arg)) {
-                needsUsb = true;
-                break;
+        String[] args = tokens.length == 1 ? new String[]{"-h"} : Arrays.copyOfRange(tokens, 1, tokens.length);
+        boolean help = args.length == 1 && ("-h".equals(args[0]) || "--help".equals(args[0]));
+        int fd = -1;
+        if (!help) {
+            UsbDevice device = usbController.getCurrentDevice();
+            fd = usbController.getCurrentFd();
+            if (fd < 0 || device == null || !tool.matches(device.getVendorId(), device.getProductId())) {
+                log(getString(R.string.str_err_eeprom_usb, tool.command, tool.name()));
+                return;
             }
         }
-        if (needsUsb && !usbController.isConnected()) {
-            log(getString(R.string.str_err_ch341eeprom_no_usb));
-            return;
-        }
         if (flashromExecutor.isRunning()) {
-            log(getString(R.string.str_err_ch341eeprom_running));
+            log(getString(R.string.str_err_eeprom_running));
             return;
         }
         String[] expandedArgs = expandFlashromPaths(args);
-        File operationDir = (workingDir != null && workingDir.isDirectory())
-                ? workingDir : getFilesDir();
-        operationWorkingDir = operationDir;
-        flashromNotificationText = describeCh341EepromOperation(expandedArgs);
-        log("$ ch341eeprom " + android.text.TextUtils.join(" ", expandedArgs));
+        operationWorkingDir = workingDir;
+        flashromNotificationText = getString(R.string.eeprom_operation_title, tool.name(), describeEepromOperation(expandedArgs));
+        log("$ " + tool.command + " " + android.text.TextUtils.join(" ", expandedArgs));
         FlashromOperationService.start(this, flashromNotificationText);
-        flashromExecutor.executeCh341Eeprom(ch341eepromBin, expandedArgs,
-                usbController.getCurrentFd(), operationDir);
+        // Reutilizar el paso del descriptor USB por JNI, sin puente serie ni PTY.
+        flashromExecutor.execute(binary, expandedArgs, fd, false, workingDir);
     }
 
-    private String describeCh341EepromOperation(String[] args) {
+    private String describeEepromOperation(String[] args) {
         if (args != null) {
             for (String arg : args) {
                 if ("-r".equals(arg) || "--read".equals(arg)) {

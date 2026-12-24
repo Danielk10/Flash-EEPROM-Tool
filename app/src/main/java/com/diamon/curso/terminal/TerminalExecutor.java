@@ -6,16 +6,18 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.diamon.curso.R;
+import com.diamon.curso.core.EepromTool;
 import com.diamon.curso.utils.WorkspaceFiles;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
@@ -33,7 +35,7 @@ import java.util.concurrent.Executors;
  * de la aplicación y delega en {@code MainActivity} cualquier comando de
  * flashrom ({@code flashrom ...} o los atajos {@code read}, {@code write},
  * {@code verify}, {@code probe}, {@code erase} y {@code chip}) o de
- * {@code ch341eeprom} (EEPROM I2C 24Cxx), ya que esos procesos necesitan el FD
+ * las herramientas EEPROM I2C 24Cxx, ya que esos procesos necesitan el FD
  * USB inyectado por JNI y el puente PTY cuando corresponde.</p>
  */
 public class TerminalExecutor {
@@ -83,12 +85,7 @@ public class TerminalExecutor {
                 context.getApplicationContext());
     }
 
-    /** Constructor sin dependencias de Android para pruebas unitarias. */
-    public TerminalExecutor(File rootDir, Callback callback) {
-        this(rootDir, callback, null, null);
-    }
-
-    private TerminalExecutor(File rootDir, Callback callback, Handler mainHandler, Context context) {
+    TerminalExecutor(File rootDir, Callback callback, Handler mainHandler, Context context) {
         File root = rootDir != null ? rootDir : new File("/");
         if (!root.exists()) {
             //noinspection ResultOfMethodCallIgnored
@@ -193,19 +190,19 @@ public class TerminalExecutor {
         }
         String interactive = findInteractiveCommand(commandLine);
         if (interactive != null) {
-            postOutput(getInteractiveNotSupportedMessage(interactive));
+            postOutput(context.getString(R.string.terminal_interactive_not_supported, interactive) + "\n");
             return 126;
         }
         String cmd = tokens[0].toLowerCase(Locale.US);
+        if (EepromTool.fromCommand(tokens[0]) != null) {
+            post(() -> callback.onFlashromCommand(tokens, currentDir));
+            return 0;
+        }
         if (isSystemShellAvailable() && hasShellOperators(commandLine)
                 && !"echo".equals(cmd) && !"flashrom".equals(cmd)
                 && !"./flashrom".equals(cmd) && !"flashrom_bin".equals(cmd)
-                && !isFlashromShortcut(cmd) && !isCh341EepromCommand(tokens[0])) {
+                && !isFlashromShortcut(cmd)) {
             return runSystemShell(commandLine);
-        }
-        if (isCh341EepromCommand(tokens[0])) {
-            post(() -> callback.onFlashromCommand(tokens, currentDir));
-            return 0;
         }
         switch (cmd) {
             case "clear":
@@ -265,20 +262,6 @@ public class TerminalExecutor {
         return "read".equals(cmd) || "write".equals(cmd) || "verify".equals(cmd)
                 || "erase".equals(cmd) || "probe".equals(cmd) || "chip".equals(cmd)
                 || "programmer".equals(cmd);
-    }
-
-    /**
-     * Reconoce el binario nativo ch341eeprom por su nombre o ruta, incluyendo
-     * los alias empaquetados en jniLibs ({@code ch341eeprom_bin},
-     * {@code libch341eeprom.so}).
-     */
-    public static boolean isCh341EepromCommand(String token) {
-        if (token == null || token.trim().isEmpty()) {
-            return false;
-        }
-        String base = new File(token).getName().toLowerCase(Locale.US);
-        return "ch341eeprom".equals(base) || "ch341eeprom_bin".equals(base)
-                || "libch341eeprom.so".equals(base);
     }
 
     private boolean isSystemShellAvailable() {
@@ -348,7 +331,7 @@ public class TerminalExecutor {
             }
             int exitCode = process.waitFor();
             if (currentShellAborted) {
-                postOutput(getShellAbortedMessage());
+                postOutput(context.getString(R.string.terminal_shell_aborted) + "\n");
             }
             return exitCode;
         } catch (Exception e) {
@@ -364,27 +347,6 @@ public class TerminalExecutor {
             }
             post(() -> callback.onShellCommandFinished());
         }
-    }
-
-    private String getInteractiveNotSupportedMessage(String command) {
-        if (context != null) {
-            try {
-                return context.getString(R.string.terminal_interactive_not_supported, command) + "\n";
-            } catch (Exception ignored) {
-            }
-        }
-        return "Interactive command '" + command
-                + "' is not supported in this embedded terminal. Use a non-interactive option or redirect its input.\n";
-    }
-
-    private String getShellAbortedMessage() {
-        if (context != null) {
-            try {
-                return context.getString(R.string.terminal_shell_aborted) + "\n";
-            } catch (Exception ignored) {
-            }
-        }
-        return "Command aborted by user.\n";
     }
 
     /**
@@ -1215,277 +1177,19 @@ public class TerminalExecutor {
     }
 
     private String buildHelpText() {
-        Locale locale = Locale.getDefault();
-        String lang = locale.getLanguage();
-        String country = locale.getCountry();
-        boolean zh = lang != null && lang.toLowerCase(Locale.US).startsWith("zh");
-        if (zh) {
-            boolean traditional = "TW".equalsIgnoreCase(country) || "HK".equalsIgnoreCase(country)
-                    || "MO".equalsIgnoreCase(country);
-            if (traditional) {
-                return "======================================================\n"
-                        + "  Flash SPI Tool 終端機 - 可用指令\n"
-                        + "======================================================\n\n"
-                        + "檔案指令（沙箱 ~ = 應用程式工作區）：\n"
-                        + "  pwd                          顯示目前目錄\n"
-                        + "  ls [-a] [路徑...]            列出檔案與目錄\n"
-                        + "  cd [路徑]                    切換目錄（~ 回到根目錄）\n"
-                        + "  cat <檔案...>                顯示文字檔案內容\n"
-                        + "  touch <檔案...>              建立空檔案或更新時間\n"
-                        + "  mkdir [-p] <目錄...>         建立目錄\n"
-                        + "  cp [-r] <來源...> <目標>     複製檔案或目錄\n"
-                        + "  mv <來源...> <目標>          移動或重新命名\n"
-                        + "  rm / del [-r|-rf] <路徑...> 刪除檔案或目錄\n"
-                        + "  echo <文字> [> 檔案]         輸出文字或寫入檔案（>> 附加）\n"
-                        + "  clear / cls                  清除終端機畫面\n"
-                        + "  history                      顯示先前指令\n"
-                        + "  help / ?                     顯示此說明\n\n"
-                        + "FLASHROM 指令：\n"
-                        + "  flashrom <參數>              以指定參數執行 flashrom\n"
-                        + "  read <檔案>                  讀取晶片至指定檔案\n"
-                        + "  write <檔案>                 將檔案寫入晶片\n"
-                        + "  verify <檔案>                驗證檔案與晶片內容\n"
-                        + "  probe                        識別連接的晶片\n"
-                        + "  erase                        擦除晶片\n"
-                        + "  chip [型號]                  檢視或設定晶片型號 (-c)\n"
-                        + "  programmer [id]              檢視或設定目前燒錄器\n"
-                        + "  可使用 flashrom 所有原生參數：-h、-L、-R、--flash-name、--flash-size、\n"
-                        + "  -c、-l、-i、-x、-E、-n、-f、--ifd、--fmap-file、--read-repeated、\n"
-                        + "  --progress、--wp-status、--wp-list 等。\n"
-                        + "  Pro 寫保護參數（--wp-disable、--wp-enable、--wp-range、\n"
-                        + "  --wp-region）需要 Pro（永久購買或影片通行證）。\n"
-                        + "\n"
-                        + "MULTI-FILE / REGIONS (flashrom):\n"
-                        + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
-                        + "  flashrom -p <prog> -l layout.txt -x     (extraer regiones)\n"
-                        + "  También: --ifd, --fmap-file <f> y --read-repeated=3 <file>\n\n"
-                        + "CH341EEPROM 指令（24Cxx I2C EEPROM，僅 arm64-v8a）：\n"
-                        + "  ch341eeprom -h                          顯示說明與支援的晶片\n"
-                        + "  ch341eeprom -s <型號> -r|-w|-V|-e <檔案>\n"
-                        + "                                  讀取、寫入、驗證或抹除 24C EEPROM\n"
-                        + "  型號：24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
-                        + "        24c128, 24c256, 24c512, 24c1024\n"
-                        + "  其他參數：-v（詳細輸出）、-d（除錯）、-p low|fast|high（速度）、\n"
-                        + "            -c <0-7>（晶片選擇腳）\n"
-                        + "  注意：ch341eeprom 僅封裝於 arm64-v8a；armeabi-v7a（32 位元）尚未支援。\n\n"
-                        + "其他原生指令：\n"
-                        + "  也可使用 Android shell 工具（grep、wc、sha256sum…）\n"
-                        + "  以及管線與重定向（|、>、;、&&）。\n"
-                        + "  不接受互動式/TUI 指令（vi、top、less、互動式 sh、未加 -d 的 logcat），\n"
-                        + "  且 stdin 會從 /dev/null 讀取以避免卡死。\n\n"
-                        + "範例：\n"
-                        + "  ls\n"
-                        + "  mkdir backups\n"
-                        + "  cp bios.bin backups/bios_original.bin\n"
-                        + "  read dump1.bin\n"
-                        + "  flashrom -p ch341a_spi -r dump2.bin\n"
-                        + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
-                        + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
-                        + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
-                        + "  write dump1.bin\n"
-                        + "  echo \"hello\" > notes.txt\n"
-                        + "  help\n"
-                        + "  clear\n"
-                        + "======================================================\n";
+        try (InputStream input = context.getResources().openRawResource(R.raw.terminal_help);
+             InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
+            StringBuilder text = new StringBuilder();
+            char[] chunk = new char[1024];
+            int count;
+            while ((count = reader.read(chunk)) != -1) {
+                text.append(chunk, 0, count);
             }
-            return "======================================================\n"
-                    + "  Flash SPI Tool 终端 - 可用命令\n"
-                    + "======================================================\n\n"
-                    + "文件命令（沙箱 ~ = 应用工作区）：\n"
-                    + "  pwd                          显示当前目录\n"
-                    + "  ls [-a] [路径...]            列出文件和目录\n"
-                    + "  cd [路径]                    切换目录（~ 回到根目录）\n"
-                    + "  cat <文件...>                显示文本文件内容\n"
-                    + "  touch <文件...>              创建空文件或更新时间\n"
-                    + "  mkdir [-p] <目录...>         创建目录\n"
-                    + "  cp [-r] <源...> <目标>       复制文件或目录\n"
-                    + "  mv <源...> <目标>            移动或重命名\n"
-                    + "  rm / del [-r|-rf] <路径...> 删除文件或目录\n"
-                    + "  echo <文本> [> 文件]         输出文本或写入文件（>> 追加）\n"
-                    + "  clear / cls                  清空终端屏幕\n"
-                    + "  history                      显示之前的命令\n"
-                    + "  help / ?                     显示此帮助\n\n"
-                    + "FLASHROM 命令：\n"
-                    + "  flashrom <参数>              使用指定参数运行 flashrom\n"
-                    + "  read <文件>                  读取芯片到指定文件\n"
-                    + "  write <文件>                 将文件写入芯片\n"
-                    + "  verify <文件>                校验文件与芯片内容\n"
-                    + "  probe                        识别连接的芯片\n"
-                    + "  erase                        擦除芯片\n"
-                    + "  chip [型号]                  查看或设置芯片型号 (-c)\n"
-                    + "  programmer [id]              查看或设置当前编程器\n"
-                    + "  支持 flashrom 所有原生参数：-h、-L、-R、--flash-name、--flash-size、\n"
-                    + "  -c、-l、-i、-x、-E、-n、-f、--ifd、--fmap-file、--read-repeated、\n"
-                    + "  --progress、--wp-status、--wp-list 等。\n"
-                    + "  Pro 写保护参数（--wp-disable、--wp-enable、--wp-range、\n"
-                    + "  --wp-region）需要 Pro（永久购买或视频通行证）。\n"
-                    + "\n"
-                    + "MULTI-FILE / REGIONS (flashrom):\n"
-                    + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
-                    + "  flashrom -p <prog> -l layout.txt -x     (提取分区)\n"
-                    + "  也支持：--ifd、--fmap-file <f> 和 --read-repeated=3 <file>\n\n"
-                    + "CH341EEPROM 命令（24Cxx I2C EEPROM，仅 arm64-v8a）：\n"
-                    + "  ch341eeprom -h                  显示帮助与支持的芯片\n"
-                    + "  ch341eeprom -s <型号> -r|-w|-V|-e <文件>\n"
-                    + "                                  读取、写入、校验或擦除 24C EEPROM\n"
-                    + "  型号：24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
-                    + "        24c128, 24c256, 24c512, 24c1024\n"
-                    + "  其他参数：-v（详细输出）、-d（调试）、-p low|fast|high（速度）、\n"
-                    + "            -c <0-7>（片选）\n"
-                    + "  注意：ch341eeprom 仅在 arm64-v8a 中打包；armeabi-v7a（32 位）暂不支持。\n\n"
-                    + "其他原生命令：\n"
-                    + "  也可使用 Android shell 工具（grep、wc、sha256sum…）\n"
-                    + "  以及管道与重定向（|、>、;、&&）。\n"
-                    + "  不接受交互式/TUI 命令（vi、top、less、交互式 sh、未加 -d 的 logcat），\n"
-                    + "  且 stdin 从 /dev/null 读取以避免卡死。\n\n"
-                    + "示例：\n"
-                    + "  ls\n"
-                    + "  mkdir backups\n"
-                    + "  cp bios.bin backups/bios_original.bin\n"
-                    + "  read dump1.bin\n"
-                    + "  flashrom -p ch341a_spi -r dump2.bin\n"
-                    + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
-                    + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
-                    + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
-                    + "  write dump1.bin\n"
-                    + "  echo \"hello\" > notes.txt\n"
-                    + "  help\n"
-                    + "  clear\n"
-                    + "======================================================\n";
+            return text.toString();
+        } catch (IOException e) {
+            Log.e(TAG, "terminal_help", e);
+            return context.getString(R.string.str_log_write_command_help);
         }
-        boolean es = lang != null && lang.toLowerCase(Locale.US).startsWith("es");
-        if (es) {
-            return "======================================================\n"
-                    + "  Terminal Flash SPI Tool - Comandos disponibles\n"
-                    + "======================================================\n\n"
-                    + "COMANDOS DE ARCHIVOS (sandbox ~ = espacio de trabajo):\n"
-                    + "  pwd                          Mostrar directorio actual\n"
-                    + "  ls [-a] [ruta...]            Listar archivos y directorios\n"
-                    + "  cd [ruta]                    Cambiar de directorio (~ para inicio)\n"
-                    + "  cat <archivo...>             Mostrar contenido de archivos de texto\n"
-                    + "  touch <archivo...>           Crear archivo vacío o actualizar fecha\n"
-                    + "  mkdir [-p] <dir...>          Crear directorio(s)\n"
-                    + "  cp [-r] <origen...> <dest>   Copiar archivo(s) o directorio(s)\n"
-                    + "  mv <origen...> <dest>        Mover o renombrar\n"
-                    + "  rm / del [-r|-rf] <ruta...> Eliminar archivo(s) o directorio(s)\n"
-                    + "  echo <texto> [> archivo]     Imprimir o escribir texto (>> para añadir)\n"
-                    + "  clear / cls                  Limpiar la pantalla\n"
-                    + "  history                      Ver comandos anteriores\n"
-                    + "  help / ?                     Mostrar esta ayuda\n\n"
-                    + "COMANDOS DE FLASHROM:\n"
-                    + "  flashrom <argumentos>        Ejecuta flashrom con los argumentos dados\n"
-                    + "  read <archivo>               Leer chip al archivo indicado\n"
-                    + "  write <archivo>              Escribir archivo en el chip\n"
-                    + "  verify <archivo>             Verificar archivo contra el chip\n"
-                    + "  probe                        Identificar chip conectado\n"
-                    + "  erase                        Borrar chip\n"
-                    + "  chip [modelo]                Ver o fijar el modelo de chip (-c)\n"
-                    + "  programmer [id]              Ver o fijar el programador actual\n"
-                    + "  Se aceptan todos los parámetros nativos de flashrom: -h, -L, -R,\n"
-                    + "  --flash-name, --flash-size, -c, -l, -i, -x, -E, -n, -f, --ifd,\n"
-                    + "  --fmap-file, --read-repeated, --progress, --wp-status, --wp-list...\n"
-                    + "  Las banderas Pro de protección de escritura (--wp-disable, --wp-enable,\n"
-                    + "  --wp-range, --wp-region) requieren Pro (compra o pase de video).\n"
-                    + "\n"
-                    + "MULTIARCHIVO / REGIONES (flashrom):\n"
-                    + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
-                    + "  flashrom -p <prog> -l layout.txt -x     (extraer regiones)\n"
-                    + "  También: --ifd, --fmap-file <f> y --read-repeated=3 <file>\n\n"
-                    + "COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, solo arm64-v8a):\n"
-                    + "  ch341eeprom -h                  Mostrar ayuda y chips soportados\n"
-                    + "  ch341eeprom -s <modelo> -r|-w|-V|-e <archivo>\n"
-                    + "                                  Leer, escribir, verificar o borrar una EEPROM 24C\n"
-                    + "  Modelos: 24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
-                    + "           24c128, 24c256, 24c512, 24c1024\n"
-                    + "  Otras opciones: -v (detallado), -d (depuración), -p low|fast|high (velocidad),\n"
-                    + "                  -c <0-7> (chip select)\n"
-                    + "  Nota: ch341eeprom solo se empaqueta para arm64-v8a; armeabi-v7a (32 bits)\n"
-                    + "  aún no está soportado.\n\n"
-                    + "OTROS COMANDOS NATIVOS:\n"
-                    + "  También funcionan las herramientas del shell de Android (grep, wc,\n"
-                    + "  sha256sum...) y las tuberías/redirecciones (|, >, ;, &&).\n"
-                    + "  Los comandos interactivos/TUI (vi, top, less, sh interactivo, logcat\n"
-                    + "  sin -d) se rechazan y stdin se redirige a /dev/null.\n\n"
-                    + "EJEMPLOS:\n"
-                    + "  ls\n"
-                    + "  mkdir backups\n"
-                    + "  cp bios.bin backups/bios_original.bin\n"
-                    + "  read dump1.bin\n"
-                    + "  flashrom -p ch341a_spi -r dump2.bin\n"
-                    + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
-                    + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
-                    + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
-                    + "  write dump1.bin\n"
-                    + "  echo \"hola\" > notas.txt\n"
-                    + "  help\n"
-                    + "  clear\n"
-                    + "======================================================\n";
-        }
-        return "======================================================\n"
-                + "  Flash SPI Tool Terminal - Available commands\n"
-                + "======================================================\n\n"
-                + "FILE COMMANDS (sandbox ~ = app workspace):\n"
-                + "  pwd                          Print current directory\n"
-                + "  ls [-a] [path...]            List files and directories\n"
-                + "  cd [path]                    Change directory (~ for home)\n"
-                + "  cat <file...>                Display text file contents\n"
-                + "  touch <file...>              Create empty file or update timestamp\n"
-                + "  mkdir [-p] <dir...>          Create directory(ies)\n"
-                + "  cp [-r] <src...> <dst>       Copy file(s) or directory(ies)\n"
-                + "  mv <src...> <dst>            Move or rename\n"
-                + "  rm / del [-r|-rf] <path...> Remove file(s) or directory(ies)\n"
-                + "  echo <text> [> file]         Print text or write to file (>> append)\n"
-                + "  clear / cls                  Clear terminal screen\n"
-                + "  history                      Show previous commands\n"
-                + "  help / ?                     Display this help\n\n"
-                + "FLASHROM COMMANDS:\n"
-                + "  flashrom <args>              Run flashrom with the given arguments\n"
-                + "  read <file>                  Read chip into the specified file\n"
-                + "  write <file>                 Write file into the chip\n"
-                + "  verify <file>                Verify file against the chip\n"
-                + "  probe                        Identify connected flash chip\n"
-                + "  erase                        Erase chip\n"
-                + "  chip [model]                 Show or set chip model (-c)\n"
-                + "  programmer [id]              Show or set active programmer\n"
-                + "  All native flashrom flags are accepted: -h, -L, -R, --flash-name,\n"
-                + "  --flash-size, -c, -l, -i, -x, -E, -n, -f, --ifd, --fmap-file,\n"
-                + "  --read-repeated, --progress, --wp-status, --wp-list...\n"
-                + "  Pro write-protection flags (--wp-disable, --wp-enable, --wp-range,\n"
-                + "  --wp-region) require Pro (lifetime purchase or video pass).\n"
-                + "\n"
-                + "MULTI-FILE / REGIONS (flashrom):\n"
-                + "  flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v\n"
-                + "  flashrom -p <prog> -l layout.txt -x     (extract regions)\n"
-                + "  Also: --ifd, --fmap-file <f> and --read-repeated=3 <file>\n\n"
-                + "CH341EEPROM COMMANDS (24Cxx I2C EEPROM, arm64-v8a only):\n"
-                + "  ch341eeprom -h                  Show help and supported chips\n"
-                + "  ch341eeprom -s <model> -r|-w|-V|-e <file>\n"
-                + "                                  Read, write, verify or erase a 24C EEPROM\n"
-                + "  Models: 24c01, 24c02, 24c04, 24c08, 24c16, 24c32, 24c64,\n"
-                + "          24c128, 24c256, 24c512, 24c1024\n"
-                + "  Other flags: -v (verbose), -d (debug), -p low|fast|high (speed),\n"
-                + "               -c <0-7> (chip select)\n"
-                + "  Note: ch341eeprom is packaged for arm64-v8a only; armeabi-v7a (32-bit)\n"
-                + "  is not supported yet.\n\n"
-                + "OTHER NATIVE COMMANDS:\n"
-                + "  Android shell tools (grep, wc, sha256sum...) and pipes/redirection\n"
-                + "  (|, >, ;, &&) are also available.\n"
-                + "  Interactive/TUI commands (vi, top, less, interactive sh, logcat\n"
-                + "  without -d) are rejected and stdin is redirected from /dev/null.\n\n"
-                + "EXAMPLES:\n"
-                + "  ls\n"
-                + "  mkdir backups\n"
-                + "  cp bios.bin backups/bios_original.bin\n"
-                + "  read dump1.bin\n"
-                + "  flashrom -p ch341a_spi -r dump2.bin\n"
-                + "  flashrom -p dummy:emulate=W25Q128FV -r test.bin\n"
-                + "  ch341eeprom -s 24c256 -r eeprom.bin\n"
-                + "  ch341eeprom -s 24c256 -w eeprom.bin\n"
-                + "  write dump1.bin\n"
-                + "  echo \"hello\" > notes.txt\n"
-                + "  help\n"
-                + "  clear\n"
-                + "======================================================\n";
     }
 
     public static String[] splitCommandLine(String commandLine) {
