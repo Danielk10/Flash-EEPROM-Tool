@@ -1,0 +1,16 @@
+EEPROM I2C 24Cxx | arm64-v8a / armeabi-v7a | GNU GPL v3 or later
+
+CH341A  1a86:5512  ch341eeprom
+https://github.com/command-tab/ch341eeprom/tree/d32916e1c5622c378d8985ef9a46426ca6119f13
+
+CH347T  1a86:55db  ch347eeprom (experimental)
+ch347funcs.c, ch347eeprom.h (asbokid, aystarik)
+https://github.com/minkione/ch347eeprom/tree/69070ca5c905258ce9c7b270cb9c7ee6869ff626
+
+FT232H  0403:6014  ft232heeprom (experimental)
+IMSProg ft232all.cpp, ft232all.h (Mikhail Medvedev)
+https://github.com/bigbigmdm/IMSProg/tree/83d142ede60b6765cee8ccc48c871a3bc00fcfae
+
+Android CLI, adapters, IMSProg changes and build scripts
+https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/eeprom24
+https://github.com/Danielk10/Flash-EEPROM-Tool/blob/main/build_eeprom_android.sh

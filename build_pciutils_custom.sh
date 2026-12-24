@@ -21,6 +21,51 @@ JOBS="${JOBS:-$(nproc)}"
 export APP_PREFIX DESTDIR FAKE_USR
 export CC="${CC:-clang}"
 
+# Reconstruir la biblioteca para las dos ABI con el mismo nivel mínimo que la app.
+if [[ "${1:-}" == --ndk ]]; then
+    : "${ANDROID_NDK_HOME:?Define ANDROID_NDK_HOME}"
+    root="$(cd "$(dirname "$0")" && pwd)"
+    tools="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    tmp="$(mktemp -d)"
+    trap 'rm -rf -- "$tmp"' EXIT
+    if [[ -n "${PCIUTILS_ARCHIVE:-}" ]]; then
+        cp "$PCIUTILS_ARCHIVE" "$tmp/pci.tar.gz"
+    else
+        curl --http1.1 -fsSL --retry 3 "https://codeload.github.com/pciutils/pciutils/tar.gz/refs/tags/$PCIUTILS_VERSION" -o "$tmp/pci.tar.gz"
+    fi
+    (cd "$tmp" && echo "06f467642057599acf396bc17340452fac3308f1e08be19e0c32587e42d7017b  pci.tar.gz" | sha256sum -c -)
+    for bits in 32 64; do
+        if [[ "$bits" == 32 ]]; then
+            abi=armeabi-v7a arch=arm target=armv7a-linux-androideabi24
+        else
+            abi=arm64-v8a arch=aarch64 target=aarch64-linux-android24
+        fi
+        mkdir "$tmp/$abi"
+        tar -xzf "$tmp/pci.tar.gz" -C "$tmp/$abi" --strip-components=1
+        (
+            cd "$tmp/$abi"
+            patch -p0 < "$root/tools/pciutils/android-api24.patch"
+            sed -i 's/-lresolv//g' lib/configure
+            make -j"$JOBS" PREFIX="$APP_PREFIX" HOST="$arch-linux" CC="$tools/$target-clang" \
+                CFLAGS="-fPIC -fvisibility=hidden -Oz -flto -fstack-protector-strong -D_FORTIFY_SOURCE=2" \
+                LDFLAGS="-flto -Wl,-z,max-page-size=16384 -Wl,-z,relro,-z,now" \
+                ZLIB=yes DNS=yes LIBRESOLV="" LIBKMOD=no HWDB=no SHARED=yes lib/libpci.so.3.15.0
+            "$tools/llvm-strip" --strip-unneeded lib/libpci.so.3.15.0 -o "$tmp/$abi.so"
+        )
+        lib="$tmp/$abi.so"
+        for name in libpci.so libpci_3.so libpci_3_15_0.so; do
+            install -m 0755 "$lib" "$root/app/src/main/jniLibs/$abi/$name"
+        done
+        for name in libpci.so libpci.so.3 libpci.so.3.15.0; do
+            install -m 0755 "$lib" "$root/fake_root_${bits}_bit$APP_PREFIX/lib/$name"
+            if [[ "$bits" == 64 ]]; then
+                install -m 0755 "$lib" "$root/fake_root$APP_PREFIX/lib/$name"
+            fi
+        done
+    done
+    exit 0
+fi
+
 # ==========================================
 # 1. DEPENDENCIAS
 # ==========================================

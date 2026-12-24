@@ -30,33 +30,49 @@ export APP_PREFIX DESTDIR FAKE_USR
 export CC="${CC:-clang}"
 export CXX="${CXX:-clang++}"
 
-# ==========================================
-# 1. DEPENDENCIAS
-# ==========================================
-echo "Instalando dependencias de compilación de libusb..."
-if command -v pkg >/dev/null 2>&1; then
-    pkg install -y clang make git autoconf automake libtool pkg-config
-fi
-
-for tool in "$CC" make git autoconf automake libtool pkg-config python3; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "Error: falta la herramienta '$tool'." >&2
-        exit 1
+# El mismo parche se aplica al árbol de Termux y a la compilación cruzada.
+if [[ "${1:-}" == --ndk-armv7 ]]; then
+    : "${ANDROID_NDK_HOME:?Define ANDROID_NDK_HOME}"
+    tmp="$(mktemp -d)"
+    trap 'rm -rf -- "$tmp"' EXIT
+    if [[ -n "${LIBUSB_SOURCE_ARCHIVE:-}" ]]; then
+        cp "$LIBUSB_SOURCE_ARCHIVE" "$tmp/source.tar.gz"
+    else
+        curl --http1.1 -fsSL --retry 3 "https://codeload.github.com/libusb/libusb/tar.gz/$LIBUSB_VERSION" -o "$tmp/source.tar.gz"
     fi
-done
+    (cd "$tmp" && echo "1fdcbd06c5e302880b37644ce95e6dc89fa35ef41433413813121bfb33f08855  source.tar.gz" | sha256sum -c -)
+    tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp"
+    source_dir="$tmp"
+else
+    # ==========================================
+    # 1. DEPENDENCIAS
+    # ==========================================
+    echo "Instalando dependencias de compilación de libusb..."
+    if command -v pkg >/dev/null 2>&1; then
+        pkg install -y clang make git autoconf automake libtool pkg-config
+    fi
 
-# ==========================================
-# 2. CÓDIGO FUENTE
-# ==========================================
-echo "Descargando libusb master ($LIBUSB_VERSION)..."
-rm -rf "$HOME/libusb"
-git clone --depth 1 https://github.com/libusb/libusb.git "$HOME/libusb"
-git -C "$HOME/libusb" fetch --depth 1 origin "$LIBUSB_VERSION"
-git -C "$HOME/libusb" checkout --detach FETCH_HEAD
+    for tool in "$CC" make git autoconf automake libtool pkg-config python3; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "Error: falta la herramienta '$tool'." >&2
+            exit 1
+        fi
+    done
+
+    # ==========================================
+    # 2. CÓDIGO FUENTE
+    # ==========================================
+    echo "Descargando libusb master ($LIBUSB_VERSION)..."
+    rm -rf "$HOME/libusb"
+    git clone --depth 1 https://github.com/libusb/libusb.git "$HOME/libusb"
+    git -C "$HOME/libusb" fetch --depth 1 origin "$LIBUSB_VERSION"
+    git -C "$HOME/libusb" checkout --detach FETCH_HEAD
+    source_dir="$HOME/libusb"
+fi
 
 echo "Aplicando parche USB para Android..."
 (
-    cd "$HOME/libusb/libusb"
+    cd "$source_dir/libusb"
     python3 - << 'PY_PATCH_EOF'
 import os
 
@@ -278,6 +294,19 @@ if __name__ == "__main__":
     run_patch()
 PY_PATCH_EOF
 )
+
+if [[ "${1:-}" == --ndk-armv7 ]]; then
+    # USBDEVFS_CONTROL se codifica con sizeof(struct usbdevfs_ctrltransfer) del destino.
+    (cd "$source_dir/android" && "$ANDROID_NDK_HOME/ndk-build" -j"$JOBS" USE_PC_NAME=1 \
+        APP_ABI=armeabi-v7a APP_PLATFORM=android-24 APP_MODULES=usb-1.0 \
+        APP_BUILD_SCRIPT=jni/libusb.mk APP_LDFLAGS=-Wl,-z,max-page-size=16384)
+    lib="$source_dir/android/libs/armeabi-v7a/libusb-1.0.so"
+    grep -aq 'ANDROID_USB_FD' "$lib"
+    readelf -d "$lib" | grep 'SONAME.*libusb-1.0.so'
+    install -m 0755 "$lib" "$SCRIPT_DIR/fake_root_32_bit$APP_PREFIX/lib/libusb-1.0.so"
+    install -m 0755 "$lib" "$SCRIPT_DIR/app/src/main/jniLibs/armeabi-v7a/libusb_1_0.so"
+    exit 0
+fi
 
 # ==========================================
 # 3. CONFIGURACIÓN Y COMPILACIÓN

@@ -1,0 +1,35 @@
+--- ft232all.cpp
++++ ft232all.cpp
+@@ -83,0 +84 @@
++        ftdi_deinit(&ftdi);
+@@ -86,5 +87,5 @@
+-    ftdi_usb_reset(&ftdi);
+-    ftdi_set_interface(&ftdi, INTERFACE_ANY);
+-    ftdi_set_bitmode(&ftdi, 0, 0); // reset
+-    ftdi_set_bitmode(&ftdi, 0, BITMODE_MPSSE); // Enable MPSSE mode
+-    ftdi_tcioflush(&ftdi);
++    if (ftdi_usb_reset(&ftdi) || ftdi_set_bitmode(&ftdi, 0, 0) ||
++        ftdi_set_bitmode(&ftdi, 0, BITMODE_MPSSE) || ftdi_tcioflush(&ftdi)) {
++        closeFt232h();
++        return -1;
++    }
+@@ -225 +226,2 @@
+-    unsigned char buf[1024] = {0};
++    // START/STOP + 12 bytes per byte sent, up to 32 data + 3 address bytes.
++    unsigned char buf[2048] = {0};
+@@ -301 +303 @@
+-        int expected_acks = size + 2; //1
++        int expected_acks = size + ((algorithm & 0x0f) == 1 ? 2 : 3);
+@@ -309 +311,2 @@
+-            if (read_bytes > 0) total_read += read_bytes;
++            if (read_bytes < 0) return -1;
++            total_read += read_bytes;
+@@ -441 +444,2 @@
+-            if (read_bytes > 0) total_read += read_bytes;
++            if (read_bytes < 0) return -1;
++            total_read += read_bytes;
+@@ -446 +450,3 @@
+-        if (total_read < expected_acks) return -1;
++        if (total_read != total_expected) return -1;
++        for (int j = 0; j < expected_acks; ++j)
++            if (rx_buf[j] & 1) return -1;
