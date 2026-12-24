@@ -3,7 +3,7 @@
 # Valida escritura (-w), verificación (-V), lectura (-r) y borrado (-e) en los
 # 11 chips 24Cxx soportados (24c01..24c1024).
 #
-# ch341eeprom devuelve siempre código de salida 0 (incluso ante errores), por
+# ch341eeprom puede devolver código de salida 0 incluso ante errores, por
 # lo que este script comprueba las salidas, el tamaño y el contenido de los
 # archivos generados.
 #
@@ -37,7 +37,7 @@ if [ -z "${CH341EEPROM_BIN:-}" ] || [ ! -x "$CH341EEPROM_BIN" ]; then
     exit 1
 fi
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 fail() {
@@ -49,6 +49,41 @@ echo "=== VALIDANDO ch341eeprom (24Cxx I2C EEPROM) CONTRA EL EMULADOR CH341A ===
 echo "Binario: $CH341EEPROM_BIN"
 echo "Emulador: $EMULATOR"
 make -C "$SCRIPT_DIR" >/dev/null || fail "No se pudo compilar el emulador"
+
+# Antes de escribir, comprobar que la libusb local lee el descriptor simulado
+# y que ch341eeprom rechaza otros programadores que la app admite para SPI.
+export LD_LIBRARY_PATH="$SCRIPT_DIR/local_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+python3 - "$CH341EEPROM_BIN" "$TMP_DIR" <<'PY' || fail "Selección de programador USB"
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+for name, vid, pid in [
+    ("CH347T", 0x1A86, 0x55DB),
+    ("CH347F", 0x1A86, 0x55DE),
+    ("FT232H", 0x0403, 0x6014),
+    ("FT2232H", 0x0403, 0x6010),
+]:
+    output = Path(sys.argv[2]) / f"{name}.bin"
+    with tempfile.TemporaryFile() as usb:
+        # Descriptor USB de 18 bytes, con VID y PID en little endian.
+        usb.write(struct.pack("<BBHBBBBHHHBBBB", 18, 1, 0x110, 0xFF, 0, 0, 64,
+                              vid, pid, 0x100, 1, 2, 0, 1))
+        usb.seek(0)
+        fd = usb.fileno()
+        result = subprocess.run(
+            [sys.argv[1], "-s", "24c256", "-r", str(output)],
+            env={**os.environ, "ANDROID_USB_FD": str(fd)}, pass_fds=(fd,),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10,
+        )
+    if (result.returncode < 0 or f"VID={vid:04x} PID={pid:04x}" not in result.stdout
+            or "Couldn't open device [1a86:5512]" not in result.stdout or output.exists()):
+        sys.exit(f"No se pudo confirmar el rechazo de {name}\n{result.stdout}")
+    print(f"  ✅ {name} rechazado por ch341eeprom")
+PY
 
 # Chip: tamaño en bytes. Imagen determinista distinta para cada chip.
 declare -A CHIP_SIZES=(
@@ -91,20 +126,21 @@ assert_size() {
         || fail "$label: tamaño $actual, esperado $expected_size"
 }
 
-# Genera las imágenes de prueba.
+# Usar bloques distintos y reproducibles para detectar lecturas del banco equivocado.
 for CHIP in "${CHIPS[@]}"; do
     SIZE="${CHIP_SIZES[$CHIP]}"
-    python3 - "$TMP_DIR/$CHIP.input.bin" "$SIZE" <<'PY'
+    python3 - "$TMP_DIR/$CHIP.input.bin" "$SIZE" <<'PY' || fail "$CHIP: no se pudo generar la imagen"
+import random
 import sys
 path = sys.argv[1]
 size = int(sys.argv[2])
-data = bytes(((i * 29 + 7) ^ (i >> 3)) & 0xFF for i in range(size))
+rng = random.Random(size)
+data = bytes(rng.getrandbits(8) for _ in range(size))
 with open(path, "wb") as f:
     f.write(data)
 PY
 done
 
-FAILED=0
 for CHIP in "${CHIPS[@]}"; do
     SIZE="${CHIP_SIZES[$CHIP]}"
     IMG="$TMP_DIR/$CHIP.input.bin"
@@ -129,43 +165,51 @@ for CHIP in "${CHIPS[@]}"; do
     cmp -s "$IMG" "$SAVED" || fail "$CHIP escritura: contenido distinto de la imagen"
     echo "  ✅ Escritura OK"
 
-    # 2. Verificación correcta (-V): la imagen coincide con la EEPROM.
+    # 2. Verificar la EEPROM guardada durante la escritura.
     timeout 60 "$EMULATOR" --ch341a --eeprom-size "$CHIP" \
-        --eeprom-file "$IMG" "$CH341EEPROM_BIN" -s "$CHIP" -V "$IMG" \
+        --eeprom-file "$SAVED" "$CH341EEPROM_BIN" -s "$CHIP" -V "$IMG" \
         > "$LOG" 2>&1
     RC=$?
     [ "$RC" -eq 0 ] || fail "$CHIP verificación: emulador terminó con $RC"
     assert_no_error "$LOG" "$CHIP verificación"
-    grep -q "Verified \[$SIZE\] bytes against file \[$IMG\]" "$LOG" \
+    grep -Fq "Verified [$SIZE] bytes against file [$IMG]" "$LOG" \
         || fail "$CHIP verificación: falta confirmación Verified"
     echo "  ✅ Verificación OK"
 
-    # 3. Verificación fallida (-V): un byte distinto debe reportarse.
+    # 3. Comprobar la posición exacta del byte alterado. En la 24C1024
+    # probar ambos lados del cambio de banco A16 y el último byte.
     BAD="$TMP_DIR/$CHIP.bad.bin"
-    python3 - "$IMG" "$BAD" <<'PY'
+    OFFSETS=("$((SIZE / 2))")
+    if [ "$CHIP" = 24c1024 ]; then
+        OFFSETS=(65535 65536 "$((SIZE - 1))")
+    fi
+    for OFFSET in "${OFFSETS[@]}"; do
+        python3 - "$IMG" "$BAD" "$OFFSET" <<'PY' || fail "$CHIP: no se pudo alterar la imagen"
 import sys
-data = bytearray(open(sys.argv[1], "rb").read())
-data[len(data) // 2] ^= 0x5A
-open(sys.argv[2], "wb").write(data)
+from pathlib import Path
+data = bytearray(Path(sys.argv[1]).read_bytes())
+data[int(sys.argv[3])] ^= 0x5A
+Path(sys.argv[2]).write_bytes(data)
 PY
-    timeout 60 "$EMULATOR" --ch341a --eeprom-size "$CHIP" \
-        --eeprom-file "$IMG" "$CH341EEPROM_BIN" -s "$CHIP" -V "$BAD" \
-        > "$LOG" 2>&1
-    RC=$?
-    [ "$RC" -eq 0 ] || fail "$CHIP verificación negativa: emulador terminó con $RC"
-    grep -q "Verification against file \[$BAD\] failed" "$LOG" \
-        || fail "$CHIP verificación negativa: no se detectó la diferencia"
-    echo "  ✅ Detección de diferencia OK"
+        timeout 60 "$EMULATOR" --ch341a --eeprom-size "$CHIP" \
+            --eeprom-file "$SAVED" "$CH341EEPROM_BIN" -s "$CHIP" -V "$BAD" \
+            > "$LOG" 2>&1
+        RC=$?
+        [ "$RC" -eq 0 ] || fail "$CHIP verificación negativa: emulador terminó con $RC"
+        grep -Fq "Verification against file [$BAD] failed at offset [$OFFSET]" "$LOG" \
+            || fail "$CHIP verificación negativa: se esperaba la diferencia en $OFFSET"
+        echo "  ✅ Detección de diferencia en $OFFSET OK"
+    done
 
     # 4. Lectura (-r): el archivo leído debe coincidir con la imagen.
     rm -f "$READBACK"
     timeout 60 "$EMULATOR" --ch341a --eeprom-size "$CHIP" \
-        --eeprom-file "$IMG" "$CH341EEPROM_BIN" -s "$CHIP" -r "$READBACK" \
+        --eeprom-file "$SAVED" "$CH341EEPROM_BIN" -s "$CHIP" -r "$READBACK" \
         > "$LOG" 2>&1
     RC=$?
     [ "$RC" -eq 0 ] || fail "$CHIP lectura: emulador terminó con $RC"
     assert_no_error "$LOG" "$CHIP lectura"
-    grep -q "Wrote \[$SIZE\] bytes to file \[$READBACK\]" "$LOG" \
+    grep -Fq "Wrote [$SIZE] bytes to file [$READBACK]" "$LOG" \
         || fail "$CHIP lectura: falta confirmación de archivo"
     assert_size "$READBACK" "$SIZE" "$CHIP lectura"
     cmp -s "$IMG" "$READBACK" || fail "$CHIP lectura: contenido distinto de la EEPROM"
@@ -174,7 +218,7 @@ PY
     # 5. Borrado (-e): toda la EEPROM debe quedar en 0xFF.
     rm -f "$ERASED"
     timeout 60 "$EMULATOR" --ch341a --eeprom-size "$CHIP" \
-        --eeprom-file "$IMG" --eeprom-save "$ERASED" \
+        --eeprom-file "$SAVED" --eeprom-save "$ERASED" \
         "$CH341EEPROM_BIN" -s "$CHIP" -e > "$LOG" 2>&1
     RC=$?
     [ "$RC" -eq 0 ] || fail "$CHIP borrado: emulador terminó con $RC"
@@ -191,8 +235,6 @@ if len(data) != size or any(b != 0xFF for b in data):
 PY
     echo "  ✅ Borrado OK"
 done
-
-[ "$FAILED" -eq 0 ] || exit 1
 
 echo ""
 echo "=== ✅ ch341eeprom: TODOS LOS CHIPS 24Cxx VALIDADOS ==="

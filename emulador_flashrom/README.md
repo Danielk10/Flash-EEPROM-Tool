@@ -12,7 +12,7 @@ El emulador implementa un modelo de silicio en C++ configurable: por defecto sim
    - Simula un programador USB conectándose a través de un par de sockets UNIX.
    - Utiliza inyección de descriptor mediante la variable de entorno `ANDROID_USB_FD` y la librería `libusb` modificada (incluye transferencias de control y lecturas IN diferidas con `poll` para evitar deadlocks con `ch341eeprom`).
    - Procesa flujos `UIO_STREAM` (pines CS) y `SPI_STREAM` (datos MOSI/MISO) con encuadre LSB de 4 bytes para evitar desalineación.
-   - En el mismo modo atiende el protocolo I2C de `ch341eeprom` (ranuras de 32 bytes tras `UIO_STM_END`/`I2C_STM_END`, direccionamiento 24Cxx y bit A16 en 24C32+) sobre una EEPROM virtual independiente de la flash SPI.
+   - En el mismo modo atiende el protocolo I2C de `ch341eeprom` sobre una EEPROM virtual independiente de la flash SPI. Desde la 24C32 usa dos bytes de dirección. La 24C1024 usa además A16 para seleccionar el banco de 64 KiB.
 
 2. **Serprog (RP2040 / Arduino / STM32)**:
    - Crea un pseudo-terminal maestro/esclavo PTY virtual (`./serprog_pty`).
@@ -94,8 +94,8 @@ kill %1
 # Suite de operaciones multiarchivo/regiones (-l, múltiples -i, -r/-w/-v/-x):
 ./test_multifile_regions.sh
 
-# Suite de EEPROM I2C 24Cxx con ch341eeprom (11 chips, -w/-V/-r/-e):
-CH341EEPROM_BIN=/tmp/opencode/ch341eeprom_local ./test_ch341eeprom.sh
+# Para EEPROM I2C, prepara primero ch341eeprom como se indica más abajo.
+./test_ch341eeprom.sh
 ```
 
 ---
@@ -131,22 +131,46 @@ El mismo servidor CH341A atiende ahora las transferencias I2C de **`ch341eeprom`
 - `--eeprom-save <archivo>`: guarda la EEPROM al finalizar el emulador.
 - `--flash <archivo>` / `--save <archivo>`: equivalentes para la flash SPI (recarga y guardado entre ejecuciones independientes).
 
+### Preparar ch341eeprom para Linux
+
+En Linux x86-64, abre Bash en `emulador_flashrom/`. Necesitas `cc`, `g++`, `make`, `curl`, `tar`, Python 3 y las herramientas de GNU coreutils. Este ejemplo compila la misma revisión de `ch341eeprom` que usa [el script de Android](../build_ch341eeprom_custom.sh) y la enlaza con la `libusb` del emulador. El ejecutable se guarda en un directorio temporal.
+
 ```bash
-# Escritura y guardado de una imagen de 32 KB en una 24C256:
-./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-save out.bin \
-    ./ch341eeprom_local -s 24c256 -w imagen.bin
+work=$(mktemp -d)
+rev=d32916e1c5622c378d8985ef9a46426ca6119f13
+curl -fsSL "https://codeload.github.com/command-tab/ch341eeprom/tar.gz/$rev" \
+    -o "$work/src.tar.gz" &&
+tar -xzf "$work/src.tar.gz" -C "$work" --strip-components=1 \
+    "ch341eeprom-$rev"/{ch341eeprom.c,ch341funcs.c,ch341eeprom.h} &&
+cc -O2 -I"$PWD/local_root/include" "$work/ch341eeprom.c" "$work/ch341funcs.c" \
+    -L"$PWD/local_root/lib" -Wl,-rpath,"$PWD/local_root/lib" -lusb-1.0 \
+    -o "$work/ch341eeprom_local" &&
+export CH341EEPROM_BIN="$work/ch341eeprom_local"
+```
+
+En la misma terminal, comprueba con `ldd "$CH341EEPROM_BIN"` que `libusb-1.0.so.0` apunta a `emulador_flashrom/local_root/lib`. La suite escribe y borra datos. Desconecta los programadores físicos antes de probar y usa la biblioteca del emulador.
+
+```bash
+./test_ch341eeprom.sh
+```
+
+La suite comprueba primero que `ch341eeprom` rechaza los identificadores USB simulados de CH347T, CH347F, FT232H y FT2232H. A continuación prueba los 11 modelos sobre el CH341A virtual. Reutiliza la memoria guardada tras la escritura para comprobar los datos leídos, la verificación positiva, el primer byte distinto y el borrado completo a `0xFF`. Para la 24C1024 comprueba las posiciones 65 535, 65 536 y 131 071. Así cubre el cambio de banco y el final de la memoria.
+
+### Probar una 24C256 virtual
+
+```bash
+# Crear una imagen de prueba de 32 KiB en el directorio temporal.
+head -c 32768 /dev/urandom > "$work/imagen.bin"
+./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-save "$work/out.bin" \
+    "$CH341EEPROM_BIN" -s 24c256 -w "$work/imagen.bin"
 
 # Lectura de la imagen previamente guardada:
-./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-file out.bin \
-    ./ch341eeprom_local -s 24c256 -r leido.bin
+./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-file "$work/out.bin" \
+    "$CH341EEPROM_BIN" -s 24c256 -r "$work/leido.bin"
+cmp "$work/imagen.bin" "$work/leido.bin"
 ```
 
-El binario `ch341eeprom` debe localizarse con `CH341EEPROM_BIN` (por defecto `./ch341eeprom_local`, `local_root/bin/ch341eeprom` o `$HOME/ch341eeprom/ch341eeprom`). El orden de opciones de `ch341eeprom` es `-s <chip>` antes de `-w/-r/-V/-e <archivo>`; el binario devuelve código de salida 0 incluso ante errores, por lo que las pruebas validan los archivos y los mensajes generados.
-
-```bash
-# Suite completa de los 11 chips 24Cxx (escritura, verificación OK/fallo, lectura y borrado):
-CH341EEPROM_BIN=/tmp/opencode/ch341eeprom_local ./test_ch341eeprom.sh
-```
+Si los archivos son idénticos, `cmp` termina sin mostrar diferencias. `ch341eeprom` puede devolver código 0 incluso ante errores, por lo que la suite también comprueba los mensajes y tamaños de los archivos.
 
 > **Android:** en la app, `ch341eeprom` se empaqueta como `libch341eeprom.so` solo para **arm64-v8a**; `armeabi-v7a` (32 bits) aún no lo soporta. El encabezado `ch341eeprom.h` se instala en `fake_root*` y en `app/src/main/cpp/include`.
 

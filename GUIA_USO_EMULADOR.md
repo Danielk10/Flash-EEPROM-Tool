@@ -52,11 +52,9 @@ Para que `flashrom` (o el código nativo de la app Android) pueda comunicarse co
 
 ### ⚙️ ¿Para qué sirve todo esto?
 
-Te permite **validar todo el flujo de software en tu máquina local**:
+Las pruebas locales ejecutan los programas reales de Linux y simulan el programador y la memoria. `flashrom` trabaja con la flash SPI y `ch341eeprom` con la EEPROM I2C. El emulador permite comprobar las transferencias y comparar los archivos byte a byte. Las pruebas de la interfaz Android, los permisos USB OTG y el comportamiento eléctrico del chip se realizan por separado.
 
-1. Compilar tu código nativo C++ y la lógica de Java/Android.
-2. Comprobar que el parche de `libusb` y la herencia de descriptores USB (`O_CLOEXEC` → `dup()`) funcionan correctamente.
-3. Ejecutar comandos reales de `flashrom` de **lectura**, **borrado**, **escritura** y **verificación** sobre la memoria virtual, detectando errores de protocolo o desalineaciones de bytes al instante.
+Para usar la aplicación con un CH341A conectado al teléfono, consulta [cómo programar una EEPROM 24C desde la terminal](./README.md#cómo-programar-una-eeprom-i2c-de-la-serie-24c).
 
 ---
 
@@ -66,7 +64,7 @@ El repositorio es la **única fuente de verdad y el único directorio de ejecuci
 
 *   **Versión del Repositorio (`~/Flash-EEPROM-Tool/emulador_flashrom`)**: contiene el código, el binario, `local_root` con las librerías y los scripts de prueba. **Cualquier actualización, corrección o mejora debe aplicarse y confirmarse (commit) aquí.**
 *   **No se mantiene una copia separada en `~/emulador_flashrom`**: la copia antigua del home se eliminó para evitar binarios y librerías desincronizados.
-*   Si necesitas un espacio temporal para pruebas, usa `/tmp/opencode` y no dupliques `local_root` ni el código del emulador.
+*   Usa `mktemp -d` para crear archivos de prueba sin duplicar `local_root` ni el código del emulador.
 
 ### ⚠️ Compatibilidad de librerías: flashrom vs. minipro
 
@@ -84,21 +82,21 @@ El parche de flashrom intercepta VIDs que no son FTDI/CH341A y devuelve un descr
 El entorno consta de tres partes principales que trabajan en conjunto:
 
 ```
-[ Flashrom (Host CLI) ]
+[ flashrom o ch341eeprom ]
           │ (libusb parcheada + libftdi para USB directo, o enlace PTY serie)
           ▼
 [ Puente Socket UNIX / Pseudo-terminal PTY ]
           │ (Framing de paquetes LSB o traducción de protocolos de hardware)
           ▼
 [ Emulador C++ (emulador_flashrom) ]
-          │ (Interacción SPI con el chip de memoria virtual)
+          │ (SPI o I2C)
           ▼
-[ Modelo de Memoria (SpiFlashGD25Q80) ]
+[ SpiFlashChip o I2cEepromChip ]
 ```
 
 1. **El parche de `libusb` y `libftdi`**: intercepta las llamadas de bus del sistema real. Cuando la variable de entorno `ANDROID_USB_FD` está presente, simula descriptores, salta controles de kernel invasivos (`ioctl`s de reclamación de interfaz) e implementa una cola de llamadas asíncronas en diferido para evitar deadlocks de callbacks. En FTDI, `libftdi1` construye las tramas MPSSE sobre esa misma `libusb`.
 2. **El Emulador C++**: implementa la lógica específica de los microcontroladores de los programadores.
-3. **El Chip SPI Virtual**: simula los comandos estándar JEDEC (`RDID` `9Fh`, `REMS` `90h`), control de chip select (`CS`), y lectura/escritura de memoria.
+3. El chip SPI virtual interpreta comandos JEDEC y señales de selección. La EEPROM virtual interpreta tramas I2C y conserva sus datos por separado de la flash SPI.
 
 ---
 
@@ -176,13 +174,15 @@ Para validar las operaciones avanzadas con archivo de layout y múltiples region
 
 La salida correcta termina con cuatro `✅ [ÉXITO]` y `=== FIN: OPERACIONES MULTIARCHIVO VALIDADAS ===`.
 
-Para validar **`ch341eeprom`** contra la EEPROM I2C virtual en los 11 chips 24Cxx (escritura, verificación correcta y fallida, lectura y borrado):
+Para probar los 11 modelos 24Cxx, [compila `ch341eeprom` para Linux con la biblioteca del emulador](./emulador_flashrom/README.md#preparar-ch341eeprom-para-linux). En la misma terminal, desde `emulador_flashrom/`, ejecuta la suite con `CH341EEPROM_BIN` ya exportada.
 
 ```bash
-CH341EEPROM_BIN=/tmp/opencode/ch341eeprom_local ./test_ch341eeprom.sh
+./test_ch341eeprom.sh
 ```
 
-La salida correcta termina con `=== ✅ ch341eeprom: TODOS LOS CHIPS 24Cxx VALIDADOS ===`.
+Antes de escribir, la suite presenta cuatro descriptores USB simulados a `ch341eeprom`. Comprueba que reconoce los identificadores de CH347T, CH347F, FT232H y FT2232H y rechaza la lectura sin crear un archivo. Esta prueba cubre la selección del dispositivo. Solo el CH341A virtual implementa las transferencias I2C de esta suite.
+
+Después ejecuta 57 comprobaciones de memoria, cinco por modelo y dos adicionales para la 24C1024. La suite escribe una imagen reproducible y usa la memoria guardada para verificar, detectar diferencias, volver a leer y borrar. El borrado debe dejar todos los bytes en `0xFF`. La salida correcta termina con `=== ✅ ch341eeprom: TODOS LOS CHIPS 24Cxx VALIDADOS ===`.
 
 ### A. Emulación de CH341A (Modo USB Directo)
 El controlador de CH341A se comunica mediante transferencias USB. Nuestro `libusb` intercepta el socket UNIX generado por el emulador y simula los endpoints USB.
@@ -313,7 +313,15 @@ Salida correcta:
 
 ### G. Emulación de EEPROM I2C 24Cxx (`ch341eeprom`)
 
-El servidor CH341A atiende tanto las transferencias SPI de `flashrom` como las tramas I2C de **`ch341eeprom`** (mismo VID/PID `1a86:5512`). Cada ranura de 32 bytes enviada por `ch341eeprom` se alinea tras los comandos `UIO_STM_END` / `I2C_STM_END`, ignorando el relleno de pila no inicializado. La EEPROM virtual soporta los modelos `24c01` a `24c1024` (incluido el direccionamiento de 2 bytes y el bit A16 de 24C32 en adelante).
+El servidor CH341A atiende las transferencias SPI de `flashrom` y las tramas I2C de **`ch341eeprom`** con el mismo identificador USB `1a86:5512`. El emulador procesa las tramas en ranuras de 32 bytes y omite el relleno posterior a `UIO_STM_END` o `I2C_STM_END`.
+
+| Perfiles | Capacidad | Direccionamiento emulado |
+|---|---|---|
+| 24C01, 24C02, 24C04, 24C08, 24C16 | 128 bytes a 2 KiB | Un byte de dirección y, si se necesitan, bits de banco en la dirección I2C |
+| 24C32, 24C64, 24C128, 24C256, 24C512 | 4 a 64 KiB | Dos bytes de dirección |
+| 24C1024 | 128 KiB | Dos bytes de dirección y el bit A16 para seleccionar uno de dos bancos de 64 KiB |
+
+Para detectar lecturas del banco equivocado, los bloques llevan datos distintos. En la 24C1024 la suite altera un byte por prueba y exige que `-V` indique el desplazamiento exacto. Las posiciones 65 535 y 65 536 rodean el cambio de banco. La posición 131 071 es el último byte.
 
 Opciones específicas:
 
@@ -325,14 +333,24 @@ Opciones específicas:
 ```bash
 # Escribir una imagen en una 24C256 y guardar el resultado de la EEPROM:
 ./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-save out.bin \
-    /tmp/opencode/ch341eeprom_local -s 24c256 -w imagen.bin
+    "$CH341EEPROM_BIN" -s 24c256 -w imagen.bin
 
 # Leer posteriormente esa misma EEPROM precargada:
 ./emulador_flashrom --ch341a --eeprom-size 24c256 --eeprom-file out.bin \
-    /tmp/opencode/ch341eeprom_local -s 24c256 -r leido.bin
+    "$CH341EEPROM_BIN" -s 24c256 -r leido.bin
+cmp imagen.bin leido.bin
 ```
 
-> **Notas:** `ch341eeprom` exige `-s <modelo>` antes de `-r/-w/-V/-e <archivo>` y devuelve código de salida 0 incluso ante errores; por eso `test_ch341eeprom.sh` valida los archivos generados y los mensajes. En la app Android, `ch341eeprom` se empaqueta únicamente para **arm64-v8a** (`armeabi-v7a` de 32 bits aún no está soportado).
+> Usa `-s <modelo>` antes de la operación. `-r`, `-w` y `-V` reciben un archivo. `-e` borra la memoria sin recibir archivo. Comprueba los mensajes y los datos, ya que `ch341eeprom` puede terminar con código 0 incluso cuando falla la verificación.
+
+### Cómo ampliar el soporte I2C
+
+En v1.9.38, [`UsbController`](./app/src/main/java/com/diamon/curso/core/UsbController.java) reconoce varios programadores SPI. El comando `ch341eeprom` sigue una ruta propia y busca el [VID y PID del CH341A](./app/src/main/cpp/include/ch341eeprom.h). Para ampliar el soporte, la app podría separar la elección de memoria de la elección de programador.
+
+1. **Seleccionar el bus y el modelo.** Al elegir `EEPROM I2C 24Cxx`, mostrar los perfiles disponibles para el dispositivo conectado. Validar la capacidad del archivo antes de escribir.
+2. **Elegir el controlador por dispositivo.** Mantener `ch341eeprom` para el CH341A. Como siguiente paso, evaluar [`ch347eeprom`](https://github.com/minkione/ch347eeprom) para el CH347T (`1a86:55db`). Habría que compilarlo con el NDK y la `libusb` de Android, empaquetarlo y pasarle el descriptor `ANDROID_USB_FD` de la conexión autorizada. El CH347F requiere validación independiente.
+3. **Verificar los datos.** Compartir las acciones de lectura, escritura, verificación y borrado. Si el controlador carece de verificación, releer el chip en un archivo temporal, comprobar su tamaño y comparar cada byte con la imagen original.
+4. **Probar cada controlador.** Añadir al emulador las transferencias USB e I2C propias de ese programador. Repetir las pruebas de memoria y de selección de dispositivo. Validar después con hardware real antes de anunciar compatibilidad.
 
 ---
 
