@@ -23,12 +23,14 @@ bash tools/avrdude/build.sh
 echo "=== 5/5 ESP Serial Flasher 2.2.0 (ESP8266, ESP32, S2, C3, S3, C6) ==="
 bash tools/espflasher/build.sh
 
-echo "=== Verificando paridad de ejecutables entre armeabi-v7a y arm64-v8a ==="
+bash build_extra_abis.sh x86 x86_64
+
+echo "=== Verificando los motores de las cuatro ABI de producción ==="
 for lib in libflashrom_bin.so libch341eeprom.so libch347eeprom.so libft232heeprom.so \
            libmemtool.so libminipro_bin.so libavrdude_bin.so libespflasher_bin.so; do
-    for abi in armeabi-v7a arm64-v8a; do
+    for abi in armeabi-v7a arm64-v8a x86 x86_64; do
         f="app/src/main/jniLibs/$abi/$lib"
         [[ -f "$f" ]] || { echo "❌ Falta $f" >&2; exit 1; }
     done
-    echo "  ✅ $lib presente en ambas ABI"
+    echo "  ✅ $lib presente en las cuatro ABI"
 done

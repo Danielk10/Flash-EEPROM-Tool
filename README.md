@@ -8,7 +8,7 @@
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
-[![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
+[![ABI](https://img.shields.io/badge/ABI-ARM32%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64-0091EA?logo=android&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--beta1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.1-02303A?logo=gradle&logoColor=white)](https://gradle.org/)
@@ -42,7 +42,7 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 > - **Código de Versión (`versionCode`):** `127`
 > - **Novedades** · Selección del motor según el adaptador, la familia y el chip. El catálogo de MiniPro funciona sin USB. La terminal incluye ejemplos de las ocho herramientas y la programación AVR permite elegir Flash o EEPROM. Consulta las [notas de v2.0.1](./RELEASE_NOTES_v2.0.1.md).
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). Todos los ejecutables nativos usan alineación ELF de páginas de 16 KiB y cero `RPATH`/`RUNPATH`.
+> - **Arquitectura de Procesador:** Android ARM e Intel de 32 y 64 bits en `main`. [RISC-V 64 y guía de compilación](GUIA_ARQUITECTURAS_NDK.md). Todos los ejecutables nativos usan alineación ELF de páginas de 16 KiB y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
@@ -136,9 +136,9 @@ La terminal conserva los parámetros nativos, las comillas y las rutas del espac
 
 ### Recompilar los motores nativos en Android
 
-Los binarios, catálogos, cabeceras y licencias de ambas arquitecturas (`armeabi-v7a` y `arm64-v8a`) ya se incluyen en el repositorio. Si solo vas a generar la aplicación, ejecuta `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK instalado por `setup-sdk.sh`.
+La rama `main` incluye los ocho motores para `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`. La [guía del NDK](GUIA_ARQUITECTURAS_NDK.md) explica cómo regenerar Intel y preparar RISC-V 64 de forma experimental. Si solo vas a generar la aplicación, ejecuta `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK instalado por `setup-sdk.sh`.
 
-Para regenerar todos los motores nativos v2.0.0 desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf`, `flex`, `bison`, `cmake`, `ninja` y `python3`:
+Para regenerar los motores de las cuatro ABI según la guía del NDK desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf`, `flex`, `bison`, `cmake`, `ninja` y `python3`:
 
 ```bash
 export ANDROID_NDK_HOME=/tmp/android-sdk/ndk/30.0.14904198
@@ -309,7 +309,7 @@ Para garantizar que las librerías dinámicas y binarios nativos resuelvan sus d
 
 - **Ruta de compilación canónica:** `/data/data/com.diamon.curso/files/usr`
 - **Ruta en tiempo de ejecución:** `/data/user/0/com.diamon.curso/files/usr`
-- **Binarios nativos:** Empaquetados en `jniLibs/arm64-v8a` y `jniLibs/armeabi-v7a` con nombres terminados en `.so` para satisfacer las políticas de empaquetado del instalador de paquetes de Android. La variante de 64 bits se compila con alineación de páginas de 16KB (`-Wl,-z,max-page-size=16384`) para Android 15+; los ejecutables EEPROM de 32 bits también usan alineación de 16 KiB.
+- **Binarios nativos:** Empaquetados en `jniLibs/<abi>` con nombres terminados en `.so` para satisfacer las políticas de empaquetado del instalador de paquetes de Android. La variante de 64 bits se compila con alineación de páginas de 16KB (`-Wl,-z,max-page-size=16384`) para Android 15+; los ejecutables EEPROM de 32 bits también usan alineación de 16 KiB.
 
 ### 3. Servicio en Primer Plano y Notificación Persistente
 Las operaciones que invocan el motor nativo de flashrom se notifican a `FlashromOperationService`, un servicio en primer plano de tipo `dataSync` que mantiene viva la ejecución mientras el usuario cambia de aplicación o apaga la pantalla. El servicio publica una notificación persistente con el estado de la operación (lectura, escritura, verificación, borrado o extracción) y se detiene automáticamente al finalizar, abortar o destruir la actividad principal. Requiere los permisos `FOREGROUND_SERVICE` y `FOREGROUND_SERVICE_DATA_SYNC`, además del permiso de notificaciones ya existente en Android 13+.
@@ -338,7 +338,7 @@ Una vez configurado el SDK, compila la aplicación utilizando el Gradle Wrapper 
   ./gradlew :app:assembleRelease :app:bundleRelease
   ```
 
-La biblioteca PCI de ambas arquitecturas se incluye en el repositorio. Para regenerarla con el NDK de Linux, exporta `ANDROID_NDK_HOME` y ejecuta `bash build_pciutils_custom.sh --ndk`. El [parche de compatibilidad](./tools/pciutils/android-api24.patch) conserva la expansión de comodines en versiones que la admiten.
+La biblioteca PCI de las dos arquitecturas ARM se incluye en el repositorio. Para regenerarla con el NDK de Linux, exporta `ANDROID_NDK_HOME` y ejecuta `bash build_pciutils_custom.sh --ndk`. El [parche de compatibilidad](./tools/pciutils/android-api24.patch) conserva la expansión de comodines en versiones que la admiten.
 
 ### 3. Ubicación del APK Generado
 Para mantener el árbol de trabajo limpio, Gradle redirige todos los artefactos de salida hacia `/tmp/`:

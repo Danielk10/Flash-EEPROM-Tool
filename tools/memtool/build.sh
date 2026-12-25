@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila memtool para Android (armeabi-v7a y arm64-v8a) con el NDK y las
+# Compila memtool para Android (ABI seleccionadas) con el NDK y las
 # bibliotecas parcheadas de Flash SPI Tool (libusb_1_0.so y libftdi1_2.so).
 set -euo pipefail
 
@@ -11,18 +11,11 @@ prefix="${APP_PREFIX:-/data/data/com.diamon.curso/files/usr}"
 
 python3 "$here/../catalog/generate_profiles.py"
 
-for bits in 32 64; do
-    if [[ "$bits" == 32 ]]; then
-        abi=armeabi-v7a
-        target=armv7a-linux-androideabi24
-    else
-        abi=arm64-v8a
-        target=aarch64-linux-android24
-    fi
-    cc="$tools/$target-clang"
-    destdir="$root/fake_root_${bits}_bit"
+source "$root/tools/ndk/abi.sh"
+for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
+    select_android_abi "$abi"
     usr="$destdir$prefix"
-    jni="$root/app/src/main/jniLibs/$abi"
+    cc="$tools/$target-clang"
     usb="$jni/libusb_1_0.so"
     ftdi="$jni/libftdi1_2.so"
 
@@ -53,7 +46,7 @@ for bits in 32 64; do
 
     export LC_ALL=C
     readelf -h "$out" | grep -E "Class:.*ELF$bits$"
-    readelf -h "$out" | grep -E 'Machine:.*(AArch64|ARM)$'
+    readelf -h "$out" | grep -E "Machine:.*$machine$"
     readelf -lW "$out" | grep -E '/system/bin/linker(64)?\]'
     readelf -lW "$out" | awk '$1 == "LOAD" {n++; if ($NF != "0x4000") bad=1} END {exit !n || bad}'
     dynamic="$(readelf -d "$out")"

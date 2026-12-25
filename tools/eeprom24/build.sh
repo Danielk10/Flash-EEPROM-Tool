@@ -43,7 +43,7 @@ fi
 usb="$usr/lib/libusb-1.0.so"
 ftdi="$usr/lib/libftdi1.so"
 if [[ -n "${ANDROID_ABI:-}" ]]; then
-    jni="$here/../../app/src/main/jniLibs/$ANDROID_ABI"
+    jni="${JNI_OUTPUT:-$here/../../app/src/main/jniLibs}/$ANDROID_ABI"
     usb="$jni/libusb_1_0.so"
     ftdi="$jni/libftdi1_2.so"
 fi
@@ -105,7 +105,7 @@ bin="$tmp/$name"
 
 patchelf --remove-rpath "$bin"
 export LC_ALL=C
-readelf -h "$bin" | grep -E 'Machine:.*(AArch64|ARM)$'
+readelf -h "$bin" | grep -E "Machine:.*${ELF_MACHINE:-(AArch64|ARM)}$"
 readelf -lW "$bin" | grep -E '/system/bin/linker(64)?\]'
 readelf -lW "$bin" | awk '$1 == "LOAD" {n++; if ($NF != "0x4000") bad=1} END {exit !n || bad}'
 dynamic="$(readelf -d "$bin")"

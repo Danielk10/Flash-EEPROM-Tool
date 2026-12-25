@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ejecuta los binarios ARM originales con las bibliotecas Android de una imagen de sistema.
+# Ejecuta los binarios Android con las bibliotecas Android de una imagen de sistema.
 set -euo pipefail
 root=$(realpath "${1:?Uso: test_android_engines.sh RAIZ_ANDROID [APK_O_AAB]}")
 main=$(realpath "$(dirname "$0")/../app/src/main")
@@ -23,13 +23,20 @@ if [[ -n "${2:-}" ]]; then
     cmp "$main/assets/avrdude/avrdude.conf" "${packaged}assets/avrdude/avrdude.conf"
 fi
 unset ANDROID_USB_FD
-for abi in armeabi-v7a arm64-v8a; do
-    arch=arm; suffix=
-    if [[ "$abi" == arm64-v8a ]]; then arch=aarch64; suffix=64; fi
+for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
+    case "$abi" in
+        armeabi-v7a) arch=arm; suffix= ;;
+        arm64-v8a) arch=aarch64; suffix=64 ;;
+        x86) arch=i386; suffix= ;;
+        x86_64) arch=x86_64; suffix=64 ;;
+        riscv64) arch=riscv64; suffix=64 ;;
+        *) echo "ABI desconocida: $abi" >&2; exit 2 ;;
+    esac
+    test -f "$root/system/bin/linker$suffix" || { echo "Falta linker para $abi" >&2; exit 1; }
     work="$temp/$abi"
     mkdir -p "$work"
     cd "$work"
-    libs="$main/jniLibs/$abi"
+    libs="${JNI_OUTPUT:-$main/jniLibs}/$abi"
     if [[ -n "${packaged:-}" ]]; then
         libs="${packaged}lib/$abi"
         # unzip restaura 0644. QEMU exige el permiso que Android asigna al instalar las bibliotecas.
@@ -41,6 +48,7 @@ for abi in armeabi-v7a arm64-v8a; do
     # Los mismos SONAME que publica AssetHelper en files/usr/lib.
     for link in usb_1_0.so:usb-1.0.so ftdi1_2.so:ftdi1.so.2 z_1.so:z.so.1 crypto_3.so:crypto.so.3 \
         crypto_4.so:crypto.so.4 flashrom_1.so:flashrom.so.1 pci_3.so:pci.so.3; do
+        [[ -f "$libs/lib${link%:*}" ]] || continue
         ln -s "$libs/lib${link%:*}" "lib${link#*:}"
     done
     run_engine() {

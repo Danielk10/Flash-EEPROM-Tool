@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compila espflasher (basado en espressif/esp-serial-flasher v2.2.0) para
-# Android (armeabi-v7a y arm64-v8a) y sin soporte de grabación de eFuses.
+# Android (ABI seleccionadas) y sin soporte de grabación de eFuses.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -52,18 +52,11 @@ defs=(
     -DSERIAL_FLASHER_BOOT_INVERT=false
 )
 
-for bits in 32 64; do
-    if [[ "$bits" == 32 ]]; then
-        abi=armeabi-v7a
-        target=armv7a-linux-androideabi24
-    else
-        abi=arm64-v8a
-        target=aarch64-linux-android24
-    fi
-    cc="$tools/$target-clang"
-    destdir="$root/fake_root_${bits}_bit"
+source "$root/tools/ndk/abi.sh"
+for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
+    select_android_abi "$abi"
     usr="$destdir$prefix"
-    jni="$root/app/src/main/jniLibs/$abi"
+    cc="$tools/$target-clang"
 
     out="$work/espflasher_${abi}"
     "$cc" -fPIE -Oz -flto -std=c11 -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
@@ -76,7 +69,7 @@ for bits in 32 64; do
     patchelf --remove-rpath "$out"
     export LC_ALL=C
     readelf -h "$out" | grep -E "Class:.*ELF$bits$"
-    readelf -h "$out" | grep -E 'Machine:.*(AArch64|ARM)$'
+    readelf -h "$out" | grep -E "Machine:.*$machine$"
     readelf -lW "$out" | grep -E '/system/bin/linker(64)?\]'
     readelf -lW "$out" | awk '$1 == "LOAD" {n++; if ($NF != "0x4000") bad=1} END {exit !n || bad}'
     dynamic="$(readelf -d "$out")"
@@ -93,10 +86,11 @@ for bits in 32 64; do
     echo "✅ espflasher ${ESP_VER} compilado para $abi -> $jni/libespflasher_bin.so"
 done
 
+[[ "${INSTALL_ASSETS:-1}" == 1 ]] || exit 0
 mkdir -p "$root/app/src/main/assets/espflasher"
 install -m 0644 "$src/LICENSE" "$root/app/src/main/assets/espflasher/LICENSE"
 cat > "$root/app/src/main/assets/espflasher/NOTICE.txt" <<EOF
-esp-serial-flasher ${ESP_VER} | armeabi-v7a / arm64-v8a
+esp-serial-flasher ${ESP_VER} | Android
 Espressif Systems (Shanghai) CO LTD — Apache License 2.0 (see LICENSE).
 Source: ${ESP_URL}
 SHA-256: ${ESP_SHA256}

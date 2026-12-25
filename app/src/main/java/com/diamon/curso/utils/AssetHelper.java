@@ -299,69 +299,28 @@ public class AssetHelper {
         ok &= linkTool(new File(usrSbin, "setpci"), new File(nativeLibDir, "libsetpci.so"));
         ok &= linkTool(new File(usrSbin, "pcilmr"), new File(nativeLibDir, "libpcilmr.so"));
         // update-pciids is a bash script in assets, no symlink needed from jniLibs
-        ok &= linkTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
         for (EepromTool tool : EepromTool.values()) {
             ok &= linkTool(new File(usrBin, tool.command), new File(nativeLibDir, tool.library));
         }
-        // Motores adicionales v2.0.0: opcionales para no bloquear flashrom si falta un binario
-        linkOptionalTool(new File(usrBin, "minipro"), new File(nativeLibDir, "libminipro_bin.so"));
-        linkOptionalTool(new File(usrBin, "memtool"), new File(nativeLibDir, "libmemtool.so"));
-        linkOptionalTool(new File(usrBin, "avrdude"), new File(nativeLibDir, "libavrdude_bin.so"));
-        linkOptionalTool(new File(usrBin, "espflasher"), new File(nativeLibDir, "libespflasher_bin.so"));
-        // libftdi1-config is a shell script extracted from assets (not ELF), no jniLibs link needed
-
-        // Sonames esperados por binarios/nativas: apuntan al nombre Android copiable
-        // (.so).
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libflashrom.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libflashrom.so.1");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libflashrom.so.1.0.0");
-
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libpci.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libpci.so.3");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libpci.so.3.15.0");
-
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libftdi1.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libftdi1.so.2");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libftdi1.so.2.6.0");
-
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libftdipp1.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libftdipp1.so.3");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libftdipp1.so.2.6.0");
-
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libusb-1.0.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libjaylink.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libcrypto.so.3");
-        // flashrom 2.0 actualizado enlaza contra OpenSSL 4 (libcrypto.so.4).
-        // En la variante de 32 bits aún no se empaqueta: solo se enlaza si existe.
-        linkOptionalRuntimeSoname(usrLib, nativeLibDir, "libcrypto.so.4");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libz.so.1");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libconfuse.so");
-        ok &= linkRuntimeSoname(usrLib, nativeLibDir, "libc++_shared.so");
-        // Extensión Python: nombre Android en jniLibs y nombre original vía symlink en
-        // site-packages.
-        if (!linkTool(new File(pythonSitePackages, "_pyftdi1.so"), new File(nativeLibDir, "libpyftdi1.so"))) {
-            Log.e(TAG, "Fallo al enlazar extensión Python _pyftdi1.so");
-            ok = false;
+        for (String engine : new String[]{"minipro", "avrdude", "espflasher", "memtool"}) {
+            String library = "lib" + engine + ("memtool".equals(engine) ? ".so" : "_bin.so");
+            ok &= linkTool(new File(usrBin, engine), new File(nativeLibDir, library));
+        }
+        for (String soname : new String[]{"libflashrom.so.1", "libpci.so.3", "libftdi1.so.2",
+                "libusb-1.0.so", "libjaylink.so"}) {
+            ok &= linkRuntimeSoname(usrLib, nativeLibDir, soname);
         }
 
-        // Validación mínima de dependencias críticas para herramientas principales.
-        if (!ensurePresent(new File(usrLib, "libcrypto.so.3"))) {
-            Log.e(TAG, "Falta libcrypto.so.3 en runtime");
-            ok = false;
+        // Las variantes de Termux incluyen utilidades adicionales. Los binarios
+        // cruzados usan la zlib del sistema y solo las dependencias que enlazan.
+        for (String soname : new String[]{"libflashrom.so", "libflashrom.so.1.0.0",
+                "libpci.so", "libpci.so.3.15.0", "libftdi1.so", "libftdi1.so.2.6.0",
+                "libftdipp1.so", "libftdipp1.so.3", "libftdipp1.so.2.6.0",
+                "libcrypto.so.3", "libcrypto.so.4", "libz.so.1", "libconfuse.so", "libc++_shared.so"}) {
+            ok &= linkOptionalRuntimeSoname(usrLib, nativeLibDir, soname);
         }
-        if (!ensurePresent(new File(usrLib, "libconfuse.so"))) {
-            Log.e(TAG, "Falta libconfuse.so en runtime");
-            ok = false;
-        }
-        if (!ensurePresent(new File(usrLib, "libz.so.1"))) {
-            Log.e(TAG, "Falta libz.so.1 en runtime");
-            ok = false;
-        }
-        if (!ensurePresent(new File(usrLib, "libc++_shared.so"))) {
-            Log.e(TAG, "Falta libc++_shared.so en runtime");
-            ok = false;
-        }
-
+        linkOptionalTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
+        linkOptionalTool(new File(pythonSitePackages, "_pyftdi1.so"), new File(nativeLibDir, "libpyftdi1.so"));
         return ok;
     }
 
@@ -625,14 +584,6 @@ public class AssetHelper {
         }
 
         return new ArrayList<>(candidates);
-    }
-
-    private static boolean ensurePresent(File file) {
-        if (!file.exists()) {
-            Log.w(TAG, "Falta dependencia crítica: " + file.getAbsolutePath());
-            return false;
-        }
-        return true;
     }
 
     private static boolean linkTool(File linkPath, File target) {

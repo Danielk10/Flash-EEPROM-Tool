@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila AVRDUDE v8.3 para Android (armeabi-v7a y arm64-v8a) usando el NDK
+# Compila AVRDUDE v8.3 para Android (ABI seleccionadas) usando el NDK
 # del proyecto y la libusb parcheada con ANDROID_USB_FD + libftdi1.
 set -euo pipefail
 
@@ -38,15 +38,10 @@ tar -xzf "$archive" --strip-components=1 -C "$src"
 
 conf_installed=0
 
-for bits in 32 64; do
-    if [[ "$bits" == 32 ]]; then
-        abi=armeabi-v7a
-    else
-        abi=arm64-v8a
-    fi
-    destdir="$root/fake_root_${bits}_bit"
+source "$root/tools/ndk/abi.sh"
+for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
+    select_android_abi "$abi"
     usr="$destdir$prefix"
-    jni="$root/app/src/main/jniLibs/$abi"
     usb="$jni/libusb_1_0.so"
     ftdi="$jni/libftdi1_2.so"
 
@@ -78,7 +73,7 @@ for bits in 32 64; do
         -S "$src" -B "$build_dir" -G Ninja
         -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake"
         -DANDROID_ABI="$abi"
-        -DANDROID_PLATFORM=android-24
+        -DANDROID_PLATFORM=android-$api
         -DCMAKE_BUILD_TYPE=MinSizeRel
         -DCMAKE_C_FLAGS="-fPIE -I${usr}/include -I${usr}/include/libusb-1.0 -I${usr}/include/libftdi1"
         -DCMAKE_EXE_LINKER_FLAGS="-pie ${extra_ldflags}"
@@ -120,7 +115,7 @@ for bits in 32 64; do
 
     export LC_ALL=C
     readelf -h "$bin" | grep -E "Class:.*ELF$bits$"
-    readelf -h "$bin" | grep -E 'Machine:.*(AArch64|ARM)$'
+    readelf -h "$bin" | grep -E "Machine:.*$machine$"
     readelf -lW "$bin" | grep -E '/system/bin/linker(64)?\]'
     readelf -lW "$bin" | awk '$1 == "LOAD" {n++; if ($NF != "0x4000") bad=1} END {exit !n || bad}'
     dynamic="$(readelf -d "$bin")"
@@ -137,12 +132,12 @@ for bits in 32 64; do
     install -m 0755 "$bin" "$usr/bin/avrdude"
     echo "✅ AVRDUDE ${AVRDUDE_VERSION} compilado para $abi -> $jni/libavrdude_bin.so"
 
-    if [[ "$conf_installed" == "0" && -f "$build_dir/src/avrdude.conf" ]]; then
+    if [[ "${INSTALL_ASSETS:-1}" == 1 && "$conf_installed" == "0" && -f "$build_dir/src/avrdude.conf" ]]; then
         mkdir -p "$root/app/src/main/assets/avrdude"
         install -m 0644 "$build_dir/src/avrdude.conf" "$root/app/src/main/assets/avrdude/avrdude.conf"
         install -m 0644 "$src/COPYING" "$root/app/src/main/assets/avrdude/COPYING"
         cat > "$root/app/src/main/assets/avrdude/NOTICE.txt" <<EOF
-AVRDUDE ${AVRDUDE_VERSION} | armeabi-v7a / arm64-v8a
+AVRDUDE ${AVRDUDE_VERSION} | Android
 GNU GPL v2 or later (see COPYING).
 Source: ${AVRDUDE_URL}
 SHA-256: ${AVRDUDE_SHA256}
