@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.2.2)
+# Plan de trabajo de la interfaz y los motores (v2.2.3)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -11,7 +11,22 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 | Validación y entrega | Pruebas unitarias (debug y release), Android Lint, ELF/16 KiB/paridad estricta, QEMU en las cuatro ABI emuladas, publicación de 4 ABI en Google Play (28 idiomas) y lanzamiento de 5 ABI en GitHub. | Terminado |
 | Python 3.14, `pyftdi1`/`libftdipp1` y editor terminal | Compilar CPython 3.14.11 (`libffi 3.5.2` + OpenSSL 3.5.10 estáticos), SWIG `pyftdi1` y `libftdipp1` en las cinco ABI (16 KiB); integrar `python3` con `ANDROID_USB_FD`, editor compacto de scripts estilo C-PIC, importación desde el teléfono y mini `nano` en la terminal. | Terminado |
 
-## Comprobaciones registradas
+## Espacio de trabajo en la versión 2.2.3
+
+- [x] Separar la limpieza manual de la lectura y la importación. Mantener los nombres y el comportamiento de las pruebas rápidas y de la ROM activa.
+- [x] Compartir las reglas de acceso entre el selector, la limpieza y la terminal. Excluir la raíz, los directorios internos, las copias de recuperación y los enlaces simbólicos.
+- [x] Añadir confirmación con recuento y vista previa, papelera individual, navegación por carpetas y actualización de la ROM activa.
+- [x] Mantener `ls -a`, añadir `ls -l`, ordenar carpetas antes que archivos y admitir `rm --` para nombres que comienzan con guion.
+- [x] Probar scripts en subcarpetas, archivos de simulación, borrado selectivo y cambios entre la revisión y el borrado.
+
+### Comprobaciones de la versión 2.2.3
+
+- Las dos variantes ejecutaron 237 pruebas cada una, sin fallos ni omisiones. Las pruebas nuevas están en `WorkspaceFilesTest` y `TerminalExecutorTest`.
+- En un directorio temporal se recrearon los seis archivos de una sesión con `dummy`, patrones y una lectura numerada. La limpieza borró los seis binarios, conservó la carpeta y dejó intacto `script.py` de 773 bytes.
+- En QEMU se ejecutaron los motores de ARMv7, ARM64, x86 y x86_64 con bibliotecas de Android. La comprobación ELF cubre también RISC-V de 64 bits. Queda pendiente su ejecución en un dispositivo RISC-V.
+- El paquete de GitHub incluye las cinco ABI. Para Google Play se genera el paquete con `-PincludeRiscv=false`.
+
+## Comprobaciones registradas en la versión 2.2.2
 
 - **Pruebas unitarias:** `testDebugUnitTest` y `testReleaseUnitTest` en verde, incluyendo `WorkbenchTest` y `TerminalExecutorTest` (`python3`, `nano`/`edit` y `ScriptSyntaxPlanner`).
 - **Android Lint:** `:app:lintDebug` (0 errores, 0 `UnusedResources`) y `:app:lintVitalRelease` en verde.

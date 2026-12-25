@@ -1,10 +1,10 @@
 <div align="center">
 
-# Flash SPI Tool v2.2.2
+# Flash SPI Tool v2.2.3
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.2.2%20(Build%20132)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.2)
+[![Release](https://img.shields.io/badge/Release-v2.2.3%20(Build%20133)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.3)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
@@ -38,9 +38,9 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.2.2`
-> - **Código de Versión (`versionCode`):** `132`
-> - **Novedades** · **Modo de pruebas Flashrom corregido**: las pruebas rápidas funcionan con cualquier programador seleccionado (incluido `dummy`), sin hardware USB ni ROM cargada, y guardan sus binarios en el espacio de trabajo para que aparezcan en el selector normal; el programador `dummy` exige una ROM real cargada, trabaja sobre una copia independiente y sus archivos también se listan. Consulta las [notas de v2.2.2](./RELEASE_NOTES_v2.2.2.md).
+> - **Versión de la App:** `v2.2.3`
+> - **Código de Versión (`versionCode`):** `133`
+> - **Novedades** · [La versión 2.2.3](./RELEASE_NOTES_v2.2.3.md) añade limpieza de binarios, una papelera por archivo y un listado más compacto en la terminal.
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
 > - **Arquitectura de Procesador:** Android ARM32, ARM64, x86, x86_64 y RISC-V 64 en `main` ([guía de compilación NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 27 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -49,7 +49,7 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 ## Plan de trabajo y arquitecturas
 
-El [plan de trabajo de v2.2.2](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
+El [plan de trabajo de v2.2.3](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -70,6 +70,21 @@ Flash SPI Tool implementa una arquitectura de comunicación triple de alta fidel
 | **MiniPro / XGecu (v2.0.0)** | USB Directo (`ANDROID_USB_FD`) | `04d8:e11c`/`00de`/`00df` (TL866A/CS)<br>`a466:0a53` (TL866II+, T48, T56 vía `-k`)<br>`a466:1a86` (T76)<br>`04d8:00e0` (Bootloader TL866II+) | Motor MiniPro 0.7.4 integrado con catálogos offline `infoic.xml` y `logicic.xml` verificados por SHA-256. T56/T76 requieren `algorithm.xml` externo para operaciones de chip. |
 | **Programadores AVR (AVRDUDE 8.3)** | USB Directo (`ANDROID_USB_FD`) / Serie | `16c0:05dc` (USBasp)<br>`1781:0c9f` (USBtinyISP)<br>`03eb:2104` (AVRISP mkII)<br>Arduino ISP / STK500 | Lectura, escritura y verificación separadas de Flash y EEPROM interna (`-D`) en ATmega/ATtiny con `avrdude.conf` emparejado; fusibles bloqueados en modo estándar. |
 | **Placas Espressif (ESP Serial Flasher 2.2.0)** | USB-UART / CDC | `303a:1001`/`0002` (ESP32-S2/S3/C3/C6)<br>Puentes CH340/CP210x/FTDI | Identificación de chip/flash y escritura de segmentos alineados a 4 KiB con validación de solapamientos y límites; sin modificación de eFuses. |
+
+### Gestionar los archivos de trabajo
+
+Toca el nombre de la ROM activa o abre **Archivos del espacio de trabajo**. Entra en una carpeta, selecciona una ROM o toca la papelera de un archivo y confirma su nombre. Si borras la ROM activa, la ruta queda marcada como ausente hasta que elijas o generes otra. Los originales externos que importaste desde el teléfono se conservan.
+
+**Borrar archivos** recorre las carpetas visibles de la app. Incluye las imágenes de `dummy`, los patrones, las lecturas numeradas y formatos como `.bin`, `.rom`, `.img`, `.hex` y `.eep`. También comprueba los primeros 4 KiB de archivos sin extensión o `.dat` para detectar bytes de memoria. Revisa el total y los primeros nombres antes de confirmar. Se conservan los scripts Python, textos, carpetas, archivos ocultos, bibliotecas internas y las copias de recuperación de `vault`. La eliminación es permanente. Exporta antes las lecturas que quieras conservar.
+
+| Comando | Resultado |
+| --- | --- |
+| `ls` | Primero las carpetas con `[DIR]` y barra final. Los archivos muestran `[BIN]`, `[PY]` o `[FILE]`, nombre y tamaño. |
+| `ls -al` | Añade permisos, fecha y los archivos ocultos del usuario. |
+| `rm "mi copia.bin"` | Elimina el archivo indicado sin mostrar un diálogo. |
+| `rm -- -lectura.bin` | Permite nombres que empiezan por guion. |
+
+La protección de los scripts frente a la limpieza general permite borrarlos individualmente mediante la papelera o `rm`. Usa `rm -r` con cuidado. Borra una carpeta y todo su contenido, incluidos los scripts.
 
 ### Cómo programar una EEPROM I2C de la serie 24C y 24LC1025
 
@@ -93,9 +108,9 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.2.2
+### Qué programadores y motores incluye v2.2.3
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.2 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.3 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
 | **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
@@ -440,6 +455,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
 | [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
+| [**Notas de lanzamiento v2.2.3**](./RELEASE_NOTES_v2.2.3.md) | Limpieza de binarios, papelera por archivo y listado compacto de la terminal. |
 | [**Notas de lanzamiento v2.2.2**](./RELEASE_NOTES_v2.2.2.md) | Corrección del modo de pruebas Flashrom: pruebas rápidas independientes del programador, archivos visibles en el espacio de trabajo y `dummy` seleccionado operando sobre una copia de la ROM real. | Resumen bilingüe de cambios de la versión vigente. |
 
 ---

@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -46,6 +48,14 @@ public class TerminalExecutorTest {
         Context context = mock(Context.class);
         Resources resources = mock(Resources.class);
         when(context.getResources()).thenReturn(resources);
+        when(context.getString(R.string.terminal_ls_empty)).thenReturn("(empty)");
+        when(context.getString(R.string.v2_operation_locked)).thenReturn("Busy");
+        when(context.getString(eq(R.string.workspace_deleted), anyString()))
+                .thenAnswer(call -> "Deleted: " + call.getArgument(1));
+        when(context.getString(eq(R.string.terminal_rm_recursive), anyString()))
+                .thenAnswer(call -> "Deleted recursively: " + call.getArgument(1));
+        when(context.getString(eq(R.string.terminal_rm_protected), anyString()))
+                .thenAnswer(call -> "Protected path: " + call.getArgument(1));
         when(resources.openRawResource(R.raw.terminal_help)).thenAnswer(call -> {
             Locale locale = Locale.getDefault();
             String qualifier = "es".equals(locale.getLanguage()) ? "-es" :
@@ -219,6 +229,52 @@ public class TerminalExecutorTest {
         String append = run("echo more >> note.txt");
         assertTrue(append.contains("Appended to note.txt"));
         assertTrue(run("cat note.txt").endsWith("hello\nworld\nmore\n"));
+    }
+
+    @Test
+    public void lsListsDirectoriesFirstThenTypesAndOptionalDetails() throws Exception {
+        run("mkdir zeta");
+        run("touch a.bin script.py read_test-1.bin notes.txt");
+        String output = run("ls");
+        assertTrue(output.startsWith("[DIR]  zeta/\n"));
+        assertTrue(output.contains("[BIN]  a.bin  0 B"));
+        assertTrue(output.contains("[PY]   script.py  0 B"));
+        assertTrue(output.contains("[FILE] notes.txt  0 B"));
+        assertFalse(output.contains("rw-"));
+        assertTrue(run("ls -al").matches("(?s).*\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}  a.bin.*"));
+    }
+
+    @Test
+    public void rmSupportsQuotesExplicitScriptsAndDashNamesButProtectsTheVault() throws Exception {
+        writeFile(new File(root, "read test.bin"), "x");
+        writeFile(new File(root, "-first.bin"), "x");
+        writeFile(new File(root, "script.py"), "x");
+        assertTrue(run("rm \"read test.bin\" -- -first.bin").contains("Deleted: -first.bin"));
+        assertFalse(new File(root, "read test.bin").exists());
+        assertFalse(new File(root, "-first.bin").exists());
+        assertTrue(new File(root, "script.py").exists());
+        assertTrue(run("rm script.py").contains("Deleted: script.py"));
+        assertEquals("", run("rm -f missing.bin"));
+        File vault = new File(root, "vault");
+        assertTrue(vault.mkdir());
+        File copy = new File(vault, "backup.bin");
+        writeFile(copy, "protected");
+        assertTrue(run("rm -rf vault").contains("Protected path"));
+        assertTrue(run("rm vault/backup.bin").contains("Protected path"));
+        assertTrue(copy.isFile());
+    }
+
+    @Test
+    public void rmRejectsSymlinksToExistingFilesAndBusyOperations() throws Exception {
+        File bin = new File(root, "active.bin");
+        writeFile(bin, "unchanged");
+        java.nio.file.Files.createSymbolicLink(new File(root, "alias.bin").toPath(), bin.toPath());
+        assertTrue(run("rm alias.bin").contains("Protected path"));
+        assertTrue(bin.isFile());
+        callback.canRemove = false;
+        assertTrue(run("rm active.bin").contains("Busy"));
+        assertTrue(bin.isFile());
+        assertEquals(1, callback.lastExitCode);
     }
 
     @Test
@@ -500,6 +556,8 @@ public class TerminalExecutorTest {
     }
 
     private static class RecordingCallback implements TerminalExecutor.Callback {
+        boolean canRemove = true;
+        @Override public boolean canRemoveFiles() { return canRemove; }
         final StringBuilder out = new StringBuilder();
         final List<String[]> flashromCalls = new ArrayList<>();
         final List<File> flashromWorkingDirs = new ArrayList<>();

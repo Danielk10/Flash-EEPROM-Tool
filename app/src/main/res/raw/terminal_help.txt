@@ -4,14 +4,16 @@
 
 FILE COMMANDS (sandbox ~ = app workspace):
   pwd                          Print current directory
-  ls [-a] [path...]            List files and directories
+  ls [-al]                     List folders first (/), then files. -l shows dates and permissions.
   cd [path]                    Change directory (~ for home)
   cat <file...>                Display text file contents
   touch <file...>              Create empty file or update timestamp
   mkdir [-p] <dir...>          Create directory(ies)
   cp [-r] <src...> <dst>       Copy file(s) or directory(ies)
   mv <src...> <dst>            Move or rename
-  rm / del [-r|-rf] <path...> Remove file(s) or directory(ies)
+  rm / del [-rf] [--]          Delete files. Use quotes for spaces. -r deletes a folder and its contents.
+  rm "my dump.bin"
+  rm -- -backup.bin
   echo <text> [> file]         Print text or write to file (>> append)
   nano / edit [file]           Open built-in mini script editor (load/save/run)
   clear / cls                  Clear terminal screen

@@ -198,8 +198,6 @@
     <string name="str_log_file_saved_bios">Archivo guardado como \'bios.bin\' — listo para Flashear o Verificar.</string>
     <string name="str_log_file_also_avail">También disponible como \'%1$s\' para comandos manuales.</string>
     <string name="str_log_err_copy_storage">Error copiando ROM desde almacenamiento: %1$s</string>
-    <string name="str_log_temp_deleted">Datos temporales eliminados (%1$s).</string>
-    <string name="str_log_no_temp_files">No se encontraron archivos temporales para eliminar.</string>
     <string name="str_log_err_no_prog_selected">Error: No se ha seleccionado un programador. Por favor, configúralo en los ajustes.</string>
     <string name="str_log_err_no_usb_connected">Error: No hay dispositivo USB conectado. Conecta tu programador primero.</string>
     <string name="str_log_warn_pty_not_ready">[WARN] PtyBridge no está listo. Se intentará ejecutar flashrom sin sincronización previa.</string>
@@ -600,4 +598,25 @@
     <string name="python_err_runtime">No se pudo preparar el entorno Python 3 integrado.</string>
     <string name="python_interactive_hint">El REPL interactivo de Python no está disponible (stdin es /dev/null). Ejecuta un script (python3 script.py), código en línea (python3 -c \"…\") o edita con nano script.py.</string>
     <string name="python_operation_title">Python 3 · %1$s</string>
+    <string name="workspace_delete">Eliminar</string>
+    <string name="workspace_delete_named">Eliminar %1$s</string>
+    <string name="workspace_delete_confirm">¿Eliminar «%1$s» del espacio de trabajo? Esta acción no se puede deshacer.</string>
+    <string name="workspace_clear_confirm">¿Eliminar los binarios encontrados en el espacio de trabajo y sus subcarpetas (%1$d)? Se conservarán los scripts Python, las carpetas y las copias de recuperación. Esta acción no se puede deshacer.\n</string>
+    <string name="workspace_no_binaries">No hay archivos binarios para eliminar.</string>
+    <string name="workspace_deleted_count">Binarios eliminados: %1$d de %2$d.</string>
+    <string name="workspace_deleted">Se eliminó %1$s.</string>
+    <string name="workspace_delete_failed">No se pudo eliminar %1$s.</string>
+    <string name="workspace_scan_error">No se pudieron revisar todas las carpetas. No se eliminó ningún archivo.</string>
+    <string name="workspace_deleting">Eliminando binarios…</string>
+    <string name="workspace_folder">Carpeta</string>
+    <string name="workspace_up">Subir una carpeta</string>
+    <string name="workspace_empty">Esta carpeta está vacía</string>
+    <string name="terminal_ls_empty">(vacío)</string>
+    <string name="terminal_ls_missing">ls: no se puede acceder a %1$s. No existe el archivo o la carpeta</string>
+    <string name="terminal_rm_usage">Uso: rm [-rf] &lt;ruta&gt; [ruta…]</string>
+    <string name="terminal_rm_escape">Ruta fuera del espacio de trabajo: %1$s</string>
+    <string name="terminal_rm_missing">Archivo no encontrado: %1$s</string>
+    <string name="terminal_rm_protected">Ruta protegida: %1$s</string>
+    <string name="terminal_rm_folder">Es una carpeta (usa rm -r): %1$s</string>
+    <string name="terminal_rm_recursive">Carpeta y contenido eliminados: %1$s</string>
 </resources>

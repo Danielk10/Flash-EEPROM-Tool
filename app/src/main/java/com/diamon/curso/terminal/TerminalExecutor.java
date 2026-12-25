@@ -63,6 +63,7 @@ public class TerminalExecutor {
         void onFlashromCommand(String[] tokens, File workingDir);
         default void onEditorCommand(String editorCmd, String fileArg, File workingDir) {}
         void onCommandFinished(int exitCode);
+        default boolean canRemoveFiles() { return true; }
         default void onShellCommandStarted() {}
         default void onShellCommandFinished() {}
     }
@@ -154,6 +155,8 @@ public class TerminalExecutor {
             postFinished(exitCode);
         });
     }
+
+    public boolean isShellRunning() { return currentShellProcess != null; }
 
     /**
      * Detiene el comando de shell en ejecución (si lo hay) para que una
@@ -496,10 +499,12 @@ public class TerminalExecutor {
 
     private int listFiles(String[] tokens) {
         boolean showHidden = false;
+        boolean detailed = false;
         List<String> targets = new ArrayList<>();
         for (int i = 1; i < tokens.length; i++) {
             String token = tokens[i];
             if (token.startsWith("-") && token.length() > 1) {
+                if (token.contains("l")) detailed = true;
                 if (token.contains("a")) {
                     showHidden = true;
                 }
@@ -518,8 +523,7 @@ public class TerminalExecutor {
             String targetName = targets.get(t);
             File dir = resolveFile(targetName);
             if (dir == null || isSystemPath(dir) || !dir.exists() || !dir.isDirectory()) {
-                out.append("ls: cannot access '").append(targetName)
-                        .append("': No such file or directory\n");
+                out.append(context.getString(R.string.terminal_ls_missing, targetName)).append('\n');
                 exitCode = 1;
                 continue;
             }
@@ -528,36 +532,33 @@ public class TerminalExecutor {
             }
             File[] files = dir.listFiles();
             if (files == null) {
-                out.append("(empty)\n");
+                out.append(context.getString(R.string.terminal_ls_empty)).append('\n');
                 continue;
             }
-            Arrays.sort(files, (a, b) -> {
-                if (a.isDirectory() && !b.isDirectory()) return -1;
-                if (!a.isDirectory() && b.isDirectory()) return 1;
-                return a.getName().compareToIgnoreCase(b.getName());
-            });
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+            Arrays.sort(files, WorkspaceFiles.ORDER);
+            SimpleDateFormat date = detailed ? new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US) : null;
             boolean any = false;
-            StringBuilder listing = new StringBuilder();
-            for (File f : files) {
-                if (shouldHideFromListing(dir, f, showHidden)) {
-                    continue;
-                }
+            for (File file : files) {
+                if (!WorkspaceFiles.isWorkspaceEntry(rootDir, file) || (!showHidden && file.isHidden())) continue;
                 any = true;
-                String perms = (f.isDirectory() ? "d" : "-")
-                        + (f.canRead() ? "r" : "-")
-                        + (f.canWrite() ? "w" : "-")
-                        + (f.canExecute() ? "x" : "-");
-                String size = f.isDirectory() ? "<DIR>" : formatFileSize(f.length());
-                String date = sdf.format(new Date(f.lastModified()));
-                listing.append(String.format(Locale.US, "%s %8s  %s  %s\n",
-                        perms, size, date, f.getName()));
+                boolean directory = file.isDirectory();
+                String name = file.getName();
+                String lower = name.toLowerCase(Locale.ROOT);
+                String type = directory ? "DIR" : lower.endsWith(".py") || lower.endsWith(".pyw") ? "PY"
+                        : WorkspaceFiles.hasImageExtension(name) ? "BIN" : "FILE";
+                String label = "[" + type + "]";
+                out.append(String.format(Locale.ROOT, "%-6s ", label));
+                if (detailed) {
+                    out.append(file.canRead() ? 'r' : '-').append(file.canWrite() ? 'w' : '-')
+                            .append(file.canExecute() ? 'x' : '-').append("  ")
+                            .append(date.format(new Date(file.lastModified()))).append("  ");
+                }
+                out.append(name.replace("\n", "\\n").replace("\r", "\\r"));
+                if (directory) out.append('/');
+                else out.append("  ").append(formatFileSize(file.length()));
+                out.append('\n');
             }
-            if (!any) {
-                out.append("(empty)\n");
-            } else {
-                out.append(listing);
-            }
+            if (!any) out.append(context.getString(R.string.terminal_ls_empty)).append('\n');
             if (multiple && t + 1 < targets.size()) {
                 out.append("\n");
             }
@@ -691,15 +692,22 @@ public class TerminalExecutor {
     }
 
     private int removePaths(String[] tokens) {
-        if (tokens.length < 2) {
-            postOutput("Usage: rm [-r|-rf] <path> [path...]\n");
+        if (!callback.canRemoveFiles()) {
+            postOutput(context.getString(R.string.v2_operation_locked) + "\n");
             return 1;
         }
-        boolean recursive = false;
+        boolean recursive = false, force = false, options = true;
         List<String> targets = new ArrayList<>();
         for (int i = 1; i < tokens.length; i++) {
             String tok = tokens[i];
-            if (tok.startsWith("-") && tok.length() > 1) {
+            if (options && "--".equals(tok)) {
+                options = false;
+            } else if (options && tok.startsWith("-") && tok.length() > 1) {
+                if (!tok.matches("-[rRf]+")) {
+                    postOutput(context.getString(R.string.terminal_rm_usage) + "\n");
+                    return 1;
+                }
+                if (tok.contains("f")) force = true;
                 if (tok.contains("r") || tok.contains("R")) {
                     recursive = true;
                 }
@@ -708,7 +716,7 @@ public class TerminalExecutor {
             }
         }
         if (targets.isEmpty()) {
-            postOutput("Usage: rm [-r|-rf] <path> [path...]\n");
+            postOutput(context.getString(R.string.terminal_rm_usage) + "\n");
             return 1;
         }
         StringBuilder out = new StringBuilder();
@@ -716,32 +724,36 @@ public class TerminalExecutor {
         for (String name : targets) {
             File f = resolveFile(name);
             if (f == null) {
-                out.append("Error: Path escapes workspace: ").append(name).append("\n");
+                out.append(context.getString(R.string.terminal_rm_escape, name)).append('\n');
                 exitCode = 1;
                 continue;
             }
             if (!f.exists()) {
-                out.append("Error: Not found: ").append(name).append("\n");
+                if (force) continue;
+                out.append(context.getString(R.string.terminal_rm_missing, name)).append('\n');
                 exitCode = 1;
                 continue;
             }
-            if (isProtected(f)) {
-                out.append("Error: Protected path: ").append(name).append("\n");
+            File original = WorkspaceFiles.resolve(rootDir, currentDir, name);
+            if (original == null || !new File(original.toURI().normalize()).equals(f)
+                    || isProtected(f) || f.equals(currentDir)
+                    || currentDir.getPath().startsWith(f.getPath() + File.separator)) {
+                out.append(context.getString(R.string.terminal_rm_protected, name)).append('\n');
                 exitCode = 1;
                 continue;
             }
             if (f.isDirectory() && !recursive) {
-                out.append("Error: Is a directory (use rm -rf): ").append(name).append("\n");
+                out.append(context.getString(R.string.terminal_rm_folder, name)).append('\n');
                 exitCode = 1;
                 continue;
             }
             boolean wasDirectory = f.isDirectory();
-            boolean ok = recursive ? deleteRecursively(f) : f.delete();
+            boolean ok = wasDirectory ? deleteRecursively(f) : WorkspaceFiles.deleteFile(rootDir, f);
             if (ok) {
-                out.append(wasDirectory ? "Deleted recursively: " : "Deleted: ")
-                        .append(name).append("\n");
+                int message = wasDirectory ? R.string.terminal_rm_recursive : R.string.workspace_deleted;
+                out.append(context.getString(message, name)).append('\n');
             } else {
-                out.append("Error deleting: ").append(name).append("\n");
+                out.append(context.getString(R.string.workspace_delete_failed, name)).append('\n');
                 exitCode = 1;
             }
         }
@@ -1051,11 +1063,12 @@ public class TerminalExecutor {
         if (file == null || !file.exists()) {
             return true;
         }
+        if (!WorkspaceFiles.isWorkspaceEntry(rootDir, file)) return false;
         if (file.isDirectory()) {
             File[] children = file.listFiles();
             if (children != null) {
                 for (File child : children) {
-                    deleteRecursively(child);
+                    if (!deleteRecursively(child)) return false;
                 }
             }
         }
@@ -1123,18 +1136,6 @@ public class TerminalExecutor {
     /** Las rutas internas de la app/runtime no se pueden modificar ni listar. */
     private boolean isSystemPath(File file) {
         return WorkspaceFiles.isSystemPath(rootDir, file);
-    }
-
-    private boolean shouldHideFromListing(File dir, File f, boolean showHidden) {
-        // Las carpetas/archivos internos del sistema nunca se listan, ni con -a.
-        if (WorkspaceFiles.isSystemEntry(rootDir, f)) {
-            return true;
-        }
-        String name = f.getName();
-        if (name.startsWith(".") && !showHidden) {
-            return true;
-        }
-        return false;
     }
 
     private static File canonical(File file) {

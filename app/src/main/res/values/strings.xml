@@ -199,8 +199,6 @@
     <string name="str_log_file_saved_bios">File saved as \'bios.bin\' — ready to Flash or Verify.</string>
     <string name="str_log_file_also_avail">Also available as \'%1$s\' for manual commands.</string>
     <string name="str_log_err_copy_storage">Error copying ROM from storage: %1$s</string>
-    <string name="str_log_temp_deleted">Temporary data deleted (%1$s).</string>
-    <string name="str_log_no_temp_files">No temporary files found to delete.</string>
     <string name="str_log_err_no_prog_selected">Error: No programmer selected. Please configure it in settings.</string>
     <string name="str_log_err_no_usb_connected">Error: No USB device connected. Connect your programmer first.</string>
     <string name="str_log_warn_pty_not_ready">[WARN] PtyBridge is not ready. Attempting to execute flashrom without prior synchronization.</string>
@@ -606,4 +604,25 @@
     <string name="python_err_runtime">Could not prepare the embedded Python 3 runtime.</string>
     <string name="python_interactive_hint">Interactive Python REPL is unavailable (stdin is /dev/null). Run a script (python3 script.py), inline code (python3 -c \"…\"), or edit with nano script.py.</string>
     <string name="python_operation_title">Python 3 · %1$s</string>
+    <string name="workspace_delete">Delete</string>
+    <string name="workspace_delete_named">Delete %1$s</string>
+    <string name="workspace_delete_confirm">Delete “%1$s” from the workspace? This cannot be undone.</string>
+    <string name="workspace_clear_confirm">Delete the binary files found in the workspace and its subfolders (%1$d)? Python scripts, folders and recovery copies will be kept. This cannot be undone.\n</string>
+    <string name="workspace_no_binaries">No binary files to delete.</string>
+    <string name="workspace_deleted_count">Binary files deleted: %1$d of %2$d.</string>
+    <string name="workspace_deleted">Deleted: %1$s</string>
+    <string name="workspace_delete_failed">Could not delete %1$s.</string>
+    <string name="workspace_scan_error">Could not scan all folders. No files were deleted.</string>
+    <string name="workspace_deleting">Deleting binary files…</string>
+    <string name="workspace_folder">Folder</string>
+    <string name="workspace_up">Parent folder</string>
+    <string name="workspace_empty">No files in this folder</string>
+    <string name="terminal_ls_empty">(empty)</string>
+    <string name="terminal_ls_missing">ls: cannot access %1$s. No such file or directory</string>
+    <string name="terminal_rm_usage">Usage: rm [-rf] &lt;path&gt; [path…]</string>
+    <string name="terminal_rm_escape">Path outside the workspace: %1$s</string>
+    <string name="terminal_rm_missing">File not found: %1$s</string>
+    <string name="terminal_rm_protected">Protected path: %1$s</string>
+    <string name="terminal_rm_folder">Directory (use rm -r): %1$s</string>
+    <string name="terminal_rm_recursive">Deleted recursively: %1$s</string>
 </resources>

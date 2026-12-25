@@ -47,6 +47,7 @@ import com.diamon.curso.ui.workbench.OperationStatus;
 import com.diamon.curso.ui.workbench.RegionPicker;
 import com.diamon.curso.utils.AssetHelper;
 import com.diamon.curso.utils.WorkspaceFiles;
+import com.diamon.curso.ui.workbench.WorkspaceBrowser;
 
 import android.graphics.Typeface;
 
@@ -190,6 +191,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnSelectRom;
     private Button btnConnect, btnProbe, btnVerify, btnRead, btnWrite, btnImport, btnExport;
     private Button btnQuickClear, btnEraseChip;
+    private WorkspaceBrowser workspace;
     private ImageButton btnAbort, btnSend, btnHistoryPrev, btnHistoryNext;
     private ImageButton btnArrowLeft, btnArrowRight, btnTab, btnDelete, btnPaste, btnCopyLog, btnTerminalClear;
     private ImageButton btnToggleControls;
@@ -539,6 +541,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void restoreWorkspace() {
+        workspace = new WorkspaceBrowser(this, executor, this::canRemoveWorkspaceFiles, this::log,
+                this::refreshWorkspace, name -> setActiveFile(name, true),
+                this::showReadToFileDialog, () -> btnImport.performClick());
         selectedChip = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SELECTED_CHIP, "");
         updateChipSelectorUI();
 
@@ -556,10 +561,10 @@ public class MainActivity extends AppCompatActivity {
             btnClearChip.setOnClickListener(v -> clearSelectedChip());
         }
         if (btnSelectRom != null) {
-            btnSelectRom.setOnClickListener(v -> showWorkspaceFilesDialog(getFilesDir()));
+            btnSelectRom.setOnClickListener(v -> workspace.show());
         }
         if (tvActiveFile != null) {
-            tvActiveFile.setOnClickListener(v -> showWorkspaceFilesDialog(getFilesDir()));
+            tvActiveFile.setOnClickListener(v -> workspace.show());
         }
 
         // Restaurar estado de ROM persistida (no borrar archivos al recrear Activity por rotación/config change)
@@ -1138,7 +1143,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        btnQuickClear.setOnClickListener(v -> clearTransientRomState(true));
+        btnQuickClear.setOnClickListener(v -> workspace.confirmClear());
 
         btnEraseChip.setOnClickListener(v -> {
             String devLabel = currentDeviceDisplayName();
@@ -1242,8 +1247,6 @@ public class MainActivity extends AppCompatActivity {
         if (uris == null || uris.isEmpty()) {
             return;
         }
-        clearTransientRomState(false);
-        updateActiveFileUI();
         final int total = uris.size();
         if (total > 1) {
             log(getString(R.string.str_log_import_multiple, total));
@@ -1460,48 +1463,28 @@ public class MainActivity extends AppCompatActivity {
         return com.diamon.curso.utils.IntelHexParser.parse(source);
     }
 
-    private void clearTransientRomState(boolean notifyUser) {
-        String[] transientFiles = { "bios.bin", "read_test.bin", "bios_test.bin" };
-        List<String> deletedFiles = new ArrayList<>();
-        boolean anyDeleted = false;
+    private boolean canRemoveWorkspaceFiles() {
+        return !loadingDummy && !OperationCoordinator.getInstance().isBusy()
+                && (flashromExecutor == null || !flashromExecutor.isRunning())
+                && (terminalExecutor == null || !terminalExecutor.isShellRunning());
+    }
 
-        for (String fileName : transientFiles) {
-            try {
-                File f = new File(getFilesDir(), fileName);
-                if (f.exists()) {
-                    if (f.delete()) {
-                        deletedFiles.add(fileName);
-                        anyDeleted = true;
-                    } else {
-                        Log.w(TAG, "No se pudo eliminar archivo temporal: " + fileName);
-                    }
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Error eliminando archivo temporal " + fileName, e);
+    private void refreshWorkspace() {
+        File active = resolveWorkspaceFile(lastReadFile);
+        if (active == null || !active.isFile()) {
+            // Mantén la ruta ausente para no seleccionar otra ROM sin permiso.
+            if (hasReadData || hasUnexportedRead) {
+                hasReadData = false;
+                hasUnexportedRead = false;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .remove(KEY_BIOS_SOURCE)
+                        .putBoolean(KEY_HAS_UNEXPORTED_READ, false)
+                        .apply();
             }
+            dummyNeedsImage = true;
         }
-
-        hasReadData = false;
-        hasUnexportedRead = false;
-        lastReadFile = "bios.bin";
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .remove(KEY_BIOS_SOURCE)
-                .remove(KEY_LAST_READ_FILE)
-                .putBoolean(KEY_HAS_UNEXPORTED_READ, false)
-                .apply();
-
-        if (notifyUser) {
-            if (anyDeleted) {
-                log(getString(R.string.str_log_temp_deleted, android.text.TextUtils.join(", ", deletedFiles)));
-            } else {
-                log(getString(R.string.str_log_no_temp_files));
-            }
-        }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            updateActiveFileUI();
-        } else {
-            runOnUiThread(this::updateActiveFileUI);
-        }
+        updateActiveFileUI();
+        if (isDummyProgrammer()) updateChipSelectorUI();
     }
 
     private void ensureProgrammerThenRun(Runnable action) {
@@ -1785,9 +1768,6 @@ public class MainActivity extends AppCompatActivity {
         }
         args = NativeCommand.expandPaths(getFilesDir(), originalArgs);
         if (quickTest) args = applyVerifyWritePreference(args);
-        if (hasReadToBiosArg(args)) {
-            clearTransientRomState(false);
-        }
 
         // ── Programadores seriales: si el comando usa "-p serprog/buspirate_spi/spidriver"
         // activar puente PTY↔USB ──
@@ -1877,20 +1857,6 @@ public class MainActivity extends AppCompatActivity {
         return getString(R.string.flashrom_notification_running);
     }
 
-    private boolean hasReadToBiosArg(String[] args) {
-        if (args == null) {
-            return false;
-        }
-        String biosAbsolute = new File(getFilesDir(), "bios.bin").getAbsolutePath();
-        for (int i = 0; i + 1 < args.length; i++) {
-            if (("-r".equals(args[i]) || "--read".equals(args[i]))
-                    && ("bios.bin".equals(args[i + 1]) || biosAbsolute.equals(args[i + 1]))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private void executeFlashromTask(String... args) {
         executeFlashromTaskInDir(getFilesDir(), args);
     }
@@ -1922,9 +1888,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         args = NativeCommand.expandPaths(getFilesDir(), args);
-        if (hasReadToBiosArg(args)) {
-            clearTransientRomState(false);
-        }
 
         String[] effectiveArgs = Arrays.copyOf(args, args.length);
         if (!FlashromExecutor.hasChipArgument(effectiveArgs)
@@ -2190,8 +2153,13 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public boolean canRemoveFiles() {
+                return canRemoveWorkspaceFiles();
+            }
+
+            @Override
             public void onCommandFinished(int exitCode) {
-                updateActiveFileUI();
+                refreshWorkspace();
             }
 
             @Override
@@ -2909,76 +2877,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void showWorkspaceFilesDialog(File dir) {
-        File filesDir = getFilesDir();
-        if (dir == null || !dir.exists() || !dir.isDirectory()) {
-            dir = filesDir;
-        }
-        boolean atWorkspaceRoot = dir.equals(filesDir);
-        try {
-            if (dir.getCanonicalPath().equals(filesDir.getCanonicalPath())) {
-                atWorkspaceRoot = true;
-            } else if (!dir.getCanonicalPath().startsWith(filesDir.getCanonicalPath() + File.separator)) {
-                dir = filesDir;
-                atWorkspaceRoot = true;
-            }
-        } catch (Exception e) {
-            dir = filesDir;
-            atWorkspaceRoot = true;
-        }
-        File[] raw = dir.listFiles();
-        List<File> entries = new ArrayList<>();
-        if (!atWorkspaceRoot && dir.getParentFile() != null) {
-            entries.add(dir.getParentFile()); // ".." al inicio
-        }
-        int parentCount = entries.size();
-        if (raw != null) {
-            Arrays.sort(raw, (a, b) -> {
-                if (a.isDirectory() && !b.isDirectory()) return -1;
-                if (!a.isDirectory() && b.isDirectory()) return 1;
-                return a.getName().compareToIgnoreCase(b.getName());
-            });
-            for (File f : raw) {
-                if (WorkspaceFiles.isHiddenOrSystem(filesDir, f)) continue;
-                entries.add(f);
-            }
-        }
-        String[] labels = new String[entries.size()];
-        for (int i = 0; i < entries.size(); i++) {
-            File f = entries.get(i);
-            if (i < parentCount) {
-                labels[i] = "..";
-            } else if (f.isDirectory()) {
-                labels[i] = "[DIR] " + f.getName();
-            } else {
-                labels[i] = f.getName() + "  (" + TerminalExecutor.formatFileSize(f.length()) + ")";
-            }
-        }
-        if (labels.length == 0) {
-            labels = new String[] { "(empty)" };
-        }
-        final File[] finalEntries = entries.toArray(new File[0]);
-        String displayDir = terminalExecutor != null ? terminalExecutor.getDisplayPath(dir) : dir.getName();
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(getString(R.string.str_workspace_files_title) + "  " + displayDir)
-                .setItems(labels, (dialog, which) -> {
-                    if (which >= finalEntries.length) return;
-                    File selected = finalEntries[which];
-                    if (selected.isDirectory()) {
-                        showWorkspaceFilesDialog(selected);
-                    } else {
-                        String rel = toWorkspaceRelative(selected);
-                        if (rel != null) {
-                            setActiveFile(rel, true);
-                        }
-                    }
-                })
-                .setPositiveButton(R.string.str_btn_read_to_file, (d, w) -> showReadToFileDialog())
-                .setNeutralButton(R.string.str_import_files, (d, w) -> btnImport.performClick())
-                .setNegativeButton(R.string.str_close, null)
-                .show();
-    }
-
     private void showReadToFileDialog() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -3165,7 +3063,7 @@ public class MainActivity extends AppCompatActivity {
             ProAccessDialog.show(this, mostrarPublicidad, billingManager, proPassManager, this::actualizarEstadoProUI);
             return true;
         } else if (id == R.id.action_workspace_files) {
-            showWorkspaceFilesDialog(getFilesDir());
+            workspace.show();
             return true;
         } else if (id == R.id.action_multi_file) {
             String programmer = selectedProgrammer;
@@ -3668,7 +3566,7 @@ public class MainActivity extends AppCompatActivity {
         }
         MemoryFamily family = selectedFamily;
         if (!isUnifiedNonFlashromMode() && isDummyProgrammer()) {
-            showWorkspaceFilesDialog(getFilesDir());
+            workspace.show();
         } else if (!isUnifiedNonFlashromMode() || family == MemoryFamily.AVR_MCU) {
             boolean avr = family == MemoryFamily.AVR_MCU;
             CatalogPicker.nativeChips(this, executor, avr, lastDetectedChips,

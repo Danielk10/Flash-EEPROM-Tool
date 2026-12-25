@@ -4,14 +4,16 @@
 
 COMANDOS DE ARCHIVOS (sandbox ~ = espacio de trabajo):
   pwd                          Mostrar directorio actual
-  ls [-a] [ruta...]            Listar archivos y directorios
+  ls [-al]                     Carpetas primero (/), luego archivos. -l muestra fechas y permisos.
   cd [ruta]                    Cambiar de directorio (~ para inicio)
   cat <archivo...>             Mostrar contenido de archivos de texto
   touch <archivo...>           Crear archivo vacío o actualizar fecha
   mkdir [-p] <dir...>          Crear directorio(s)
   cp [-r] <origen...> <dest>   Copiar archivo(s) o directorio(s)
   mv <origen...> <dest>        Mover o renombrar
-  rm / del [-r|-rf] <ruta...> Eliminar archivo(s) o directorio(s)
+  rm / del [-rf] [--]          Borrar archivos. Usa comillas para espacios. -r elimina una carpeta y su contenido.
+  rm "my dump.bin"
+  rm -- -backup.bin
   echo <texto> [> archivo]     Imprimir o escribir texto (>> para añadir)
   nano / edit [archivo]        Abrir mini editor de scripts en la terminal
   clear / cls                  Limpiar la pantalla
