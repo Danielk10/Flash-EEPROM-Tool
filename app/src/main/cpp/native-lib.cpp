@@ -338,7 +338,8 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
         jint usbFd,
         jstring jLdLibraryPath,
         jstring jLanguageTag,
-        jstring jWorkingDir) {
+        jstring jWorkingDir,
+        jobjectArray jExtraEnv) {
 
     if (jExecutable == nullptr || jArgs == nullptr || jLdLibraryPath == nullptr || jLanguageTag == nullptr || jWorkingDir == nullptr) {
         return nullptr;
@@ -379,6 +380,23 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
         }
     }
     argv.push_back(nullptr);
+
+    std::vector<std::string> extraEnvPairs;
+    if (jExtraEnv != nullptr) {
+        int envCount = env->GetArrayLength(jExtraEnv);
+        extraEnvPairs.reserve(static_cast<size_t>(envCount));
+        for (int i = 0; i < envCount; i++) {
+            jstring pairStr = (jstring) env->GetObjectArrayElement(jExtraEnv, i);
+            if (pairStr != nullptr) {
+                const char *pair = env->GetStringUTFChars(pairStr, nullptr);
+                if (pair != nullptr) {
+                    extraEnvPairs.emplace_back(pair);
+                    env->ReleaseStringUTFChars(pairStr, pair);
+                }
+                env->DeleteLocalRef(pairStr);
+            }
+        }
+    }
 
     auto releaseAllStrings = [&]() {
         env->ReleaseStringUTFChars(jExecutable, execPath);
@@ -441,6 +459,14 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
         }
         setenv("LD_LIBRARY_PATH", ldLibPath, 1);
         setenv("EEPROM_LANG", languageTag, 1);
+        for (const auto &pair : extraEnvPairs) {
+            size_t eq = pair.find('=');
+            if (eq != std::string::npos && eq > 0) {
+                std::string key = pair.substr(0, eq);
+                std::string val = pair.substr(eq + 1);
+                setenv(key.c_str(), val.c_str(), 1);
+            }
+        }
 
         // Remover O_CLOEXEC del FD de USB por si acaso
         if (usbFd >= 0) {

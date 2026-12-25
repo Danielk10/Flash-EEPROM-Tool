@@ -16,17 +16,26 @@ for catalog in infoic logicic; do
     gzip -dc "$main/assets/minipro/$catalog.xml.gz" > "$temp/reference/minipro/$catalog.xml"
 done
 db="$temp/reference/minipro"
+py_zip="$main/assets/python/python314.zip"
+py_ftdi="$main/assets/python/site-packages/ftdi1.py"
 if [[ -n "${2:-}" ]]; then
     archive=$(realpath "$2")
     prefix=
     if [[ "$archive" == *.aab ]]; then prefix=base/; fi
-    unzip -q "$archive" "${prefix}lib/*" "${prefix}assets/minipro/*.xml" "${prefix}assets/avrdude/avrdude.conf" -d "$temp"
+    unzip -q "$archive" "${prefix}lib/*" "${prefix}assets/minipro/*.xml" \
+        "${prefix}assets/avrdude/avrdude.conf" \
+        "${prefix}assets/python/python314.zip" \
+        "${prefix}assets/python/site-packages/ftdi1.py" -d "$temp"
     packaged="$temp/$prefix"
     for file in infoic.xml logicic.xml; do
         cmp "$db/$file" "${packaged}assets/minipro/$file"
     done
     db="${packaged}assets/minipro"
     cmp "$main/assets/avrdude/avrdude.conf" "${packaged}assets/avrdude/avrdude.conf"
+    cmp "$py_zip" "${packaged}assets/python/python314.zip"
+    cmp "$py_ftdi" "${packaged}assets/python/site-packages/ftdi1.py"
+    py_zip="${packaged}assets/python/python314.zip"
+    py_ftdi="${packaged}assets/python/site-packages/ftdi1.py"
 fi
 unset ANDROID_USB_FD
 for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
@@ -47,18 +56,30 @@ for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
         libs="${packaged}lib/$abi"
         # unzip restaura 0644. QEMU exige el permiso que Android asigna al instalar las bibliotecas.
         chmod u+x "$libs"/lib*.so
-        for engine in flashrom_bin minipro_bin avrdude_bin espflasher_bin memtool ch341eeprom ch347eeprom ft232heeprom usb_1_0 ftdi1_2; do
+        for engine in flashrom_bin minipro_bin avrdude_bin espflasher_bin memtool ch341eeprom ch347eeprom ft232heeprom ftdi_eeprom python3_bin python3_14 pyftdi1 ftdipp1_3 usb_1_0 ftdi1_2; do
             cmp "$main/jniLibs/$abi/lib$engine.so" "$libs/lib$engine.so"
         done
     fi
     # Los mismos SONAME que publica AssetHelper en files/usr/lib.
-    for link in usb_1_0.so:usb-1.0.so ftdi1_2.so:ftdi1.so.2 flashrom_1.so:flashrom.so.1 pci_3.so:pci.so.3; do
-        ln -s "$libs/lib${link%:*}" "lib${link#*:}"
+    for link in usb_1_0.so:usb-1.0.so ftdi1_2.so:ftdi1.so.2 ftdipp1_3.so:ftdipp1.so.3 flashrom_1.so:flashrom.so.1 pci_3.so:pci.so.3 python3_14.so:python3_14.so python3_14.so:python3.14.so; do
+        ln -sf "$libs/lib${link%:*}" "lib${link#*:}"
     done
+    mkdir -p "$work/pyhome/lib/python3.14/lib-dynload" "$work/pyhome/lib/python3.14/site-packages"
+    ln -sf "$py_zip" "$work/pyhome/lib/python314.zip"
+    ln -sf "$libs/libpyftdi1.so" "$work/pyhome/lib/python3.14/site-packages/_ftdi1.so"
+    ln -sf "$py_ftdi" "$work/pyhome/lib/python3.14/site-packages/ftdi1.py"
     run_engine() {
         local engine=$1
         shift
-        timeout 90 "qemu-$arch" -L "$root" -E "LD_LIBRARY_PATH=$libs:$work:$root/system/lib$suffix" \
+        timeout 90 "qemu-$arch" -L "$root" \
+            -E "LD_LIBRARY_PATH=$libs:$work:$root/system/lib$suffix" \
+            -E "ANDROID_ROOT=/system" \
+            -E "ANDROID_DATA=/data" \
+            -E "TZ=UTC" \
+            -E "PYTHONHOME=$work/pyhome" \
+            -E "PYTHONPATH=$work/pyhome/lib/python314.zip:$work/pyhome/lib/python3.14/site-packages:." \
+            -E "PYTHONDONTWRITEBYTECODE=1" \
+            -E "PYTHONUTF8=1" \
             "$libs/lib$engine.so" "$@" </dev/null
     }
     echo "== $abi =="
@@ -68,6 +89,11 @@ for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
     done
     run_engine ftdi_eeprom --help >ftdi_eeprom_help.txt 2>&1 || true
     grep -qi 'ftdi_eeprom' ftdi_eeprom_help.txt
+    run_engine python3_bin --version >py_ver.txt
+    grep -q 'Python 3\.14\.11' py_ver.txt
+    run_engine python3_bin -c "import sys, json, zlib, ctypes, ssl, hashlib, ftdi1; ver = ftdi1.get_library_version().version_str; ctx = ftdi1.new(); assert ctx is not None; ftdi1.free(ctx); ctypes.CDLL('libftdipp1.so.3'); print('PYFTDI1_OK', ver, ssl.OPENSSL_VERSION)" >py_ftdi.txt
+    grep -q 'PYFTDI1_OK 1\.6' py_ftdi.txt
+    grep -q 'OpenSSL 3\.5\.10' py_ftdi.txt
     xml=(--infoic "$db/infoic.xml" --logicic "$db/logicic.xml")
     run_engine minipro_bin "${xml[@]}" -Q >programmers.txt 2>&1
     grep -qi t48 programmers.txt

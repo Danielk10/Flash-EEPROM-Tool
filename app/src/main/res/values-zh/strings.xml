@@ -174,7 +174,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_dummy_opt_probe">识别模拟芯片</string>
     <string name="str_dummy_opt_select">选择预定义芯片</string>
     <string name="str_dummy_opt_info">支持模拟的芯片列表</string>
-    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基于原生 <b>flashrom</b> 引擎的 Android 专业工具，可通过 USB OTG 读取、校验、擦除和写入闪存，无需 root 权限。</p><h3>支持的存储器</h3><p><b>SPI 闪存（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及兼容芯片。<br/><b>其他总线：</b>flashrom 支持的 LPC、FWH 和 MTD 芯片。</p><h3>24C I2C EEPROM 支持（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 协议（SDA/SCL），可通过同一 CH341A USB 编程器使用内置的 <b>ch341eeprom</b> 工具进行读写（可在终端执行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (实验性, GitHub).</p><p><b>AndroidX DataStore</b> · SharedCounter · Android Open Source Project · Apache 2.0</p><p><b>实验性 I2C 工具</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A 快速检查</h3><p><b>编程器模式：</b>跳线接 1–2 脚（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用于 25xx SPI 闪存，配合 <b>ch341eeprom</b> 用于 24C I2C EEPROM。<br/><b>串口 TTL/UART 模式：</b>跳线接 2–3 脚（PID 0x5523），不可用于烧录闪存。<br/><b>ZIF 插座：</b>25xx SPI 芯片插入 <b>25 SPI FLASH</b> 区域，24C EEPROM 插入 <b>24Cxx</b> 区域。</p><h3>许可证与开源组件</h3><p><b>项目许可证：</b>GNU GPLv3。<br/><b>核心库：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)<br/>• <a href="https://www.openssl.org/">OpenSSL 3.5.10</a> (Apache-2.0, RPMC)<br/>• <a href="https://github.com/libconfuse/libconfuse">libconfuse 3.3</a> (ISC, ftdi_eeprom)<br/>• <a href="https://github.com/firebase/firebase-android-sdk">Firebase Crashlytics NDK</a> (Apache-2.0)</p><p><b>贡献者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬件规格与测试<br/>• <b>mingming987</b> — FT232H（FT2232）硬件测试与多芯片识别问题反馈</p><h3>更多 Google Play 应用</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基于 P018A 协议的 PIC 编程器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 编译器图形界面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和闪存编程器</p><h3>其他引擎及许可证</h3><p>请选择编程器和存储器系列。可用操作取决于设备、芯片和固件。写入前请检查备份。</p><p><a href="https://gitlab.com/DavidGriffith/minipro">MiniPro 0.7.4</a> · GPL-3.0-or-later<br/>通用编程器及 SPI 和 I²C 存储器</p><p><a href="https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/memtool">memtool</a> · GPL-3.0-or-later<br/>SPI EEPROM、Microwire、DataFlash 和 SPI NAND</p><p><a href="https://github.com/avrdudes/avrdude">AVRDUDE 8.3</a> · GPL-2.0-or-later<br/>AVR 微控制器</p><p><a href="https://github.com/espressif/esp-serial-flasher">ESP Serial Flasher 2.2.0</a> · Apache-2.0<br/>乐鑫开发板固件</p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基于原生 <b>flashrom</b> 引擎的 Android 专业工具，可通过 USB OTG 读取、校验、擦除和写入闪存，无需 root 权限。</p><h3>支持的存储器</h3><p><b>SPI 闪存（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及兼容芯片。<br/><b>其他总线：</b>flashrom 支持的 LPC、FWH 和 MTD 芯片。</p><h3>24C I2C EEPROM 支持（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 协议（SDA/SCL），可通过同一 CH341A USB 编程器使用内置的 <b>ch341eeprom</b> 工具进行读写（可在终端执行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (实验性, GitHub).</p><p><b>AndroidX DataStore</b> · SharedCounter · Android Open Source Project · Apache 2.0</p><p><b>实验性 I2C 工具</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A 快速检查</h3><p><b>编程器模式：</b>跳线接 1–2 脚（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用于 25xx SPI 闪存，配合 <b>ch341eeprom</b> 用于 24C I2C EEPROM。<br/><b>串口 TTL/UART 模式：</b>跳线接 2–3 脚（PID 0x5523），不可用于烧录闪存。<br/><b>ZIF 插座：</b>25xx SPI 芯片插入 <b>25 SPI FLASH</b> 区域，24C EEPROM 插入 <b>24Cxx</b> 区域。</p><h3>许可证与开源组件</h3><p><b>项目许可证：</b>GNU GPLv3。<br/><b>核心库：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)<br/>• <a href="https://www.openssl.org/">OpenSSL 3.5.10</a> (Apache-2.0, RPMC)<br/>• <a href="https://github.com/libconfuse/libconfuse">libconfuse 3.3</a> (ISC, ftdi_eeprom)<br/>• <a href="https://www.python.org/">Python 3.14.11</a> (PSF-2.0) 与 <a href="https://sourceware.org/libffi/">libffi 3.5.2</a> (MIT)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdipp1 与 pyftdi1 (SWIG)</a> (LGPL-2.1+ / GPL-2.0+)<br/>• <a href="https://github.com/firebase/firebase-android-sdk">Firebase Crashlytics NDK</a> (Apache-2.0)</p><p><b>贡献者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬件规格与测试<br/>• <b>mingming987</b> — FT232H（FT2232）硬件测试与多芯片识别问题反馈</p><h3>更多 Google Play 应用</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基于 P018A 协议的 PIC 编程器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 编译器图形界面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和闪存编程器</p><h3>其他引擎及许可证</h3><p>请选择编程器和存储器系列。可用操作取决于设备、芯片和固件。写入前请检查备份。</p><p><a href="https://gitlab.com/DavidGriffith/minipro">MiniPro 0.7.4</a> · GPL-3.0-or-later<br/>通用编程器及 SPI 和 I²C 存储器</p><p><a href="https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/memtool">memtool</a> · GPL-3.0-or-later<br/>SPI EEPROM、Microwire、DataFlash 和 SPI NAND</p><p><a href="https://github.com/avrdudes/avrdude">AVRDUDE 8.3</a> · GPL-2.0-or-later<br/>AVR 微控制器</p><p><a href="https://github.com/espressif/esp-serial-flasher">ESP Serial Flasher 2.2.0</a> · Apache-2.0<br/>乐鑫开发板固件</p>]]></string>
     <string name="donate_thank_you_title">非常感谢您的支持！❤️</string>
     <string name="donate_thank_you_message">您的支持对我们意义重大！感谢您支持 Flash SPI Tool 的开发。</string>
     <string name="str_hint_programmer_param">示例：ch341a_spi 或 ft2232_spi:type=2232H</string>
@@ -403,7 +403,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_sha256_menu">SHA-256 校验和</string>
     <!-- Interactive terminal -->
     <string name="terminal_welcome">Flash SPI Tool 终端 — 输入 \'help\' 查看命令列表。</string>
-    <string name="terminal_hint">flashrom -p ch341a_spi -L · ch341eeprom -h · ch347eeprom -h · ft232heeprom -h · help</string>
+    <string name="terminal_hint">flashrom -L · python3 · nano · help</string>
     <string name="terminal_prompt">$</string>
     <string name="terminal_cd_prev">上一条命令</string>
     <string name="terminal_cd_next">下一条命令</string>
@@ -610,4 +610,44 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="search_or_type_chip">搜索或输入准确型号</string>
     <string name="detected_variant">已检测 · %1$s</string>
     <string name="str_dialog_unlock_sr_msg">Flashrom 将在所选芯片上运行 --wp-disable。支持情况取决于芯片和编程器。</string>
+    <string name="terminal_cd_editor">切换到脚本编辑器标签页</string>
+    <string name="terminal_tab_console">终端</string>
+    <string name="terminal_tab_editor">编辑器</string>
+    <string name="editor_title_normal">%1$s%2$s</string>
+    <string name="editor_title_nano">nano · %1$s%2$s</string>
+    <string name="editor_hint">编写 Python 3 / ftdi1 脚本或配置…</string>
+    <string name="editor_cd_new">新建脚本</string>
+    <string name="editor_cd_import">从手机加载脚本</string>
+    <string name="editor_cd_save">保存脚本</string>
+    <string name="editor_cd_run">保存并运行脚本</string>
+    <string name="editor_cd_close">关闭编辑器</string>
+    <string name="editor_nano_save">^O 保存</string>
+    <string name="editor_nano_open">^R 手机加载</string>
+    <string name="editor_nano_run">^G 运行</string>
+    <string name="editor_nano_new">^N 新建</string>
+    <string name="editor_nano_exit">^X 退出</string>
+    <string name="editor_default_filename">script.py</string>
+    <string name="editor_new_title">新建脚本</string>
+    <string name="editor_new_message">请输入终端工作区中的文件名（.py、.conf、.sh、.txt）。</string>
+    <string name="editor_btn_create_empty">空白</string>
+    <string name="editor_btn_create_ftdi_template">FTDI 模板</string>
+    <string name="editor_picker_title">工作区脚本</string>
+    <string name="editor_picker_load_phone">从手机加载脚本…</string>
+    <string name="editor_picker_new_script">新建脚本…</string>
+    <string name="editor_unsaved_title">未保存的更改</string>
+    <string name="editor_unsaved_message">关闭前是否保存对 %1$s 的更改？</string>
+    <string name="editor_action_save_close">保存并关闭</string>
+    <string name="editor_action_discard">放弃</string>
+    <string name="editor_saved_ok">[nano] 已将 %2$d 行写入 %1$s</string>
+    <string name="editor_nano_opened">[nano] 已打开 %1$s（%2$d 行）</string>
+    <string name="editor_nano_new_file">[nano] 新建文件 %1$s</string>
+    <string name="editor_imported_ok">[editor] 已从手机加载：%1$s</string>
+    <string name="editor_err_protected_path">[editor] 无效或受保护的路径：%1$s</string>
+    <string name="editor_err_is_directory">[editor] 无法编辑目录：%1$s</string>
+    <string name="editor_err_too_large">[editor] 文件过大，无法在文本编辑器中打开（&gt;512 KB）：%1$s</string>
+    <string name="editor_err_read">[editor] 无法读取文件：%1$s</string>
+    <string name="editor_err_write">[editor] 无法保存文件：%1$s</string>
+    <string name="python_err_runtime">无法准备内置 Python 3 运行时。</string>
+    <string name="python_interactive_hint">不支持交互式 Python REPL（stdin 为 /dev/null）。请运行脚本（python3 script.py）、内联代码（python3 -c \"…\"）或使用 nano script.py 编辑。</string>
+    <string name="python_operation_title">Python 3 · %1$s</string>
 </resources>

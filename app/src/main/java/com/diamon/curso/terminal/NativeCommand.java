@@ -34,6 +34,7 @@ public final class NativeCommand {
             case "avrdude": case "avrdude_bin": case "libavrdude_bin.so": return "avrdude";
             case "espflasher": case "espflasher_bin": case "libespflasher_bin.so": return "espflasher";
             case "ftdi_eeprom": case "libftdi_eeprom.so": return "ftdi_eeprom";
+            case "python": case "python3": case "python3_bin": case "libpython3_bin.so": return "python3";
             default: return null;
         }
     }

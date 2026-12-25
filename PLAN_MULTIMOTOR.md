@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.1.1)
+# Plan de trabajo de la interfaz y los motores (v2.2.1)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -9,12 +9,13 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 | Ejecución | Aislar la selección, los permisos Pro, la terminal y las operaciones por motor. El programador `dummy` usa una copia independiente del archivo cargado. Las pruebas rápidas usan datos propios y el mismo ejecutable, sin cambiar el programador activo. Archivos en `core`, `terminal` y `MainActivity`. | Terminado |
 | Arquitecturas | Instalar el SDK. Recompilar limpiamente ARM32 y ARM64 junto a x86, x86_64 y RISC-V 64 con NDK r30, 100 % alineación 16 KiB y paridad exacta (incluidos DataStore y Crashlytics NDK para `riscv64`). Documentar en [la guía del NDK](GUIA_ARQUITECTURAS_NDK.md). | Terminado |
 | Validación y entrega | Pruebas unitarias (debug y release), Android Lint, ELF/16 KiB/paridad estricta, QEMU en las cuatro ABI emuladas, publicación de 4 ABI en Google Play (28 idiomas) y lanzamiento de 5 ABI en GitHub. | Terminado |
+| Python 3.14, `pyftdi1`/`libftdipp1` y editor terminal | Compilar CPython 3.14.11 (`libffi 3.5.2` + OpenSSL 3.5.10 estáticos), SWIG `pyftdi1` y `libftdipp1` en las cinco ABI (16 KiB); integrar `python3` con `ANDROID_USB_FD`, editor compacto de scripts estilo C-PIC, importación desde el teléfono y mini `nano` en la terminal. | Terminado |
 
 ## Comprobaciones registradas
 
-- **Pruebas unitarias:** `testDebugUnitTest` (228/228) y `testReleaseUnitTest` (228/228) en verde, incluyendo `WorkbenchTest`.
-- **Android Lint:** `:app:lintDebug` (0 errores) y `:app:lintVitalRelease` en verde.
-- **ELF, 16 KiB y paridad:** `tools/ndk/check_elf.py` validó 23 bibliotecas por ABI (incluidos OpenSSL 3.5.10 RPMC en `flashrom` y `ftdi_eeprom` con `libconfuse 3.3` estático) con alineación estricta de 16 KiB (`0x4000`), cero excepciones de 4 KiB, cero `RPATH`/`RUNPATH` y paridad exacta en las cinco ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `riscv64`).
-- **QEMU Android:** los motores y utilidades extraídos de `app-debug.apk`, `app-release.apk`, `app-release.aab` (5 ABI) y `play4.aab` (4 ABI) pasaron `emulador_flashrom/test_android_engines.sh` (incluidas pruebas `flashrom --help` RPMC y `ftdi_eeprom --help`) en `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
-- **Google Play y GitHub:** el AAB limpio de 4 ABI (`play4.aab`, `v2.1.1` / `129`) validó y se publicó en producción con 28 idiomas, y el lanzamiento de GitHub `v2.1.1` distribuye el APK y AAB firmados de 5 ABI (con `riscv64`).
+- **Pruebas unitarias:** `testDebugUnitTest` y `testReleaseUnitTest` en verde, incluyendo `WorkbenchTest` y `TerminalExecutorTest` (`python3`, `nano`/`edit` y `ScriptSyntaxPlanner`).
+- **Android Lint:** `:app:lintDebug` (0 errores, 0 `UnusedResources`) y `:app:lintVitalRelease` en verde.
+- **ELF, 16 KiB y paridad:** `tools/ndk/check_elf.py` validó 27 bibliotecas por ABI (incluidos OpenSSL 3.5.10 RPMC en `flashrom`, `ftdi_eeprom`, `libftdipp1_3.so`, `libpython3_14.so`, `libpython3_bin.so` y `libpyftdi1.so`) con alineación estricta de 16 KiB (`0x4000`), cero excepciones de 4 KiB, cero `RPATH`/`RUNPATH` y paridad exacta en las cinco ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `riscv64`).
+- **QEMU Android:** los motores y utilidades extraídos de `app-debug.apk`, `app-release.apk`, `app-release.aab` (5 ABI) y `play4.aab` (4 ABI) pasaron `emulador_flashrom/test_android_engines.sh` (incluidas pruebas `flashrom --help` RPMC, `ftdi_eeprom --help`, `python3 --version`, `import ftdi1` + `ctypes` + `ssl` y carga dinámica de `libftdipp1.so.3`) en `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
+- **Google Play y GitHub:** el AAB limpio de 4 ABI (`play4.aab`, `v2.2.1` / `131`) validó y se publicó en producción con 28 idiomas, y el lanzamiento de GitHub `v2.2.1` distribuye el APK y AAB firmados de 5 ABI (con `riscv64`).
 - **Pendiente en hardware físico:** validación OTG con programadores físicos reales, pruebas de anuncios en dispositivo real y ejecución de `riscv64` en dispositivo o raíz Android RISC-V real.

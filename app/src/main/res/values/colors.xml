@@ -24,6 +24,15 @@
     <color name="terminal_green">#00E676</color>
     <color name="terminal_accent">#4DA3FF</color>
 
+    <!-- Terminal Script Editor (C-PIC / mini nano style) -->
+    <color name="editor_bg">#1E1E1E</color>
+    <color name="editor_gutter_bg">#161B22</color>
+    <color name="editor_border">#30363D</color>
+    <color name="editor_line_num">#6E7681</color>
+    <color name="editor_text">#B2FF59</color>
+    <color name="editor_hint">#546E7A</color>
+    <color name="editor_nano_bar_bg">#11161F</color>
+
     <!-- Hex viewer -->
     <color name="hex_address">#4DA3FF</color>
     <color name="hex_ascii">#3FB950</color>

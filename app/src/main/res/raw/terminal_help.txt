@@ -13,6 +13,7 @@ FILE COMMANDS (sandbox ~ = app workspace):
   mv <src...> <dst>            Move or rename
   rm / del [-r|-rf] <path...> Remove file(s) or directory(ies)
   echo <text> [> file]         Print text or write to file (>> append)
+  nano / edit [file]           Open built-in mini script editor (load/save/run)
   clear / cls                  Clear terminal screen
   history                      Show previous commands
   help / ?                     Display this help
@@ -75,6 +76,12 @@ ESPFLASHER COMMANDS (Espressif ESP8266/ESP32 via USB-UART/CDC):
   espflasher --identify           Identify ESP chip, flash size & security state
   espflasher --write <off:file>...Write validated 4 KiB-aligned segments
 
+PYTHON 3 & PYFTDI1 (embedded CPython 3.14 + ftdi1 + libftdipp1):
+  python3 --version               Show embedded Python 3.14 version
+  python3 script.py               Run Python script (inherits ANDROID_USB_FD)
+  python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
+  nano script.py                  Create/edit scripts in the terminal editor or load from phone
+
 OTHER NATIVE COMMANDS:
   Android shell tools (grep, wc, sha256sum...) and pipes/redirection
   (|, >, ;, &&) are also available.
@@ -88,6 +95,9 @@ EXAMPLES WITHOUT USB
   ch341eeprom -h
   ch347eeprom -h
   ft232heeprom -h
+  ftdi_eeprom --help
+  python3 --version
+  python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
   minipro -Q
   minipro -q TL866II -L AT24C02C
   minipro -q T48 -d AT24C02C

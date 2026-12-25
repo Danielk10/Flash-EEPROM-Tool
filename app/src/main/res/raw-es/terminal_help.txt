@@ -13,6 +13,7 @@ COMANDOS DE ARCHIVOS (sandbox ~ = espacio de trabajo):
   mv <origen...> <dest>        Mover o renombrar
   rm / del [-r|-rf] <ruta...> Eliminar archivo(s) o directorio(s)
   echo <texto> [> archivo]     Imprimir o escribir texto (>> para añadir)
+  nano / edit [archivo]        Abrir mini editor de scripts en la terminal
   clear / cls                  Limpiar la pantalla
   history                      Ver comandos anteriores
   help / ?                     Mostrar esta ayuda
@@ -75,6 +76,12 @@ COMANDOS ESPFLASHER (Espressif ESP8266/ESP32 vía USB-UART/CDC):
   espflasher --identify           Identificar chip ESP, flash y seguridad
   espflasher --write <off:archivo>... Grabar segmentos alineados a 4 KiB
 
+PYTHON 3 Y PYFTDI1 (CPython 3.14 integrado + ftdi1 + libftdipp1):
+  python3 --version               Mostrar versión de Python 3.14 integrado
+  python3 script.py               Ejecutar script Python (recibe ANDROID_USB_FD)
+  python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
+  nano script.py                  Crear/editar scripts en el editor o cargar desde el teléfono
+
 OTROS COMANDOS NATIVOS:
   También funcionan las herramientas del shell de Android (grep, wc,
   sha256sum...) y las tuberías/redirecciones (|, >, ;, &&).
@@ -88,6 +95,9 @@ EJEMPLOS SIN USB
   ch341eeprom -h
   ch347eeprom -h
   ft232heeprom -h
+  ftdi_eeprom --help
+  python3 --version
+  python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
   minipro -Q
   minipro -q TL866II -L AT24C02C
   minipro -q T48 -d AT24C02C

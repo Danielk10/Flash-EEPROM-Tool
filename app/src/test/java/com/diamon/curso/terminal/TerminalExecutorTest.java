@@ -89,17 +89,66 @@ public class TerminalExecutorTest {
                 assertEquals(line, previous + 1, callback.flashromCalls.size());
                 org.junit.Assert.assertArrayEquals(tokens, callback.flashromCalls.get(previous));
             }
-            assertEquals(folder, 8, engines.size());
+            assertEquals(folder, 10, engines.size());
         }
     }
 
     @Test
     public void nativeAliasesUseTheSameLauncher() throws Exception {
         String[] commands = {"./minipro_bin", "libmemtool.so", "libavrdude_bin.so", "./espflasher",
-                "./flashrom_bin", "libch341eeprom.so", "ch347eeprom", "ft232heeprom"};
+                "./flashrom_bin", "libch341eeprom.so", "ch347eeprom", "ft232heeprom",
+                "ftdi_eeprom", "python", "python3", "libpython3_bin.so"};
         for (String command : commands) run(command + " -h");
         assertEquals(commands.length, callback.flashromCalls.size());
         assertNull(NativeCommand.engine("memtool.sh"));
+    }
+
+    @Test
+    public void nanoAndEditCommands_openTerminalEditorInCurrentDir() throws Exception {
+        run("mkdir scripts");
+        run("cd scripts");
+        assertEquals("", run("nano test_ftdi.py"));
+        assertEquals(1, callback.editorCalls.size());
+        assertEquals("nano", callback.editorCalls.get(0)[0]);
+        assertEquals("test_ftdi.py", callback.editorCalls.get(0)[1]);
+        assertEquals(new File(root, "scripts").getCanonicalFile(),
+                callback.editorWorkingDirs.get(0).getCanonicalFile());
+
+        assertEquals("", run("edit"));
+        assertEquals(2, callback.editorCalls.size());
+        assertEquals("edit", callback.editorCalls.get(1)[0]);
+        assertNull(callback.editorCalls.get(1)[1]);
+
+        String help = run("nano --help");
+        assertTrue(help.contains("Usage: nano"));
+        assertEquals(2, callback.editorCalls.size());
+    }
+
+    @Test
+    public void scriptSyntaxPlanner_detectsLanguagesHighlightsAndBuildsLineNumbers() {
+        assertEquals(ScriptSyntaxPlanner.Language.PYTHON, ScriptSyntaxPlanner.detectLanguage("demo.py"));
+        assertEquals(ScriptSyntaxPlanner.Language.SHELL, ScriptSyntaxPlanner.detectLanguage("flash.sh"));
+        assertEquals(ScriptSyntaxPlanner.Language.CONFIG, ScriptSyntaxPlanner.detectLanguage("ftdi.conf"));
+        assertEquals(ScriptSyntaxPlanner.Language.CONFIG, ScriptSyntaxPlanner.detectLanguage("bios.layout"));
+        assertEquals(ScriptSyntaxPlanner.Language.PLAIN, ScriptSyntaxPlanner.detectLanguage("notes.txt"));
+
+        assertTrue(ScriptSyntaxPlanner.isLikelyTextScript("ftdi_demo.py"));
+        assertTrue(ScriptSyntaxPlanner.isLikelyTextScript("eeprom.conf"));
+        assertFalse(ScriptSyntaxPlanner.isLikelyTextScript("bios.bin"));
+
+        String template = ScriptSyntaxPlanner.defaultFtdiTemplate();
+        assertTrue(template.contains("import ftdi1"));
+        assertTrue(template.contains("ftdi1.free(ctx)"));
+        List<int[]> ranges = ScriptSyntaxPlanner.collectScriptRanges(template, ScriptSyntaxPlanner.Language.PYTHON);
+        assertFalse(ranges.isEmpty());
+
+        int[] window = ScriptSyntaxPlanner.visibleWindow(template.length(), 10, 40, 8);
+        int[] aligned = ScriptSyntaxPlanner.alignToWholeLines(template, window[0], window[1]);
+        assertTrue(aligned[0] <= window[0]);
+        assertTrue(aligned[1] >= window[1]);
+
+        assertEquals(3, ScriptSyntaxPlanner.countLines("a\nb\nc"));
+        assertEquals("1\n2\n3", ScriptSyntaxPlanner.buildLineNumbers(3));
     }
 
     @Test
@@ -454,6 +503,8 @@ public class TerminalExecutorTest {
         final StringBuilder out = new StringBuilder();
         final List<String[]> flashromCalls = new ArrayList<>();
         final List<File> flashromWorkingDirs = new ArrayList<>();
+        final List<String[]> editorCalls = new ArrayList<>();
+        final List<File> editorWorkingDirs = new ArrayList<>();
         volatile CountDownLatch nextLatch;
         volatile int lastExitCode = Integer.MIN_VALUE;
         volatile int clearCount = 0;
@@ -485,6 +536,12 @@ public class TerminalExecutorTest {
         public void onFlashromCommand(String[] tokens, File workingDir) {
             flashromCalls.add(tokens);
             flashromWorkingDirs.add(workingDir);
+        }
+
+        @Override
+        public void onEditorCommand(String editorCmd, String fileArg, File workingDir) {
+            editorCalls.add(new String[]{editorCmd, fileArg});
+            editorWorkingDirs.add(workingDir);
         }
 
         @Override

@@ -39,6 +39,7 @@ import com.diamon.curso.managers.ProPassManager;
 import com.diamon.curso.managers.SafetyVaultManager;
 import com.diamon.curso.terminal.NativeCommand;
 import com.diamon.curso.terminal.TerminalExecutor;
+import com.diamon.curso.terminal.TerminalScriptEditorController;
 import com.diamon.curso.ui.workbench.WorkbenchHelp;
 import com.diamon.curso.ui.workbench.CatalogPicker;
 import com.diamon.curso.ui.workbench.ModePicker;
@@ -173,6 +174,7 @@ public class MainActivity extends AppCompatActivity {
     private UsbController usbController;
     private FlashromExecutor flashromExecutor;
     private TerminalExecutor terminalExecutor;
+    private TerminalScriptEditorController scriptEditor;
 
     private LinearLayout layoutLoading;
     private LinearLayout layoutMainUI;
@@ -191,6 +193,10 @@ public class MainActivity extends AppCompatActivity {
     private ImageButton btnAbort, btnSend, btnHistoryPrev, btnHistoryNext;
     private ImageButton btnArrowLeft, btnArrowRight, btnTab, btnDelete, btnPaste, btnCopyLog, btnTerminalClear;
     private ImageButton btnToggleControls;
+    private TextView tabTerminal;
+    private View tabEditor;
+    private TextView tvTabEditorLabel;
+    private android.widget.ImageView ivTabEditorIcon;
     private android.widget.CheckBox cbVerifyWrite, cbVerifyRead;
     private boolean loadingDummy;
     private boolean dummyNeedsImage = true;
@@ -254,7 +260,11 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (shouldScrollToBottom) {
-                scrollLog.post(() -> scrollLog.fullScroll(ScrollView.FOCUS_DOWN));
+                scrollLog.post(() -> {
+                    scrollLog.fullScroll(ScrollView.FOCUS_DOWN);
+                    int targetY = Math.max(0, tvLog.getBottom() + scrollLog.getPaddingBottom() - scrollLog.getHeight());
+                    scrollLog.scrollTo(0, targetY);
+                });
             } else {
                 scrollLog.post(() -> scrollLog.setScrollY(scrollY));
             }
@@ -329,6 +339,18 @@ public class MainActivity extends AppCompatActivity {
                     }
                     if (!uris.isEmpty()) {
                         runAfterConfirmUnexportedRead(() -> importRomFiles(uris));
+                    }
+                }
+            });
+
+    // API para importar un script desde el teléfono al editor de la terminal
+    private final ActivityResultLauncher<Intent> scriptOpenLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    Uri uri = result.getData().getData();
+                    if (uri != null) {
+                        importScriptFromPhoneUri(uri);
                     }
                 }
             });
@@ -500,6 +522,10 @@ public class MainActivity extends AppCompatActivity {
         tvPrompt = findViewById(R.id.tvPrompt);
         btnSend = findViewById(R.id.btnSend);
         btnToggleControls = findViewById(R.id.btnToggleControls);
+        tabTerminal = findViewById(R.id.tabTerminal);
+        tabEditor = findViewById(R.id.tabEditor);
+        tvTabEditorLabel = findViewById(R.id.tvTabEditorLabel);
+        ivTabEditorIcon = findViewById(R.id.ivTabEditorIcon);
         btnHistoryPrev = findViewById(R.id.btnHistoryPrev);
         btnHistoryNext = findViewById(R.id.btnHistoryNext);
         btnArrowLeft = findViewById(R.id.btnArrowLeft);
@@ -1619,29 +1645,41 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         if (scrollControls.getVisibility() != View.VISIBLE) return;
-        int density = (int) getResources().getDisplayMetrics().density;
+        float density = getResources().getDisplayMetrics().density;
         int rootHeight = root.getHeight() > 0
                 ? root.getHeight()
                 : getResources().getDisplayMetrics().heightPixels;
         int appBarHeight = appBarLayout != null && appBarLayout.getHeight() > 0
-                ? appBarLayout.getHeight() : 64 * density;
+                ? appBarLayout.getHeight() : Math.round(56 * density);
         int adHeight = adContainer != null && adContainer.getVisibility() == View.VISIBLE
                 && adContainer.getHeight() > 0 ? adContainer.getHeight() : 0;
         int mainPad = layoutMainUI != null
                 ? layoutMainUI.getPaddingTop() + layoutMainUI.getPaddingBottom() : 0;
-        int toolbarHeight = terminalToolbar != null && terminalToolbar.getHeight() > 0
-                ? terminalToolbar.getHeight() : 39 * density;
-        int inputHeight = layoutCommandInput != null && layoutCommandInput.getHeight() > 0
-                ? layoutCommandInput.getHeight() : 48 * density;
+        View tabsView = findViewById(R.id.layoutTerminalTabs);
+        int tabsHeight = tabsView != null && tabsView.getHeight() > 0
+                ? tabsView.getHeight() : Math.round(34 * density);
+        boolean editorOpen = scriptEditor != null && scriptEditor.isVisible();
+        int chromeHeight;
+        int minBody;
+        if (editorOpen) {
+            chromeHeight = tabsHeight;
+            minBody = Math.round(180 * density);
+        } else {
+            int toolbarHeight = terminalToolbar != null && terminalToolbar.getHeight() > 0
+                    ? terminalToolbar.getHeight() : Math.round(36 * density);
+            int inputHeight = layoutCommandInput != null && layoutCommandInput.getHeight() > 0
+                    ? layoutCommandInput.getHeight() : Math.round(46 * density);
+            chromeHeight = tabsHeight + toolbarHeight + inputHeight;
+            minBody = Math.round(88 * density);
+        }
         int available = rootHeight - root.getPaddingTop() - root.getPaddingBottom()
                 - appBarHeight - adHeight - mainPad;
-        int minLog = 64 * density;
-        int cap = available - toolbarHeight - inputHeight - minLog;
-        if (cap < 56 * density) {
-            minLog = 32 * density;
-            cap = available - toolbarHeight - inputHeight - minLog;
+        int cap = available - chromeHeight - minBody;
+        if (cap < Math.round(48 * density)) {
+            cap = 0;
+        } else {
+            cap = Math.min(cap, Math.round(160 * density));
         }
-        cap = Math.max(40 * density, Math.min(cap, 220 * density));
         if (lp.height != cap) {
             lp.height = cap;
             scrollControls.setLayoutParams(lp);
@@ -2143,6 +2181,13 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onEditorCommand(String editorCmd, String fileArg, File workingDir) {
+                if (scriptEditor != null) {
+                    scriptEditor.openFromTerminal(fileArg, workingDir);
+                }
+            }
+
+            @Override
             public void onCommandFinished(int exitCode) {
                 updateActiveFileUI();
             }
@@ -2173,6 +2218,70 @@ public class MainActivity extends AppCompatActivity {
         if (btnToggleControls != null) {
             btnToggleControls.setOnClickListener(v -> toggleControlsVisibility());
         }
+        scriptEditor = new TerminalScriptEditorController(this, findViewById(R.id.main),
+                new TerminalScriptEditorController.Host() {
+                    @Override
+                    public File getWorkspaceRoot() {
+                        return getFilesDir();
+                    }
+
+                    @Override
+                    public File getTerminalCurrentDir() {
+                        return terminalExecutor != null ? terminalExecutor.getCurrentDir() : getFilesDir();
+                    }
+
+                    @Override
+                    public void logTerminal(String message) {
+                        log(message);
+                    }
+
+                    @Override
+                    public void runTerminalCommand(String commandLine) {
+                        if (terminalExecutor == null || commandLine == null || commandLine.trim().isEmpty()) {
+                            return;
+                        }
+                        String promptPath = terminalExecutor.getDisplayPath(terminalExecutor.getCurrentDir());
+                        log(promptPath + " " + getString(R.string.terminal_prompt) + " " + commandLine);
+                        terminalExecutor.execute(commandLine);
+                    }
+
+                    @Override
+                    public void requestImportScriptFromPhone() {
+                        launchScriptImportPicker();
+                    }
+
+                    @Override
+                    public void onEditorVisibilityChanged(boolean visible) {
+                        updateTerminalTabStyles(visible);
+                        if (lastImeBottom > 0) {
+                            View root = findViewById(R.id.main);
+                            if (root != null) {
+                                root.post(() -> adjustControlsForIme(lastImeBottom, root));
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onActiveBufferChanged(String fileName, boolean dirty) {
+                        if (tvTabEditorLabel == null) return;
+                        tvTabEditorLabel.setText(R.string.terminal_tab_editor);
+                    }
+                });
+        if (tabTerminal != null) {
+            tabTerminal.setOnClickListener(v -> {
+                if (scriptEditor != null) {
+                    scriptEditor.showTerminalTab();
+                }
+            });
+        }
+        if (tabEditor != null) {
+            tabEditor.setOnClickListener(v -> {
+                if (scriptEditor != null) {
+                    scriptEditor.showEditorTab();
+                }
+            });
+        }
+        updateTerminalTabStyles(false);
         if (etCommand != null) {
             etCommand.setOnEditorActionListener((v, actionId, event) -> {
                 if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE
@@ -2216,6 +2325,23 @@ public class MainActivity extends AppCompatActivity {
                 ? R.drawable.ic_controls_collapse : R.drawable.ic_controls_expand);
         btnToggleControls.setContentDescription(getString(visible
                 ? R.string.terminal_controls_hide : R.string.terminal_controls_show));
+    }
+
+    private void updateTerminalTabStyles(boolean editorActive) {
+        if (tabTerminal != null) {
+            tabTerminal.setBackgroundResource(editorActive ? R.drawable.bg_terminal_input : R.drawable.bg_panel_row);
+            tabTerminal.setTextColor(getColor(editorActive ? R.color.text_secondary : R.color.terminal_green));
+        }
+        if (tabEditor != null) {
+            tabEditor.setBackgroundResource(editorActive ? R.drawable.bg_panel_row : R.drawable.bg_terminal_input);
+        }
+        if (tvTabEditorLabel != null) {
+            tvTabEditorLabel.setTextColor(getColor(editorActive ? R.color.terminal_green : R.color.text_secondary));
+        }
+        if (ivTabEditorIcon != null) {
+            ivTabEditorIcon.setImageTintList(android.content.res.ColorStateList.valueOf(
+                    getColor(editorActive ? R.color.terminal_green : R.color.secondary)));
+        }
     }
 
     private void updateTerminalPrompt() {
@@ -2391,6 +2517,10 @@ public class MainActivity extends AppCompatActivity {
             handleFtdiEepromTerminalCommand(tokens, workDir);
             return;
         }
+        if ("python3".equals(cmd)) {
+            handlePythonTerminalCommand(tokens, workDir);
+            return;
+        }
         if ("flashrom".equals(cmd)) {
             String[] args = tokens.length > 1 ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
             if (args.length == 0) {
@@ -2557,6 +2687,137 @@ public class MainActivity extends AppCompatActivity {
         FlashromOperationService.start(this, flashromNotificationText);
         if (fd >= 0) usbController.closePtyBridge();
         flashromExecutor.execute(binary, expandedArgs, fd, false, workingDir);
+    }
+
+    private void handlePythonTerminalCommand(String[] tokens, File workingDir) {
+        File binary = AssetHelper.resolveNativeBinary(this, "libpython3_bin.so");
+        if (binary == null) {
+            log(getString(R.string.str_err_native_missing, "python3"));
+            return;
+        }
+        String[] args = tokens.length > 1 ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
+        if (args.length == 0) {
+            log(getString(R.string.python_interactive_hint));
+            return;
+        }
+        for (String a : args) {
+            if ("-i".equals(a)) {
+                log(getString(R.string.python_interactive_hint));
+                return;
+            }
+        }
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
+            log(getString(R.string.v2_operation_locked));
+            return;
+        }
+        if (!AssetHelper.ensurePythonRuntimeReady(this)) {
+            log(getString(R.string.python_err_runtime));
+            return;
+        }
+        String[] expandedArgs = NativeCommand.expandPaths(getFilesDir(), args);
+        int fd = usbController != null && usbController.isConnected() ? usbController.getCurrentFd() : -1;
+        String label = expandedArgs[0];
+        if ("-c".equals(label) || "-m".equals(label)) {
+            label = expandedArgs.length > 1 ? expandedArgs[1] : label;
+        } else {
+            label = new File(label).getName();
+        }
+        operationWorkingDir = workingDir;
+        flashromNotificationText = getString(R.string.python_operation_title, label);
+        FlashromOperationService.start(this, flashromNotificationText);
+        if (fd >= 0) {
+            usbController.closePtyBridge();
+        }
+        String[] pyEnv = AssetHelper.buildPythonEnvironment(this);
+        flashromExecutor.execute(binary, expandedArgs, fd, false, workingDir, false, pyEnv);
+    }
+
+    private void launchScriptImportPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "text/*", "application/x-python-code", "application/json", "application/octet-stream"
+        });
+        try {
+            scriptOpenLauncher.launch(intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("*/*");
+            try {
+                scriptOpenLauncher.launch(fallback);
+            } catch (android.content.ActivityNotFoundException e2) {
+                Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void importScriptFromPhoneUri(Uri uri) {
+        executor.execute(() -> {
+            String displayName = "script.py";
+            long size = -1;
+            try (android.database.Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int nameIdx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (nameIdx >= 0 && cursor.getString(nameIdx) != null) {
+                        displayName = cursor.getString(nameIdx);
+                    }
+                    int sizeIdx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                    if (sizeIdx >= 0) {
+                        size = cursor.getLong(sizeIdx);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            if (size > 512L * 1024L) {
+                final String tooBigName = displayName;
+                runOnUiThread(() -> log(getString(R.string.editor_err_too_large, tooBigName)));
+                return;
+            }
+            String safeName = sanitizeWorkspaceName(displayName);
+            if (safeName.isEmpty()) safeName = "script.py";
+            final String resolvedName = safeName;
+            File baseDir = (terminalExecutor != null && terminalExecutor.getCurrentDir() != null
+                    && terminalExecutor.getCurrentDir().isDirectory())
+                    ? terminalExecutor.getCurrentDir() : getFilesDir();
+            File dest = WorkspaceFiles.resolve(getFilesDir(), baseDir, resolvedName);
+            if (dest == null || WorkspaceFiles.isSystemPath(getFilesDir(), dest)) {
+                dest = new File(getFilesDir(), "script.py");
+            }
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) {
+                    runOnUiThread(() -> log(getString(R.string.editor_err_read, resolvedName)));
+                    return;
+                }
+                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) != -1) {
+                    total += n;
+                    if (total > 512L * 1024L) {
+                        final String tooBigName = displayName;
+                        runOnUiThread(() -> log(getString(R.string.editor_err_too_large, tooBigName)));
+                        return;
+                    }
+                    baos.write(buf, 0, n);
+                }
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(dest)) {
+                    out.write(baos.toByteArray());
+                    out.flush();
+                }
+                final File finalDest = dest;
+                runOnUiThread(() -> {
+                    if (scriptEditor != null) {
+                        scriptEditor.loadImportedScript(finalDest);
+                    }
+                });
+            } catch (Exception e) {
+                final String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                runOnUiThread(() -> log(getString(R.string.editor_err_read, msg)));
+            }
+        });
     }
 
     private String describeEepromOperation(String[] args) {
@@ -3484,6 +3745,9 @@ public class MainActivity extends AppCompatActivity {
         }
         if (terminalExecutor != null) {
             terminalExecutor.destroy();
+        }
+        if (scriptEditor != null) {
+            scriptEditor.destroy();
         }
         if (flashromExecutor == null || !flashromExecutor.isRunning()) {
             FlashromOperationService.stop(getApplicationContext());

@@ -27,7 +27,9 @@ public class AssetHelper {
     private static final String PREFS_NAME = "AssetHelperPrefs";
     private static final String KEY_EXTRACTED = "assets_extracted_v2";
     private static final String KEY_MINIPRO_CATALOG_VER = "minipro_catalog_ver";
+    private static final String KEY_PYTHON_RUNTIME_VER = "python_runtime_ver";
     private static final String MINIPRO_CATALOG_VERSION = "0.7.4-3e2f491";
+    private static final String PYTHON_RUNTIME_VERSION = "3.14.11-ftdi1.6rc1";
     public static final String MINIPRO_INFOIC_SHA256 =
             "9bb35ee9821cd60d43a709c0534888ab6ac29445370d81fb87d2ba7f3a3f179e";
     public static final String MINIPRO_LOGICIC_SHA256 =
@@ -296,6 +298,8 @@ public class AssetHelper {
         ok &= linkTool(new File(usrSbin, "setpci"), new File(nativeLibDir, "libsetpci.so"));
         ok &= linkTool(new File(usrSbin, "pcilmr"), new File(nativeLibDir, "libpcilmr.so"));
         ok &= linkTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
+        ok &= linkTool(new File(usrBin, "python3"), new File(nativeLibDir, "libpython3_bin.so"));
+        ok &= linkTool(new File(usrBin, "python"), new File(nativeLibDir, "libpython3_bin.so"));
         // update-pciids is a bash script in assets, no symlink needed from jniLibs
         for (EepromTool tool : EepromTool.values()) {
             ok &= linkTool(new File(usrBin, tool.command), new File(nativeLibDir, tool.library));
@@ -305,8 +309,23 @@ public class AssetHelper {
             ok &= linkTool(new File(usrBin, engine), new File(nativeLibDir, library));
         }
         for (String soname : new String[]{"libflashrom.so.1", "libpci.so.3", "libftdi1.so.2",
-                "libusb-1.0.so", "libjaylink.so"}) {
+                "libftdipp1.so.3", "libusb-1.0.so", "libjaylink.so"}) {
             ok &= linkRuntimeSoname(usrLib, nativeLibDir, soname);
+        }
+        File libPython = new File(nativeLibDir, "libpython3_14.so");
+        if (libPython.exists()) {
+            ok &= linkTool(new File(usrLib, "libpython3_14.so"), libPython);
+            ok &= linkTool(new File(usrLib, "libpython3.14.so"), libPython);
+            ok &= linkTool(new File(usrLib, "libpython3.14.so.1.0"), libPython);
+        }
+        File pySite = new File(usrLib, "python3.14/site-packages");
+        if (!pySite.exists()) {
+            // noinspection ResultOfMethodCallIgnored
+            pySite.mkdirs();
+        }
+        File libPyFtdi = new File(nativeLibDir, "libpyftdi1.so");
+        if (libPyFtdi.exists()) {
+            ok &= linkTool(new File(pySite, "_ftdi1.so"), libPyFtdi);
         }
         return ok;
     }
@@ -487,6 +506,102 @@ public class AssetHelper {
             }
         }
         return expectedSha256 != null && expectedSha256.equalsIgnoreCase(toHex(digest.digest()));
+    }
+
+    /** Extrae bajo demanda la biblioteca estándar de Python 3.14 y ftdi1.py en {@code usr/lib}. */
+    public static synchronized boolean ensurePythonRuntimeReady(Context context) {
+        if (context == null) return false;
+        File usrLib = new File(context.getFilesDir(), "usr/lib");
+        File pyLibDir = new File(usrLib, "python3.14");
+        File dynloadDir = new File(pyLibDir, "lib-dynload");
+        File siteDir = new File(pyLibDir, "site-packages");
+        File stdlibZip = new File(usrLib, "python314.zip");
+        File ftdiPy = new File(siteDir, "ftdi1.py");
+        File nativeLibDir = new File(context.getApplicationInfo().nativeLibraryDir);
+        File pyftdiSo = new File(nativeLibDir, "libpyftdi1.so");
+
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        boolean versionMatches = PYTHON_RUNTIME_VERSION.equals(prefs.getString(KEY_PYTHON_RUNTIME_VER, ""));
+
+        if (!siteDir.exists() && !siteDir.mkdirs()) {
+            Log.e(TAG, "No se pudo crear directorio Python site-packages: " + siteDir);
+            return false;
+        }
+        if (!dynloadDir.exists()) {
+            // noinspection ResultOfMethodCallIgnored
+            dynloadDir.mkdirs();
+        }
+        if (pyftdiSo.exists()) {
+            linkTool(new File(siteDir, "_ftdi1.so"), pyftdiSo);
+        }
+        if (versionMatches && stdlibZip.isFile() && stdlibZip.length() > 100_000L
+                && ftdiPy.isFile() && ftdiPy.length() > 1_000L) {
+            return true;
+        }
+        AssetManager assets = context.getAssets();
+        if (!copyAssetOverwrite(assets, "python/python314.zip", stdlibZip)) {
+            return false;
+        }
+        if (!copyAssetOverwrite(assets, "python/site-packages/ftdi1.py", ftdiPy)) {
+            return false;
+        }
+        prefs.edit().putString(KEY_PYTHON_RUNTIME_VER, PYTHON_RUNTIME_VERSION).apply();
+        return true;
+    }
+
+    /** Variables de entorno estándar para el intérprete Python 3.14 embebido y pyftdi1. */
+    public static String[] buildPythonEnvironment(Context context) {
+        File filesDir = context.getFilesDir();
+        File usrDir = new File(filesDir, "usr");
+        File usrLib = new File(usrDir, "lib");
+        File stdlibZip = new File(usrLib, "python314.zip");
+        File siteDir = new File(usrLib, "python3.14/site-packages");
+        String path = new File(usrDir, "bin").getAbsolutePath()
+                + ":" + new File(usrDir, "sbin").getAbsolutePath()
+                + ":/system/bin:/vendor/bin";
+        return new String[]{
+                "PYTHONHOME=" + usrDir.getAbsolutePath(),
+                "PYTHONPATH=" + stdlibZip.getAbsolutePath() + ":" + siteDir.getAbsolutePath() + ":.",
+                "PYTHONDONTWRITEBYTECODE=1",
+                "PYTHONUTF8=1",
+                "PYTHONIOENCODING=utf-8",
+                "HOME=" + filesDir.getAbsolutePath(),
+                "TMPDIR=" + context.getCacheDir().getAbsolutePath(),
+                "PATH=" + path
+        };
+    }
+
+    private static boolean copyAssetOverwrite(AssetManager assets, String assetPath, File destFile) {
+        File parent = destFile.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            return false;
+        }
+        File temp = new File(parent, destFile.getName() + ".tmp");
+        try (InputStream in = assets.open(assetPath);
+             FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buf = new byte[BUFFER_SIZE];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+            out.flush();
+        } catch (IOException e) {
+            // noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            Log.e(TAG, "Error extrayendo asset " + assetPath + ": " + e.getMessage());
+            return false;
+        }
+        if (destFile.exists()) {
+            // noinspection ResultOfMethodCallIgnored
+            destFile.delete();
+        }
+        if (!temp.renameTo(destFile)) {
+            boolean ok = copyFile(temp, destFile);
+            // noinspection ResultOfMethodCallIgnored
+            temp.delete();
+            return ok;
+        }
+        return true;
     }
 
     /** Extrae bajo demanda {@code assets/avrdude/avrdude.conf} en {@code usr/etc/avrdude.conf}. */

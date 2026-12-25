@@ -12,7 +12,7 @@ MACHINES = {
     "x86": (32, "Intel 80386"), "x86_64": (64, "Advanced Micro Devices X86-64"),
     "riscv64": (64, "RISC-V"),
 }
-ENGINES = "flashrom_bin minipro_bin avrdude_bin espflasher_bin ch341eeprom ch347eeprom ft232heeprom memtool".split()
+ENGINES = "flashrom_bin minipro_bin avrdude_bin espflasher_bin ch341eeprom ch347eeprom ft232heeprom memtool ftdi_eeprom python3_bin".split()
 SYSTEM = set("libc.so libdl.so liblog.so libandroid.so libm.so libz.so".split())
 
 
@@ -20,9 +20,8 @@ def inspect(directory, abi, archive_mode=False):
     bits, machine = MACHINES[abi]
     available = {f.name for f in directory.glob("*.so")}
     required = {"lib" + engine + ".so" for engine in ENGINES}
-    required.update(("libcurso.so", "libusb_1_0.so", "libftdi1_2.so"))
-    if archive_mode:
-        required.add("libftdi_eeprom.so")
+    required.update(("libcurso.so", "libusb_1_0.so", "libftdi1_2.so", "libftdipp1_3.so",
+                     "libpython3_14.so", "libpyftdi1.so"))
     if abi == "riscv64":
         required.add("libdatastore_shared_counter.so")
     if missing := required - available:

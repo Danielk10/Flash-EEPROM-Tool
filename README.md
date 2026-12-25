@@ -1,10 +1,10 @@
 <div align="center">
 
-# Flash SPI Tool v2.1.1
+# Flash SPI Tool v2.2.1
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.1.1%20(Build%20129)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.1.1)
+[![Release](https://img.shields.io/badge/Release-v2.2.1%20(Build%20131)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.1)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
@@ -38,18 +38,18 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.1.1`
-> - **Código de Versión (`versionCode`):** `129`
-> - **Novedades** · OpenSSL 3.5.10 LTS con soporte completo **RPMC** en `flashrom`, restauración de **`ftdi_eeprom`** (`libconfuse 3.3` estático) con soporte USB OTG en las cinco arquitecturas 100 % alineadas a 16 KiB, y limpieza integral de código muerto, strings huérfanos y traducciones. Consulta las [notas de v2.1.1](./RELEASE_NOTES_v2.1.1.md).
+> - **Versión de la App:** `v2.2.1`
+> - **Código de Versión (`versionCode`):** `131`
+> - **Novedades** · **Python 3.14.11 oficial integrado** (`python3` con `libffi 3.5.2`, OpenSSL 3.5.10, `pyftdi1`/`ftdi1.py` y `libftdipp1_3.so`) en las cinco ABI 100 % alineadas a 16 KiB, **pestaña `Editor` integrada en la terminal** (estilo C-PIC con numeración de líneas, resaltado de sintaxis y carga desde el teléfono), **mini `nano`** (`nano <archivo>` / `edit <archivo>`) e interfaz compacta sin scroll que nunca queda cubierta por el teclado. Consulta las [notas de v2.2.1](./RELEASE_NOTES_v2.2.1.md).
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitectura de Procesador:** Android ARM32, ARM64, x86, x86_64 y RISC-V 64 en `main` ([guía de compilación NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 23 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
+> - **Arquitectura de Procesador:** Android ARM32, ARM64, x86, x86_64 y RISC-V 64 en `main` ([guía de compilación NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 27 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
 
 ## Plan de trabajo y arquitecturas
 
-El [plan de trabajo de v2.1.1](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
+El [plan de trabajo de v2.2.1](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -93,9 +93,9 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.1.1
+### Qué programadores y motores incluye v2.2.1
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.1.1 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.1 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
 | **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
@@ -105,6 +105,7 @@ Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, 
 | **AVRDUDE 8.3** (`USBasp`, `USBtinyISP`, `AVRISP mkII`, Arduino ISP) | `avrdude -c usbasp -p m328p -U flash:r:avr.bin:r` | **Experimental** (compilado ARM32/ARM64 + `avrdude.conf` 8.3; separa Flash/EEPROM con `-D` y bloquea fusibles en modo estándar). |
 | **ESP Serial Flasher 2.2.0** (`ESP8266`, `ESP32`, `C3`, `S3`) | `espflasher --validate-map 0x1000:boot.bin` | **Experimental** (compilado ARM32/ARM64, valida alineación 4 KiB/solapamientos/capacidad, sin escritura de eFuses). |
 | **Arduino I²C (CRC-8) y Bus Pirate I²C1** | Sketch [`i2c_eeprom_arduino.ino`](./app/src/main/assets/i2c_eeprom_arduino.ino) / protocolo binario `BBIO1→I2C1→SPI1` | **Simulado**. La interfaz permite sondeo y lectura. La escritura por estos dos protocolos queda fuera de la interfaz. |
+| **Python 3.14.11 + `pyftdi1` / `libftdipp1` + Editor / `nano`** | `python3 script.py` / `nano script.py` / botón editor de la terminal | **Integrado (5 ABI, 16 KiB)** con `import ftdi1`, `ANDROID_USB_FD`, `ctypes`, `ssl`, editor con resaltado de sintaxis e importación desde el teléfono. |
 
 > **Nota sobre soporte experimental:** Los motores nuevos compilados en v2.0.0 cuentan con paridad ARM32/ARM64, alineación ELF de 16 KiB y pruebas locales con emuladores/simuladores. Hasta completarse pruebas con placas físicas variadas, permanecen etiquetados como **Experimentales** en la interfaz.
 
@@ -126,6 +127,10 @@ flashrom -p dummy:emulate=W25Q128FV -r test.bin
 ch341eeprom -h
 ch347eeprom -h
 ft232heeprom -h
+ftdi_eeprom --help
+python3 --version
+python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
+nano script.py
 minipro -q T48 -L AT24C02C
 avrdude -c dryrun -p m328p -U eeprom:r:avr.bin:r
 memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -r dump.bin
@@ -146,7 +151,7 @@ export ANDROID_NDK_HOME=/tmp/android-sdk/ndk/30.0.14904198
 bash build_all_engines_android.sh
 ```
 
-Cada script comprueba el SHA-256 de sus fuentes, aplica el parche `ANDROID_USB_FD` en `libusb_1_0.so`, compila OpenSSL 3.5.10 (`-Drpmc=enabled` en `flashrom`) y `ftdi_eeprom` (`libconfuse 3.3`), enlaza contra `libftdi1_2.so` y la `libz.so` del sistema Android, y valida clase ELF, PIE, API mínima, alineación estricta `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts por motor (`tools/eeprom24/build.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/ndk/build_ftdi_eeprom.sh`, `tools/ndk/build_crashlytics_riscv64.sh`).
+Cada script comprueba el SHA-256 de sus fuentes, aplica el parche `ANDROID_USB_FD` en `libusb_1_0.so`, compila OpenSSL 3.5.10 (`-Drpmc=enabled` en `flashrom`), `ftdi_eeprom` (`libconfuse 3.3`), **Python 3.14.11** (`libffi 3.5.2` + OpenSSL 3.5.10), `pyftdi1` (SWIG) y `libftdipp1`, enlaza contra `libftdi1_2.so` y la `libz.so` del sistema Android, y valida clase ELF, PIE, API mínima, alineación estricta `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts por motor (`tools/eeprom24/build.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/ndk/build_ftdi_eeprom.sh`, `tools/ndk/build_python_ftdi.sh`, `tools/ndk/build_crashlytics_riscv64.sh`).
 
 Consulta la [guía de validación USB e I2C](./GUIA_USO_EMULADOR.md#integración-i2c-en-android) para distinguir las pruebas con el emulador de las que requieren hardware.
 
@@ -435,7 +440,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
 | [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
-| [**Notas de lanzamiento v2.1.1**](./RELEASE_NOTES_v2.1.1.md) | OpenSSL 3.5.10 (RPMC), `ftdi_eeprom` en las 5 ABI a 16 KiB, limpieza integral de código y traducciones. | Resumen bilingüe de cambios de la versión vigente. |
+| [**Notas de lanzamiento v2.2.1**](./RELEASE_NOTES_v2.2.1.md) | Python 3.14.11 + `pyftdi1` + `libftdipp1` en 5 ABI (16 KiB), pestaña `Editor` en terminal (C-PIC), mini `nano` e interfaz compacta sin scroll. | Resumen bilingüe de cambios de la versión vigente. |
 
 ---
 

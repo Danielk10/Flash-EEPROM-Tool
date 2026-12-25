@@ -13,6 +13,7 @@
   mv <源...> <目标>            移动或重命名
   rm / del [-r|-rf] <路径...> 删除文件或目录
   echo <文本> [> 文件]         输出文本或写入文件（>> 追加）
+  nano / edit [文件]           打开终端内置迷你脚本编辑器（加载/保存/运行）
   clear / cls                  清空终端屏幕
   history                      显示之前的命令
   help / ?                     显示此帮助
@@ -75,6 +76,12 @@ ESPFLASHER 命令（Espressif ESP8266/ESP32 串口/CDC）：
   espflasher --identify           识别 ESP 芯片、Flash 容量与安全状态
   espflasher --write <偏移:文件>... 写入 4 KiB 对齐分段镜像
 
+PYTHON 3 与 PYFTDI1（内置 CPython 3.14 + ftdi1 + libftdipp1）：
+  python3 --version               显示内置 Python 3.14 版本
+  python3 script.py               运行 Python 脚本（自动传递 ANDROID_USB_FD）
+  python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
+  nano script.py                  在终端编辑器中新建/编辑脚本或从手机加载
+
 其他原生命令：
   也可使用 Android shell 工具（grep、wc、sha256sum…）
   以及管道与重定向（|、>、;、&&）。
@@ -88,6 +95,9 @@ ESPFLASHER 命令（Espressif ESP8266/ESP32 串口/CDC）：
   ch341eeprom -h
   ch347eeprom -h
   ft232heeprom -h
+  ftdi_eeprom --help
+  python3 --version
+  python3 -c "import ftdi1; print(ftdi1.get_library_version().version_str)"
   minipro -Q
   minipro -q TL866II -L AT24C02C
   minipro -q T48 -d AT24C02C

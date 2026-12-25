@@ -22,7 +22,9 @@ public class FlashromExecutor {
     private static native void closeDupedFd(int fd);
 
     // Native process control to bypass ProcessBuilder FD closure
-    private static native int[] startNativeProcess(String executable, String[] args, int usbFd, String ldLibraryPath, String languageTag, String workingDir);
+    private static native int[] startNativeProcess(String executable, String[] args, int usbFd,
+                                                   String ldLibraryPath, String languageTag,
+                                                   String workingDir, String[] extraEnv);
     private static native int waitForNativeProcess(int pid);
     private static native void terminateNativeProcess(int pid);
 
@@ -64,6 +66,7 @@ public class FlashromExecutor {
                     "avrdude", "libavrdude_bin.so",
                     "espflasher", "libespflasher_bin.so",
                     "ftdi_eeprom", "libftdi_eeprom.so",
+                    "python", "python3", "libpython3_bin.so",
                     "lspci", "liblspci.so",
                     "setpci", "libsetpci.so",
                     "pcilmr", "libpcilmr.so"
@@ -260,11 +263,16 @@ public class FlashromExecutor {
 
     /** Ejecuta la herramienta en el directorio activo de la terminal. */
     public void execute(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
-        execute(binary, args, currentFd, needsPty, workingDir, false);
+        execute(binary, args, currentFd, needsPty, workingDir, false, null);
+    }
+
+    public void execute(File binary, String[] args, int currentFd, boolean needsPty,
+                        File workingDir, boolean verifyRead) {
+        execute(binary, args, currentFd, needsPty, workingDir, verifyRead, null);
     }
 
     public synchronized void execute(File binary, String[] args, int currentFd, boolean needsPty,
-                                     File workingDir, boolean verifyRead) {
+                                     File workingDir, boolean verifyRead, String[] extraEnv) {
         if (!nativeLibraryLoaded) {
             callback.log(context.getString(R.string.str_err_native_unavailable));
             callback.onProcessFinished(-1, args);
@@ -292,7 +300,7 @@ public class FlashromExecutor {
         try {
             executor.execute(() -> {
                 try {
-                    runProcess(binary, args, currentFd, needsPty, workDir, verifyRead);
+                    runProcess(binary, args, currentFd, needsPty, workDir, verifyRead, extraEnv);
                 } finally {
                     running = false;
                     callback.onProcessIdle();
@@ -318,7 +326,7 @@ public class FlashromExecutor {
     }
 
     private void runProcess(File binary, String[] args, int currentFd, boolean needsPty,
-                            File workingDir, boolean verifyRead) {
+                            File workingDir, boolean verifyRead, String[] extraEnv) {
         int inheritableFd = -1;
 
         try {
@@ -334,7 +342,7 @@ public class FlashromExecutor {
             callback.onProcessStarted();
 
             StringBuilder fullOutputCollector = new StringBuilder();
-            int exitCode = runChild(binary, args, fdToPass, ldPath, workingDir, fullOutputCollector);
+            int exitCode = runChild(binary, args, fdToPass, ldPath, workingDir, extraEnv, fullOutputCollector);
             String fullOutput = fullOutputCollector.toString();
             if ("libflashrom_bin.so".equals(binary.getName()) || "flashrom".equals(binary.getName())) {
                 AmbiguityInfo ambiguity = parseOutputForAmbiguity(fullOutput);
@@ -345,7 +353,7 @@ public class FlashromExecutor {
                 String[] check = verifyRead && exitCode == 0 && !cancelled ? verifyReadArgs(args) : null;
                 if (check != null) {
                     callback.log(context.getString(R.string.flashrom_notification_verifying));
-                    exitCode = runChild(binary, check, fdToPass, ldPath, workingDir, fullOutputCollector);
+                    exitCode = runChild(binary, check, fdToPass, ldPath, workingDir, extraEnv, fullOutputCollector);
                     fullOutput = fullOutputCollector.toString();
                 }
             }
@@ -369,7 +377,7 @@ public class FlashromExecutor {
     }
 
     private int runChild(File binary, String[] args, int fdToPass, String ldPath, File workingDir,
-                         StringBuilder fullOutputCollector) throws java.io.IOException {
+                         String[] extraEnv, StringBuilder fullOutputCollector) throws java.io.IOException {
         try {
             // Start process natively to prevent ProcessBuilder from closing the file descriptor
             String languageTag = context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
@@ -377,7 +385,7 @@ public class FlashromExecutor {
             synchronized (this) {
                 if (cancelled) return -1;
                 processInfo = startNativeProcess(binary.getAbsolutePath(), args, fdToPass, ldPath,
-                    languageTag, workingDir.getAbsolutePath());
+                    languageTag, workingDir.getAbsolutePath(), extraEnv);
                 if (processInfo != null && processInfo[0] > 0) currentPid = processInfo[0];
             }
             if (processInfo == null || processInfo[0] <= 0) {

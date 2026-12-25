@@ -46,7 +46,7 @@ public class TerminalExecutor {
 
     /** Comandos de pantalla completa o que esperan entrada del usuario y bloquearían la terminal. */
     private static final Set<String> INTERACTIVE_COMMANDS = new HashSet<>(Arrays.asList(
-            "vi", "vim", "nvim", "view", "nano", "pico", "joe", "micro", "emacs",
+            "vi", "vim", "nvim", "view", "joe", "micro", "emacs",
             "ed", "ex", "less", "more", "most", "man", "top", "htop", "watch",
             "screen", "tmux", "mc", "ranger", "whiptail", "dialog", "alsamixer",
             "nmtui", "w3m", "lynx", "links", "elinks", "mutt", "irssi", "su", "passwd", "login"
@@ -61,6 +61,7 @@ public class TerminalExecutor {
         void onClearRequested();
         void onWorkingDirectoryChanged(File dir);
         void onFlashromCommand(String[] tokens, File workingDir);
+        default void onEditorCommand(String editorCmd, String fileArg, File workingDir) {}
         void onCommandFinished(int exitCode);
         default void onShellCommandStarted() {}
         default void onShellCommandFinished() {}
@@ -235,6 +236,17 @@ public class TerminalExecutor {
                 return movePaths(tokens);
             case "echo":
                 return executeEcho(commandLine);
+            case "nano":
+            case "pico":
+            case "edit":
+                if (tokens.length > 1 && ("-h".equals(tokens[1]) || "--help".equals(tokens[1]))) {
+                    postOutput("Usage: " + cmd + " [file]\n"
+                            + "Opens the built-in terminal mini-editor (Ctrl+O save, Ctrl+R load from phone, Ctrl+G run, Ctrl+X exit).\n");
+                    return 0;
+                }
+                final String targetFile = tokens.length > 1 ? tokens[1] : null;
+                post(() -> callback.onEditorCommand(cmd, targetFile, currentDir));
+                return 0;
             case "read":
             case "write":
             case "verify":

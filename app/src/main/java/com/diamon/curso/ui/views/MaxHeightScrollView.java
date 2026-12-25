@@ -15,7 +15,7 @@ import android.widget.ScrollView;
  */
 public class MaxHeightScrollView extends ScrollView {
 
-    private float maxHeightFraction = 0.55f;
+    private float maxHeightFraction = 0.57f;
 
     public MaxHeightScrollView(Context context) {
         super(context);

@@ -12,7 +12,7 @@ La app compila de forma uniforme los ocho motores nativos con **Android NDK r30*
 
 ## 1. Compilar los paquetes de la aplicación
 
-En Linux x86_64 con JDK 21, los binarios de las cinco ABI ya están en el repositorio con paridad exacta (**23 bibliotecas por ABI**, todas alineadas a 16 KiB, incluidos OpenSSL 3.5.10 RPMC en `flashrom` y `ftdi_eeprom`). Para firmar las variantes release se usa la configuración local de Gradle.
+En Linux x86_64 con JDK 21, los binarios de las cinco ABI ya están en el repositorio con paridad exacta (**27 bibliotecas por ABI**, todas alineadas a 16 KiB, incluidos OpenSSL 3.5.10 RPMC en `flashrom`, `ftdi_eeprom`, **CPython 3.14.11**, `libpyftdi1.so` y `libftdipp1_3.so`). Para firmar las variantes release se usa la configuración local de Gradle.
 
 ```bash
 bash setup-sdk.sh
@@ -41,7 +41,7 @@ python3 tools/ndk/check_elf.py --without-riscv /tmp/flashrom/outputs/bundle/rele
 
 ## Recompilar los motores y dependencias nativas
 
-Se necesitan Bash, Git, curl, tar, Perl, Python 3.9 o posterior, Meson, Ninja, Make, pkg-config, patch, binutils, patchelf, Flex, Bison y M4. La primera compilación descarga las fuentes y comprueba sus sumas SHA-256. MiniPro usa la revisión `3e2f491` de su repositorio Git.
+Se necesitan Bash, Git, curl, tar, Perl, Python 3.9 o posterior, SWIG 4.2+, Meson, Ninja, Make, pkg-config, patch, binutils, patchelf, Flex, Bison y M4. La primera compilación descarga las fuentes y comprueba sus sumas SHA-256. MiniPro usa la revisión `3e2f491` de su repositorio Git.
 
 ```bash
 export NATIVE_BUILD_DIR="${NATIVE_BUILD_DIR:-/tmp/flash-ndk-$UID}"
@@ -49,11 +49,13 @@ bash build_all_engines_android.sh
 # O por paso individual:
 bash build_extra_abis.sh armeabi-v7a arm64-v8a x86 x86_64 riscv64
 bash tools/ndk/build_ftdi_eeprom.sh armeabi-v7a arm64-v8a x86 x86_64 riscv64
+bash tools/ndk/build_python_ftdi.sh armeabi-v7a arm64-v8a x86 x86_64 riscv64
 bash tools/ndk/build_crashlytics_riscv64.sh
 ```
 
 - [build_extra_abis.sh](build_extra_abis.sh) compila de forma aislada y reproducible las cinco ABI (`libusb_1_0.so` parcheada para `ANDROID_USB_FD`, `libftdi1_2.so`, `libjaylink.so`, `libpci_3.so`, OpenSSL 3.5.10 `libcrypto.a` para `flashrom -Drpmc=enabled`, `libflashrom_1.so`, utilidades PCI y los ocho motores), enlazando contra la `libz.so` del sistema Android y exigiendo alineación `0x4000` (16 KiB) y cero `RPATH`/`RUNPATH`.
 - [tools/ndk/build_ftdi_eeprom.sh](tools/ndk/build_ftdi_eeprom.sh) compila `libftdi_eeprom.so` (con `libconfuse 3.3` enlazada estáticamente) para las cinco ABI con alineación de 16 KiB.
+- [tools/ndk/build_python_ftdi.sh](tools/ndk/build_python_ftdi.sh) compila `libftdipp1_3.so` (C++), **CPython 3.14.11** (`libpython3_14.so` con módulos C estándar + `libffi 3.5.2` + OpenSSL 3.5.10 estáticos, `libpython3_bin.so`, `assets/python/python314.zip`) y el enlace SWIG `pyftdi1` (`libpyftdi1.so` + `assets/python/site-packages/ftdi1.py`) en las cinco ABI con alineación de 16 KiB.
 - [tools/ndk/abi.sh](tools/ndk/abi.sh) define el destino Clang, la clase ELF, la máquina y la plataforma por ABI.
 - [tools/ndk/check_elf.py](tools/ndk/check_elf.py) comprueba todas las bibliotecas `.so` de cada ABI (arquitectura, intérprete, dependencias, alineación estricta `>= 16384` sin excepciones y paridad exacta de nombres de archivo entre todas las ABI del paquete).
 - Para `riscv64`, CMake compila `libdatastore_shared_counter.so` desde [app/src/main/cpp/third_party/datastore](app/src/main/cpp/third_party/datastore/README.md) (AndroidX DataStore, Apache 2.0) y [tools/ndk/build_crashlytics_riscv64.sh](tools/ndk/build_crashlytics_riscv64.sh) compila las cuatro bibliotecas de [Firebase Crashlytics NDK 21.1.1](app/src/main/cpp/third_party/crashlytics-ndk/README.md) (`libcrashlytics.so`, `libcrashlytics-common.so`, `libcrashlytics-handler.so`, `libcrashlytics-trampoline.so`).
@@ -73,4 +75,4 @@ La prueba compara los binarios y catálogos empaquetados y ejecuta `flashrom` du
 
 ## Estado de RISC-V 64 en Google Play
 
-El AAB de cinco ABI supera la inspección completa de bibliotecas nativas (23/23 bibliotecas por ABI, 100 % a 16 KiB) y la comprobación de paridad de Google Play; la API de Google Play actualmente devuelve `403: riscv64 architecture is only supported for application targeting WearOS`. Por ello se mantiene la propiedad Gradle `-PincludeRiscv=false` para el AAB de Google Play y `-PincludeRiscv=true` (valor por defecto) para la distribución de 5 ABI en GitHub.
+El AAB de cinco ABI supera la inspección completa de bibliotecas nativas (27/27 bibliotecas por ABI, 100 % a 16 KiB) y la comprobación de paridad de Google Play; la API de Google Play actualmente devuelve `403: riscv64 architecture is only supported for application targeting WearOS`. Por ello se mantiene la propiedad Gradle `-PincludeRiscv=false` para el AAB de Google Play y `-PincludeRiscv=true` (valor por defecto) para la distribución de 5 ABI en GitHub.

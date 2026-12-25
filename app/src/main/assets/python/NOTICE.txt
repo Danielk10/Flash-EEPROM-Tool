@@ -1,0 +1,21 @@
+Embedded Python 3.14 & FTDI Python/C++ Bindings — Third-Party Notices
+
+1. CPython 3.14.11 (libpython3_14.so, libpython3_bin.so, python314.zip)
+   Copyright (c) Python Software Foundation.
+   License: Python Software Foundation License Version 2 (PSF-2.0)
+   Source: https://www.python.org/ftp/python/3.14.11/Python-3.14.11.tgz
+
+2. libffi 3.5.2 (statically linked for _ctypes)
+   Copyright (c) Anthony Green and libffi contributors.
+   License: MIT
+   Source: https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz
+
+3. OpenSSL 3.5.10 LTS (statically linked for _ssl / _hashlib / flashrom RPMC)
+   Copyright (c) The OpenSSL Project Authors.
+   License: Apache License 2.0
+   Source: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+
+4. libftdi 1.6rc1 — libftdipp1 (C++ wrapper) & pyftdi1 (SWIG Python bindings: libpyftdi1.so + ftdi1.py)
+   Copyright (c) Intra2net AG and libftdi developers.
+   License: LGPL-2.1-only (libftdi1 / pyftdi1) and GPL-2.0-only with linking exception (libftdipp1)
+   Source: https://developer.intra2net.com/git/libftdi
