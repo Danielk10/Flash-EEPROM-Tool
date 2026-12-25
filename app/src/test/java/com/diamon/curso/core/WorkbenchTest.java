@@ -127,6 +127,8 @@ public class WorkbenchTest {
             assertEquals(OperationType.valueOf(name.toUpperCase(java.util.Locale.ROOT)), NativeCommand.shortcut(name));
         }
         assertNull(NativeCommand.shortcut("flashrom"));
+        assertEquals("ftdi_eeprom", NativeCommand.engine("ftdi_eeprom"));
+        assertEquals("ftdi_eeprom", NativeCommand.engine("libftdi_eeprom.so"));
     }
 
     @Test public void writeProtectionAndAttachedWriteFileFollowProPolicy() {

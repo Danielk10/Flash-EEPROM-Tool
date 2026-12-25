@@ -11,6 +11,7 @@ documentfile = "1.1.0"
 appCenterSdkVersion = "5.0.6"
 # Google Mobile Ads (AdMob) directo, sin capa de mediación.
 playServicesAds = "25.5.0"
+userMessagingPlatform = "4.0.0"
 # Billing 9.1.0 llama a ActivityOptions.setPendingIntentBackgroundActivityStartMode
 # desde ProxyBillingActivity en builds de Android 14 que no exponen el método
 # (NoSuchMethodError). 8.3.0 es la última 8.x soportada por Play hasta 2027.
@@ -33,6 +34,7 @@ constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayo
 usb-serial-for1-android = { module = "com.github.mik3y:usb-serial-for-android", version.ref = "usbSerialForAndroid" }
 documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playServicesAds" }
+user-messaging-platform = { module = "com.google.android.ump:user-messaging-platform", version.ref = "userMessagingPlatform" }
 play-billing = { module = "com.android.billingclient:billing", version.ref = "playBilling" }
 hsdp = { module = "com.google.android.play:hsdp", version.ref = "hsdp" }
 appcenter-analytics = { module = "com.microsoft.appcenter:appcenter-analytics", version.ref = "appCenterSdkVersion" }

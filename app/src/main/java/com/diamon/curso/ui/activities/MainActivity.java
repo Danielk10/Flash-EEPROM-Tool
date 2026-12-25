@@ -2387,6 +2387,10 @@ public class MainActivity extends AppCompatActivity {
             handleMemtoolTerminalCommand(tokens, workDir);
             return;
         }
+        if ("ftdi_eeprom".equals(cmd)) {
+            handleFtdiEepromTerminalCommand(tokens, workDir);
+            return;
+        }
         if ("flashrom".equals(cmd)) {
             String[] args = tokens.length > 1 ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
             if (args.length == 0) {
@@ -2521,6 +2525,37 @@ public class MainActivity extends AppCompatActivity {
         FlashromOperationService.start(this, flashromNotificationText);
         if (fd >= 0) usbController.closePtyBridge();
         // Reutilizar el paso del descriptor USB por JNI, sin puente serie ni PTY.
+        flashromExecutor.execute(binary, expandedArgs, fd, false, workingDir);
+    }
+
+    private void handleFtdiEepromTerminalCommand(String[] tokens, File workingDir) {
+        File binary = AssetHelper.resolveNativeBinary(this, "libftdi_eeprom.so");
+        if (binary == null) {
+            log(getString(R.string.str_err_native_missing, "ftdi_eeprom"));
+            return;
+        }
+        String[] args = tokens.length == 1 ? new String[]{"--help"} : Arrays.copyOfRange(tokens, 1, tokens.length);
+        boolean infoOnly = args.length == 1 && ("-h".equals(args[0]) || "--help".equals(args[0])
+                || "-v".equals(args[0]) || "--version".equals(args[0]));
+        int fd = -1;
+        if (!infoOnly) {
+            UsbDevice device = usbController.getCurrentDevice();
+            fd = usbController.getCurrentFd();
+            if (fd < 0 || device == null || device.getVendorId() != 0x0403) {
+                log(getString(R.string.str_err_eeprom_usb, "ftdi_eeprom", "FTDI"));
+                return;
+            }
+        }
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
+            log(getString(R.string.str_err_eeprom_running));
+            return;
+        }
+        String[] expandedArgs = NativeCommand.expandPaths(getFilesDir(), args);
+        operationWorkingDir = workingDir;
+        flashromNotificationText = getString(R.string.eeprom_operation_title, "FTDI", describeEepromOperation(expandedArgs));
+        log("$ ftdi_eeprom " + android.text.TextUtils.join(" ", expandedArgs));
+        FlashromOperationService.start(this, flashromNotificationText);
+        if (fd >= 0) usbController.closePtyBridge();
         flashromExecutor.execute(binary, expandedArgs, fd, false, workingDir);
     }
 
@@ -3290,7 +3325,7 @@ public class MainActivity extends AppCompatActivity {
     private void updateChipSelectorUI() {
         if (tvSelectedChip == null) return;
         if (isDummyProgrammer() && !isUnifiedNonFlashromMode()) {
-            tvSelectedChip.setText("dummy · " + lastReadFile);
+            tvSelectedChip.setText(getString(R.string.v2_engine_phase, "dummy", lastReadFile));
             btnClearChip.setVisibility(View.GONE);
             tvChipSummary.setVisibility(View.GONE);
             return;
@@ -3751,8 +3786,12 @@ public class MainActivity extends AppCompatActivity {
         updateChipSelectorUI();
         if (btnSelectFunction != null) {
             btnSelectFunction.setEnabled(selectable);
-            btnSelectFunction.setText(modes.engineName(usbController != null ? usbController.getCurrentDeviceProfile() : null,
-                    selectedFamily) + (!isUnifiedNonFlashromMode() && isDummyProgrammer() ? " · dummy" : ""));
+            String engineName = modes.engineName(
+                    usbController != null ? usbController.getCurrentDeviceProfile() : null,
+                    selectedFamily);
+            btnSelectFunction.setText(!isUnifiedNonFlashromMode() && isDummyProgrammer()
+                    ? getString(R.string.v2_engine_phase, engineName, "dummy")
+                    : engineName);
         }
         if (btnSelectFamily != null) {
             btnSelectFamily.setEnabled(selectable);

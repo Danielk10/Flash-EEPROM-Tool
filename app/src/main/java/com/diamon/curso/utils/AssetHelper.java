@@ -295,6 +295,7 @@ public class AssetHelper {
         ok &= linkTool(new File(usrBin, "lspci"), new File(nativeLibDir, "liblspci.so"));
         ok &= linkTool(new File(usrSbin, "setpci"), new File(nativeLibDir, "libsetpci.so"));
         ok &= linkTool(new File(usrSbin, "pcilmr"), new File(nativeLibDir, "libpcilmr.so"));
+        ok &= linkTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
         // update-pciids is a bash script in assets, no symlink needed from jniLibs
         for (EepromTool tool : EepromTool.values()) {
             ok &= linkTool(new File(usrBin, tool.command), new File(nativeLibDir, tool.library));

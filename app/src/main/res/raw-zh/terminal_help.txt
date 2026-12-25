@@ -51,6 +51,7 @@ CH341EEPROM 命令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a / x86 / x86_64 /
   实验性 (24Cxx / 24LC1025 I2C)
   ch347eeprom -h
   ft232heeprom -h
+  ftdi_eeprom --help              读取/烧录 FTDI 芯片内部 EEPROM
   -r 使用新文件名。-w 需要完整镜像并会自动校验。
   请先备份，写入或擦除会替换芯片内容。
 

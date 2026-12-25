@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.1.0)
+# Plan de trabajo de la interfaz y los motores (v2.1.1)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -14,7 +14,7 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 
 - **Pruebas unitarias:** `testDebugUnitTest` (228/228) y `testReleaseUnitTest` (228/228) en verde, incluyendo `WorkbenchTest`.
 - **Android Lint:** `:app:lintDebug` (0 errores) y `:app:lintVitalRelease` en verde.
-- **ELF, 16 KiB y paridad:** `tools/ndk/check_elf.py` validó 22 bibliotecas por ABI con alineación estricta de 16 KiB (`0x4000`), cero excepciones de 4 KiB, cero `RPATH`/`RUNPATH` y paridad exacta en las cinco ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `riscv64`).
-- **QEMU Android:** los ocho motores extraídos de `app-debug.apk`, `app-release.apk`, `app-release.aab` (5 ABI) y `play4.aab` (4 ABI) pasaron `emulador_flashrom/test_android_engines.sh` en `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
-- **Google Play y GitHub:** validado que el AAB de 5 ABI cumple la paridad de bibliotecas pero Google Play limita `riscv64` a WearOS (`403`); el AAB limpio de 4 ABI (`play4.aab`) validó y se publicó en producción con 28 idiomas, y el lanzamiento de GitHub `v2.1.0` distribuye el APK y AAB firmados de 5 ABI (con `riscv64`).
+- **ELF, 16 KiB y paridad:** `tools/ndk/check_elf.py` validó 23 bibliotecas por ABI (incluidos OpenSSL 3.5.10 RPMC en `flashrom` y `ftdi_eeprom` con `libconfuse 3.3` estático) con alineación estricta de 16 KiB (`0x4000`), cero excepciones de 4 KiB, cero `RPATH`/`RUNPATH` y paridad exacta en las cinco ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `riscv64`).
+- **QEMU Android:** los motores y utilidades extraídos de `app-debug.apk`, `app-release.apk`, `app-release.aab` (5 ABI) y `play4.aab` (4 ABI) pasaron `emulador_flashrom/test_android_engines.sh` (incluidas pruebas `flashrom --help` RPMC y `ftdi_eeprom --help`) en `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
+- **Google Play y GitHub:** el AAB limpio de 4 ABI (`play4.aab`, `v2.1.1` / `129`) validó y se publicó en producción con 28 idiomas, y el lanzamiento de GitHub `v2.1.1` distribuye el APK y AAB firmados de 5 ABI (con `riscv64`).
 - **Pendiente en hardware físico:** validación OTG con programadores físicos reales, pruebas de anuncios en dispositivo real y ejecución de `riscv64` en dispositivo o raíz Android RISC-V real.

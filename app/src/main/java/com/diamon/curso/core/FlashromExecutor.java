@@ -63,6 +63,7 @@ public class FlashromExecutor {
                     "minipro", "libminipro_bin.so",
                     "avrdude", "libavrdude_bin.so",
                     "espflasher", "libespflasher_bin.so",
+                    "ftdi_eeprom", "libftdi_eeprom.so",
                     "lspci", "liblspci.so",
                     "setpci", "libsetpci.so",
                     "pcilmr", "libpcilmr.so"

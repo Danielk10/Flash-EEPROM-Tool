@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Ejecuta los binarios Android con las bibliotecas Android de una imagen de sistema.
 set -euo pipefail
+# Bionic 32 bits (Android 7.0 API 24) usa 16 bits para TID en pthread_mutex_t (<=65535).
+if (( $$ > 60000 )) && [[ -z "${FLASH_TEST_PIDNS:-}" ]] && command -v unshare >/dev/null 2>&1; then
+    if unshare -r -p -f --mount-proc true 2>/dev/null; then
+        exec env FLASH_TEST_PIDNS=1 unshare -r -p -f --mount-proc bash "$0" "$@"
+    fi
+fi
 root=$(realpath "${1:?Uso: test_android_engines.sh RAIZ_ANDROID [APK_O_AAB]}")
 main=$(realpath "$(dirname "$0")/../app/src/main")
 temp=$(mktemp -d)
@@ -60,6 +66,8 @@ for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
         run_engine "$engine" -h >help.txt
         grep -qi 24c256 help.txt
     done
+    run_engine ftdi_eeprom --help >ftdi_eeprom_help.txt 2>&1 || true
+    grep -qi 'ftdi_eeprom' ftdi_eeprom_help.txt
     xml=(--infoic "$db/infoic.xml" --logicic "$db/logicic.xml")
     run_engine minipro_bin "${xml[@]}" -Q >programmers.txt 2>&1
     grep -qi t48 programmers.txt
@@ -72,6 +80,8 @@ for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
     run_engine avrdude_bin -C "$conf" -c dryrun -p m328p -U eeprom:w:avr.bin:r -U eeprom:v:avr.bin:r
     run_engine flashrom_bin -L >supported.txt
     grep -qi ch341a_spi supported.txt
+    run_engine flashrom_bin --help >flashrom_help.txt
+    grep -qi rpmc flashrom_help.txt
     run_engine flashrom_bin -p dummy:emulate=W25Q128FV -r test.bin
     test "$(wc -c < test.bin)" -eq 16777216
     head -c 1048576 /dev/urandom > source.bin

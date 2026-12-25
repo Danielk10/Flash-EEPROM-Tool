@@ -1,10 +1,10 @@
 <div align="center">
 
-# Flash SPI Tool v2.1.0
+# Flash SPI Tool v2.1.1
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.1.0%20(Build%20128)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.1.0)
+[![Release](https://img.shields.io/badge/Release-v2.1.1%20(Build%20129)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.1.1)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
@@ -38,18 +38,18 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.1.0`
-> - **Código de Versión (`versionCode`):** `128`
-> - **Novedades** · Cinco arquitecturas 100 % alineadas a 16 KiB (ARM32, ARM64, x86, x86_64 y RISC-V 64 en GitHub; las cuatro ABI de teléfono en Google Play), verificación independiente de lectura y escritura en Flashrom, catálogo real de chips con búsqueda y entrada manual para todos los motores, aislamiento de `dummy` y pruebas rápidas, y mejoras en anuncios y controles Pro. Consulta las [notas de v2.1.0](./RELEASE_NOTES_v2.1.0.md).
+> - **Versión de la App:** `v2.1.1`
+> - **Código de Versión (`versionCode`):** `129`
+> - **Novedades** · OpenSSL 3.5.10 LTS con soporte completo **RPMC** en `flashrom`, restauración de **`ftdi_eeprom`** (`libconfuse 3.3` estático) con soporte USB OTG en las cinco arquitecturas 100 % alineadas a 16 KiB, y limpieza integral de código muerto, strings huérfanos y traducciones. Consulta las [notas de v2.1.1](./RELEASE_NOTES_v2.1.1.md).
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitectura de Procesador:** Android ARM32, ARM64, x86, x86_64 y RISC-V 64 en `main` ([guía de compilación NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 22 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
+> - **Arquitectura de Procesador:** Android ARM32, ARM64, x86, x86_64 y RISC-V 64 en `main` ([guía de compilación NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 23 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
 
 ## Plan de trabajo y arquitecturas
 
-El [plan de trabajo de v2.1.0](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
+El [plan de trabajo de v2.1.1](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -93,9 +93,9 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.1.0
+### Qué programadores y motores incluye v2.1.1
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.1.0 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.1.1 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
 | **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
@@ -146,7 +146,7 @@ export ANDROID_NDK_HOME=/tmp/android-sdk/ndk/30.0.14904198
 bash build_all_engines_android.sh
 ```
 
-Cada script comprueba el SHA-256 de sus fuentes, aplica el parche `ANDROID_USB_FD` en `libusb_1_0.so`, enlaza contra `libftdi1_2.so` y la `libz.so` del sistema Android, y valida clase ELF, PIE, API mínima, alineación estricta `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts por motor (`tools/eeprom24/build.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/ndk/build_crashlytics_riscv64.sh`).
+Cada script comprueba el SHA-256 de sus fuentes, aplica el parche `ANDROID_USB_FD` en `libusb_1_0.so`, compila OpenSSL 3.5.10 (`-Drpmc=enabled` en `flashrom`) y `ftdi_eeprom` (`libconfuse 3.3`), enlaza contra `libftdi1_2.so` y la `libz.so` del sistema Android, y valida clase ELF, PIE, API mínima, alineación estricta `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts por motor (`tools/eeprom24/build.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/ndk/build_ftdi_eeprom.sh`, `tools/ndk/build_crashlytics_riscv64.sh`).
 
 Consulta la [guía de validación USB e I2C](./GUIA_USO_EMULADOR.md#integración-i2c-en-android) para distinguir las pruebas con el emulador de las que requieren hardware.
 
@@ -435,7 +435,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
 | [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
-| [**Notas de lanzamiento v2.1.0**](./RELEASE_NOTES_v2.1.0.md) | Soporte 5 ABI a 16 KiB, verificación de lectura/escritura, catálogo real en todos los motores, aislamiento de `dummy` y mejoras UI/Pro. | Resumen bilingüe de cambios de la versión vigente. |
+| [**Notas de lanzamiento v2.1.1**](./RELEASE_NOTES_v2.1.1.md) | OpenSSL 3.5.10 (RPMC), `ftdi_eeprom` en las 5 ABI a 16 KiB, limpieza integral de código y traducciones. | Resumen bilingüe de cambios de la versión vigente. |
 
 ---
 
@@ -482,6 +482,8 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 - **[libftdi](https://developer.intra2net.com/git/libftdi)** — Licencia LGPL-2.1+
 - **[libjaylink](https://gitlab.zapb.de/libjaylink/libjaylink)** — Licencia GPL-2.0+
 - **[zlib](https://zlib.net/)** — Licencia zlib (biblioteca del sistema Android)
+- **[OpenSSL](https://www.openssl.org/)** (`3.5.10 LTS`, soporte RPMC en `flashrom`) — Licencia Apache 2.0
+- **[libconfuse](https://github.com/libconfuse/libconfuse)** (`3.3`, enlazada estáticamente en `ftdi_eeprom`) — Licencia ISC
 - **[AndroidX DataStore](https://android.googlesource.com/platform/frameworks/support/)** (`shared_counter` JNI para `riscv64`) — Licencia Apache 2.0 · Ver [`app/src/main/cpp/third_party/datastore/README.md`](./app/src/main/cpp/third_party/datastore/README.md)
 - **[Firebase Crashlytics NDK](https://github.com/firebase/firebase-android-sdk/tree/main/firebase-crashlytics-ndk)** (`21.1.1` + Crashpad / mini_chromium / LSS compilado para `riscv64`) — Licencias Apache 2.0 y BSD 3-Clause · Ver [`app/src/main/cpp/third_party/crashlytics-ndk/README.md`](./app/src/main/cpp/third_party/crashlytics-ndk/README.md)
 

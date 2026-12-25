@@ -12,7 +12,7 @@ source "$root/tools/ndk/abi.sh"
 jobs=${JOBS:-4}
 cache="$NATIVE_BUILD_DIR/sources"
 mkdir -p "$cache"
-for tool in "$tools/clang" git meson ninja pkg-config patchelf flex bison m4 make patch; do
+for tool in "$tools/clang" git meson ninja pkg-config patchelf flex bison m4 make patch perl; do
     command -v "$tool" >/dev/null || { echo "Falta $tool" >&2; exit 1; }
 done
 
@@ -30,6 +30,7 @@ fetch usb "$github/libusb/libusb/tar.gz/2958bdbadeb37a5476b104d3feab9fb48db7840e
 fetch ftdi "$github/mcuee/libftdi/tar.gz/92d657bcb543a9622947d984d4a8e725fb680e8c" 03e4c439b902817912dd6d6e48baceae89b92c08867cb78745349c28b72fe17c
 fetch jay https://gitlab.zapb.de/libjaylink/libjaylink/-/archive/0.5.0/libjaylink-0.5.0.tar.gz 235b12d161b29d813026704f335536a6a916646ea2058302e4ca45ca2cd81325
 fetch flash "$github/flashrom/flashrom/tar.gz/430e63871e330b4e1be9f381c15d9e8c1f50c1ca" 94307bb779e34558d1d8325ed3c05c8468723129035d98a30dcb0cc943db9707
+fetch openssl "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz" 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 fetch pci "$github/pciutils/pciutils/tar.gz/refs/tags/v3.15.0" 06f467642057599acf396bc17340452fac3308f1e08be19e0c32587e42d7017b
 fetch ch341 "$github/command-tab/ch341eeprom/tar.gz/d32916e1c5622c378d8985ef9a46426ca6119f13" 3047dac4f58804211669e2e05dd3102db9fb6f7fa7da03386fc92ac46047ca0f
 fetch ch347 "$github/minkione/ch347eeprom/tar.gz/69070ca5c905258ce9c7b270cb9c7ee6869ff626" 97714f59c7d41394a21d89a62a2eb592269f9814d85594041e408ee90f770edd
@@ -62,7 +63,7 @@ build_abi() (
     inc="$destdir$APP_PREFIX/include"
     lib="$destdir$APP_PREFIX/lib"
     mkdir -p "$inc"/{pci,libusb-1.0,libftdi1} "$lib/pkgconfig" "$out" "$work/mini"
-    for dep in usb ftdi jay flash pci; do
+    for dep in usb ftdi jay flash pci openssl; do
         mkdir "$work/$dep"
         tar xf "$cache/$dep.tgz" --strip-components=1 -C "$work/$dep"
     done
@@ -122,8 +123,34 @@ EOF
         for bin in lspci setpci pcilmr; do cp "$bin" "$out/lib$bin.so"; done
     )
     pc_file libpci 3.15.0 pci
+    case "$abi" in
+        armeabi-v7a) ssl_target=android-arm ;;
+        arm64-v8a) ssl_target=android-arm64 ;;
+        x86) ssl_target=android-x86 ;;
+        x86_64) ssl_target=android-x86_64 ;;
+        riscv64) ssl_target=android-riscv64 ;;
+    esac
     (
-        export CFLAGS="$cflags" LDFLAGS="$ldflags"
+        cd "$work/openssl"
+        ANDROID_NDK_ROOT="$ANDROID_NDK_HOME" PATH="$tools:$PATH" \
+            ./Configure "$ssl_target" "-D__ANDROID_API__=$api" \
+                no-shared no-apps no-tests no-docs no-dso no-engine no-legacy \
+                "--prefix=$destdir$APP_PREFIX" --libdir=lib \
+                -Oz -fPIC -ffunction-sections -fdata-sections -fstack-protector-strong -D_FORTIFY_SOURCE=2
+        ANDROID_NDK_ROOT="$ANDROID_NDK_HOME" PATH="$tools:$PATH" make -j"$jobs" build_generated
+        ANDROID_NDK_ROOT="$ANDROID_NDK_HOME" PATH="$tools:$PATH" make -j"$jobs" libcrypto.a
+        cp -r include/openssl "$inc/"
+        cp libcrypto.a "$lib/libcrypto.a"
+    )
+    cat > "$lib/pkgconfig/libcrypto.pc" <<EOF
+Name: OpenSSL-libcrypto
+Description: OpenSSL 3.5.10 libcrypto Android $abi
+Version: 3.5.10
+Libs: -L$lib -lcrypto -ldl
+Cflags: -I$inc
+EOF
+    (
+        export CFLAGS="$cflags -ffunction-sections -fdata-sections" LDFLAGS="$ldflags -Wl,--gc-sections"
         cd "$work/jay"
         meson setup build --cross-file "$work/android.ini" --prefix="$destdir$APP_PREFIX" --libdir=lib -Dwerror=false
         meson install -C build
@@ -132,7 +159,7 @@ EOF
         python3 "$root/tools/ndk/patch_flashrom.py"
         python3 "$root/patch_flashrom_legacy.py" "$PWD"
         meson setup build --cross-file "$work/android.ini" --prefix="$APP_PREFIX" --libdir=lib \
-            -Dtests=disabled -Dwerror=false -Duse_git_version=disabled -Dprogrammer=all -Drpmc=disabled
+            -Dtests=disabled -Dwerror=false -Duse_git_version=disabled -Dprogrammer=all -Drpmc=enabled
         meson compile -j "$jobs" -C build
         cp build/flashrom "$out/libflashrom_bin.so"
         cp build/libflashrom.so "$out/libflashrom_1.so"

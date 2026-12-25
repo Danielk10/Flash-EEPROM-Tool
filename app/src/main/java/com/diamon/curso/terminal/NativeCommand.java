@@ -33,6 +33,7 @@ public final class NativeCommand {
             case "memtool": case "memtool_bin": case "libmemtool.so": return "memtool";
             case "avrdude": case "avrdude_bin": case "libavrdude_bin.so": return "avrdude";
             case "espflasher": case "espflasher_bin": case "libespflasher_bin.so": return "espflasher";
+            case "ftdi_eeprom": case "libftdi_eeprom.so": return "ftdi_eeprom";
             default: return null;
         }
     }

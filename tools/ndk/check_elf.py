@@ -16,11 +16,13 @@ ENGINES = "flashrom_bin minipro_bin avrdude_bin espflasher_bin ch341eeprom ch347
 SYSTEM = set("libc.so libdl.so liblog.so libandroid.so libm.so libz.so".split())
 
 
-def inspect(directory, abi):
+def inspect(directory, abi, archive_mode=False):
     bits, machine = MACHINES[abi]
     available = {f.name for f in directory.glob("*.so")}
     required = {"lib" + engine + ".so" for engine in ENGINES}
     required.update(("libcurso.so", "libusb_1_0.so", "libftdi1_2.so"))
+    if archive_mode:
+        required.add("libftdi_eeprom.so")
     if abi == "riscv64":
         required.add("libdatastore_shared_counter.so")
     if missing := required - available:
@@ -80,7 +82,7 @@ def main():
             raise ValueError(f"ABI en {path}: {abis}, esperadas {expected}")
         per_abi = {}
         for abi in sorted(abis):
-            per_abi[abi] = inspect(Path(temp) / prefix / abi, abi)
+            per_abi[abi] = inspect(Path(temp) / prefix / abi, abi, archive_mode=True)
         reference = next(iter(per_abi.values()))
         for abi, libs in per_abi.items():
             if libs != reference:

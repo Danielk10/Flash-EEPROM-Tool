@@ -37,8 +37,8 @@ FLASHROM 和目前引擎指令
 
 MULTI-FILE / REGIONS (flashrom):
   flashrom -p <prog> -l layout.txt -i r1:f1.bin -i r2:f2.bin -r|-w|-v
-  flashrom -p <prog> -l layout.txt -x     (extraer regiones)
-  También: --ifd, --fmap-file <f> y --read-repeated=3 <file>
+  flashrom -p <prog> -l layout.txt -x     (擷取分區)
+  亦支援：--ifd、--fmap-file <f> 與 --read-repeated=3 <file>
 
 CH341EEPROM 指令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (實驗性, GitHub)）：
   ch341eeprom -h                          顯示說明與支援的晶片
@@ -51,6 +51,7 @@ CH341EEPROM 指令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a / x86 / x86_64 /
   實驗性 (24Cxx / 24LC1025 I2C)
   ch347eeprom -h
   ft232heeprom -h
+  ftdi_eeprom --help              讀取/燒錄 FTDI 晶片內部 EEPROM
   -r 使用新檔名。-w 需要完整映像檔並會自動驗證。
   請先備份，寫入或清除會取代晶片內容。
 

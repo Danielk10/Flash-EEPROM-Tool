@@ -51,6 +51,7 @@ CH341EEPROM / I2C EEPROM COMMANDS (24Cxx + 24LC1025, arm64-v8a / armeabi-v7a / x
   Experimental (24Cxx / 24LC1025 I2C):
   ch347eeprom -h
   ft232heeprom -h
+  ftdi_eeprom --help              Read/program FTDI chip internal EEPROM
   Use a new file for -r. The -w option requires a full image and verifies
   the result. Back up the chip before writing or erasing.
 

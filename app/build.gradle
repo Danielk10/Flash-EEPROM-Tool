@@ -27,8 +27,8 @@ android {
         applicationId "com.diamon.curso"
         minSdk 24
         targetSdk 37
-        versionCode 128
-        versionName "2.1.0"
+        versionCode 129
+        versionName "2.1.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -122,7 +122,7 @@ dependencies {
     // y video recompensado del Pase Pro.
     implementation libs.play.services.ads
     // UMP: consentimiento de privacidad (RGPD / normativas estatales de EE. UU.)
-    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation libs.user.messaging.platform
     // Google Mobile Ads 25.5.0 arrastra hsdp 2.0.1, que
     // lanza "targetPackageName is null" en HsdpShimActivity. 2.2.0 cierra
     // la actividad limpiamente cuando el intent no trae los extras.

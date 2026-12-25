@@ -595,7 +595,7 @@ public class PinoutView {
     private static int colorPin(String pin) {
         if (pin == null)
             return COL_LABEL;
-        String p = pin.toUpperCase();
+        String p = pin.toUpperCase(java.util.Locale.ROOT);
         if (p.contains("VCC") || p.contains("3.3"))
             return COL_VCC;
         if (p.contains("GND"))
