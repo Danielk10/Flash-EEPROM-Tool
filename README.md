@@ -455,8 +455,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
 | [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
-| [**Notas de lanzamiento v2.2.3**](./RELEASE_NOTES_v2.2.3.md) | Limpieza de binarios, papelera por archivo y listado compacto de la terminal. |
-| [**Notas de lanzamiento v2.2.2**](./RELEASE_NOTES_v2.2.2.md) | Corrección del modo de pruebas Flashrom: pruebas rápidas independientes del programador, archivos visibles en el espacio de trabajo y `dummy` seleccionado operando sobre una copia de la ROM real. | Resumen bilingüe de cambios de la versión vigente. |
+| [**Notas de lanzamiento v2.2.3**](./RELEASE_NOTES_v2.2.3.md) | Limpieza segura de binarios preservando scripts Python, papelera por archivo en el selector y listado compacto de la terminal (`ls` / `ls -l`). | Resumen bilingüe de cambios de la versión vigente. |
 
 ---
 
