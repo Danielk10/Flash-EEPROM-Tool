@@ -1,4 +1,4 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.serial;
 
 import java.io.IOException;
 import java.io.InputStream;

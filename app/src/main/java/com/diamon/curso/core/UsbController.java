@@ -535,20 +535,11 @@ public class UsbController {
         boolean deferSerialOpen = currentDeviceProfile != null
                 && (currentDeviceProfile.requiresUserModeSelection || currentDeviceProfile.isBootloaderMode);
         if (!deferSerialOpen && needsPtyBridge(autoProg != null ? autoProg : "")) {
-            closePtyBridge();
-            callback.log(activity.getString(R.string.str_serial_programmer_detected));
-            PtyBridge bridge = new PtyBridge();
-            bridge.setLogCallback(msg -> callback.log(msg));
-            if (bridge.open(activity, device, usbManager, currentConnection, serprogBaud)) {
-                ptyBridge = bridge;
-                callback.log(activity.getString(R.string.str_pty_bridge_active_format, ptyBridge.getSlavePath(), serprogBaud));
-            } else {
-                callback.log(activity.getString(R.string.str_warn_pty_start_failed));
-            }
+            ensurePtyBridge(autoProg);
         }
     }
 
-    public void closePtyBridge() {
+    public synchronized void closePtyBridge() {
         if (ptyBridge != null) {
             ptyBridge.close();
             ptyBridge = null;
@@ -593,23 +584,30 @@ public class UsbController {
             closePtyBridge();
             return true;
         }
-        if (ptyBridge != null && ptyBridge.isOpen()) {
+        return openSerialPort(serprogBaud, false);
+    }
+
+    /** Cada puente es dueño de su conexión. Cerrar el puerto no invalida el FD de libusb. */
+    public synchronized boolean openSerialPort(int baud, boolean fresh) {
+        if (!fresh && ptyBridge != null && ptyBridge.isOpen() && ptyBridge.getBaudRate() == baud) {
             return true;
         }
-        if (currentDevice == null || currentConnection == null || usbManager == null) {
-            return false;
-        }
+        if (currentDevice == null || currentConnection == null || usbManager == null) return false;
         closePtyBridge();
-        callback.log(activity.getString(R.string.str_serial_programmer_detected));
+        UsbDeviceConnection serial = usbManager.openDevice(currentDevice);
+        if (serial == null) return false;
         PtyBridge bridge = new PtyBridge();
-        bridge.setLogCallback(msg -> callback.log(msg));
-        if (bridge.open(activity, currentDevice, usbManager, currentConnection, serprogBaud)) {
+        bridge.setLogCallback(callback::log);
+        try {
+            if (!bridge.open(activity, currentDevice, usbManager, serial, baud)) return false;
             ptyBridge = bridge;
-            callback.log(activity.getString(R.string.str_pty_bridge_active_format, ptyBridge.getSlavePath(), serprogBaud));
+            callback.log(activity.getString(R.string.str_pty_bridge_active_format, bridge.getSlavePath(), baud));
             return true;
-        } else {
-            callback.log(activity.getString(R.string.str_warn_pty_start_failed));
-            return false;
+        } finally {
+            if (ptyBridge != bridge) {
+                bridge.close();
+                serial.close();
+            }
         }
     }
 

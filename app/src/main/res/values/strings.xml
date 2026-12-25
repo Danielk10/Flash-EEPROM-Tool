@@ -53,7 +53,6 @@
     <string name="str_extracting_libs">Extracting native binaries for the first time...</string>
     <string name="str_verifying_dependencies">Verifying local dependencies...</string>
     <string name="str_confirm_erase_title">⚠ Confirm Chip Erase</string>
-    <string name="str_confirm_erase_msg">This operation will completely ERASE the flash chip content.\n\nAll data on the chip will be lost (filled with 0xFF).\n\nAre you sure you want to continue?</string>
     <string name="str_select_usb_device">Select USB Device</string>
     <string name="str_status_usb_connected">Status: %1$s Connected</string>
     <string name="str_ambiguity_title">Ambiguity Detected</string>
@@ -157,7 +156,7 @@
     <string name="str_dummy_opt_probe">Identify emulated chip</string>
     <string name="str_dummy_opt_select">Select predefined chip</string>
     <string name="str_dummy_opt_info">Valid emulation chips</string>
-    <string name="str_about_html"><![CDATA[<h3>Overview</h3><p><b>Flash SPI Tool</b> is a professional Android utility for reading, verifying, erasing and writing flash memory with the native <b>flashrom</b> engine over USB OTG, without root access.</p><h3>Supported Memories</h3><p><b>SPI flash (25xx series):</b> Winbond W25Q/W25X, Macronix MX25L, GigaDevice GD25Q, Spansion/Cypress S25FL, EON EN25 and compatible chips.<br/><b>Other buses:</b> LPC, FWH and MTD devices supported by flashrom.</p><h3>24C I2C EEPROM Support (ch341eeprom)</h3><p><b>24C series EEPROMs</b> (24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512 and 24C1024) use the <b>I2C</b> protocol (SDA/SCL) and are programmed through the bundled <b>ch341eeprom</b> tool over the same CH341A USB programmer (available from the terminal, e.g. <b>ch341eeprom -s 24c256 -r dump.bin</b>). arm64-v8a / armeabi-v7a.</p><p><b>Experimental I2C tools</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A Quick Checklist</h3><p><b>Programmer mode:</b> jumper on pins 1–2 (USB VID 0x1A86, PID 0x5512) for 25xx SPI flash with <b>flashrom -p ch341a_spi</b> and for 24C I2C EEPROM with <b>ch341eeprom</b>.<br/><b>Serial TTL/UART mode:</b> jumper on pins 2–3 (PID 0x5523) is not used for flash programming.<br/><b>ZIF socket:</b> insert 25xx SPI chips in the <b>25 SPI FLASH</b> section and 24C EEPROMs in the <b>24Cxx</b> section.</p><h3>License and Open Source Components</h3><p><b>Project license:</b> GNU GPLv3.<br/><b>Core libraries:</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>Contributors:</b><br/>• <b>fsvip</b> — CH347F/CH347 hardware specifications and testing<br/>• <b>mingming987</b> — FT232H (FT2232) hardware testing and multi-chip ambiguity reports</p><h3>More Apps on Google Play</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — PIC programmer for Android with the P018A protocol<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — C compiler GUI for PIC microcontrollers<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — EEPROM and flash memory programmer for Android</p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>Overview</h3><p><b>Flash SPI Tool</b> is a professional Android utility for reading, verifying, erasing and writing flash memory with the native <b>flashrom</b> engine over USB OTG, without root access.</p><h3>Supported Memories</h3><p><b>SPI flash (25xx series):</b> Winbond W25Q/W25X, Macronix MX25L, GigaDevice GD25Q, Spansion/Cypress S25FL, EON EN25 and compatible chips.<br/><b>Other buses:</b> LPC, FWH and MTD devices supported by flashrom.</p><h3>24C I2C EEPROM Support (ch341eeprom)</h3><p><b>24C series EEPROMs</b> (24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512 and 24C1024) use the <b>I2C</b> protocol (SDA/SCL) and are programmed through the bundled <b>ch341eeprom</b> tool over the same CH341A USB programmer (available from the terminal, e.g. <b>ch341eeprom -s 24c256 -r dump.bin</b>). arm64-v8a / armeabi-v7a.</p><p><b>Experimental I2C tools</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A Quick Checklist</h3><p><b>Programmer mode:</b> jumper on pins 1–2 (USB VID 0x1A86, PID 0x5512) for 25xx SPI flash with <b>flashrom -p ch341a_spi</b> and for 24C I2C EEPROM with <b>ch341eeprom</b>.<br/><b>Serial TTL/UART mode:</b> jumper on pins 2–3 (PID 0x5523) is not used for flash programming.<br/><b>ZIF socket:</b> insert 25xx SPI chips in the <b>25 SPI FLASH</b> section and 24C EEPROMs in the <b>24Cxx</b> section.</p><h3>License and Open Source Components</h3><p><b>Project license:</b> GNU GPLv3.<br/><b>Core libraries:</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>Contributors:</b><br/>• <b>fsvip</b> — CH347F/CH347 hardware specifications and testing<br/>• <b>mingming987</b> — FT232H (FT2232) hardware testing and multi-chip ambiguity reports</p><h3>More Apps on Google Play</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — PIC programmer for Android with the P018A protocol<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — C compiler GUI for PIC microcontrollers<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — EEPROM and flash memory programmer for Android</p><h3>Additional engines and licenses</h3><p>Select a programmer and a memory family. Operations depend on the device, chip and firmware. Check the backup before writing.</p><p><a href="https://gitlab.com/DavidGriffith/minipro">MiniPro 0.7.4</a> · GPL-3.0-or-later<br/>Universal programmers, SPI and I²C memories</p><p><a href="https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/memtool">memtool</a> · GPL-3.0-or-later<br/>SPI EEPROM, Microwire, DataFlash and SPI NAND</p><p><a href="https://github.com/avrdudes/avrdude">AVRDUDE 8.3</a> · GPL-2.0-or-later<br/>AVR microcontrollers</p><p><a href="https://github.com/espressif/esp-serial-flasher">ESP Serial Flasher 2.2.0</a> · Apache-2.0<br/>Firmware for Espressif boards</p>]]></string>
     <string name="donate_thank_you_title">Thank You So Much! ❤️</string>
     <string name="donate_thank_you_message">Your support means a lot! Thank you for backing Flash SPI Tool.</string>
     <string name="str_hint_programmer_param">Example: ch341a_spi or ft2232_spi:type=2232H</string>
@@ -179,9 +178,7 @@
     <string name="str_can_connect_manually">You can try connecting manually — flashrom will report if compatible.</string>
     <string name="str_device_detected_requesting">Device detected: %1$s | Requesting link...</string>
     <string name="str_vid_pid_detected">VID:PID detected =&gt; %1$s</string>
-    <string name="str_serial_programmer_detected">Serial programmer detected — starting PTY bridge...</string>
     <string name="str_pty_bridge_active_format">PtyBridge active: flashrom will use %1$s at %2$d bps</string>
-    <string name="str_warn_pty_start_failed">[WARN] PtyBridge could not start. devpts available? Check native log.</string>
     <string name="str_log_perm_granted">Permission granted! Internal USB token: %1$d</string>
     <string name="str_log_connected_vid_pid">Connected to USB VID:PID %1$s</string>
     <string name="str_log_compat_device">[INFO] Compatible device: %1$s (Recognized as \'%2$s\')</string>
@@ -508,11 +505,8 @@
     <string name="v2_badge_simulated">Simulated</string>
     <string name="v2_badge_bootloader">Bootloader</string>
     <string name="v2_badge_offline">Offline</string>
-    <string name="v2_func_label">Function</string>
-    <string name="v2_family_label">Family</string>
     <string name="v2_btn_wiring">Wiring</string>
     <string name="v2_btn_wiring_cd">Open contextual pinout and connection diagram</string>
-    <string name="v2_btn_switch_device">Switch</string>
     <string name="v2_op_stop">Stop</string>
     <string name="v2_op_phase_running">Operation running…</string>
     <string name="v2_op_phase_connecting">Connecting…</string>
@@ -542,7 +536,6 @@
     <string name="v2_select_family_title">Select target family</string>
     <string name="v2_select_chip_search_hint">Search model, alias or family…</string>
     <string name="v2_chip_summary_fmt">%1$s · %2$s · %3$s</string>
-    <string name="v2_size_match_ok">Size OK (%1$s)</string>
     <string name="v2_size_mismatch_warn">Size mismatch: file %1$s vs chip %2$s</string>
     <string name="v2_confirm_write_title">Confirm write operation</string>
     <string name="v2_confirm_write_body">Device: %1$s\nFamily: %2$s\nComponent: %3$s\nFile: %4$s (%5$s)\nSHA-256: %6$s\n\nVerify wiring, voltage and Pin 1 before writing. Creating a chip backup first is recommended.</string>
@@ -552,11 +545,9 @@
     <string name="v2_experimental_warn_banner">Experimental support: not yet verified on physical hardware for this combination.</string>
     <string name="v2_minipro_t56_t76_blocked">MiniPro %1$s detected. Chip operations require algorithm.xml (not bundled in this build); programmer detection and offline catalog remain available.</string>
     <string name="v2_minipro_preparing_catalog">Preparing MiniPro offline catalog (first-use SHA-256 verification)…</string>
-    <string name="v2_minipro_catalog_ready">MiniPro catalog ready (%1$d entries).</string>
     <string name="v2_minipro_catalog_error">Could not prepare MiniPro catalog (check free storage).</string>
     <string name="v2_serial_mode_title">Choose serial bridge mode</string>
     <string name="v2_serial_mode_msg">Generic USB-serial bridge detected (%1$s). No DTR/RTS reset was sent yet. Choose how to use it:</string>
-    <string name="v2_usb_picker_title">Select USB programmer</string>
     <string name="v2_firmware_assistant_title">Firmware Assistant</string>
     <string name="v2_export_arduino_i2c_ok">Arduino I2C EEPROM sketch exported to Downloads (i2c_eeprom_arduino.ino).</string>
     <string name="v2_export_arduino_i2c_err">Failed to export i2c_eeprom_arduino.ino.</string>
@@ -569,10 +560,6 @@
     <string name="v2_operation_locked">Another hardware operation is already active. Wait or press Stop first.</string>
     <string name="v2_mode_switched_reset">Mode changed to %1$s / %2$s. Previous chip selection was cleared; please verify chip and file.</string>
     <string name="v2_engine_missing">Native engine \'%1$s\' is not available on this ABI.</string>
-    <string name="v2_esp_segment_prompt_title">Espressif Flash Offset</string>
-    <string name="v2_esp_segment_prompt_hint">Hex offset (4 KiB aligned, e.g. 0x10000)</string>
-    <string name="v2_esp_invalid_map">Invalid Espressif segment map: %1$s</string>
-    <string name="v2_avr_fuse_blocked">Direct AVR fuse/lock writes are blocked in standard mode for safety.</string>
     <string name="v2_settings_v2_section_title">Multi-Engine &amp; Bus Options</string>
     <string name="v2_settings_ftdi_channel">FTDI MPSSE Channel (A/B only; C/D have no MPSSE)</string>
     <string name="v2_settings_ch347_variant">CH347 Variant / Mode</string>
@@ -582,4 +569,14 @@
     <string name="v2_settings_firmware_assist_title">Firmware Assistants</string>
     <string name="v2_settings_firmware_assist_desc">Export Arduino serprog or Arduino I2C EEPROM sketches, or open RP2040 BOOTSEL pico-serprog guidance.</string>
     <string name="v2_btn_open_fw_assistant">Open Firmware Assistant</string>
+    <string name="v2_incompatible_operation">This programmer does not support the selected operation or chip.</string>
+    <string name="v2_probe_required">Identify the programmer with MiniPro before continuing.</string>
+    <string name="v2_serial_failed">Could not open the serial port for this operation.</string>
+    <string name="v2_avr_memory">AVR memory</string>
+    <string name="v2_input_changed">The input file changed. Confirm it again.</string>
+    <string name="avr_flash" translatable="false">Flash</string>
+    <string name="avr_eeprom" translatable="false">EEPROM</string>
+    <string name="terminal_prompt_path" translatable="false">%1$s %2$s</string>
+    <string name="v2_engine_phase" translatable="false">%1$s · %2$s</string>
+    <string name="v2_phase_percent" translatable="false">%1$s (%2$d%%)</string>
 </resources>

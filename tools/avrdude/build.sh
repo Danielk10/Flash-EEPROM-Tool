@@ -6,7 +6,10 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 ndk="${ANDROID_NDK_HOME:?Define ANDROID_NDK_HOME con la ruta del NDK}"
-cmake_bin="${CMAKE_BIN:-$(command -v cmake)}"
+for dependency in flex bison m4 patchelf readelf; do
+    command -v "$dependency" >/dev/null || { echo "Falta $dependency" >&2; exit 1; }
+done
+cmake_bin="${CMAKE_BIN:-cmake}"
 if [[ -x "/tmp/android-sdk/cmake/4.1.2/bin/cmake" ]]; then
     cmake_bin="/tmp/android-sdk/cmake/4.1.2/bin/cmake"
 fi
@@ -14,7 +17,7 @@ prefix="${APP_PREFIX:-/data/data/com.diamon.curso/files/usr}"
 
 AVRDUDE_VERSION="8.3"
 AVRDUDE_SHA256="6c6fe3606f2ef331e502fb9c1d418ba09eb9705e811efbe18259025a9787ee3d"
-AVRDUDE_URL="https://github.com/avrdudes/avrdude/releases/download/v${AVRDUDE_VERSION}/avrdude-${AVRDUDE_VERSION}.tar.gz"
+AVRDUDE_URL="https://codeload.github.com/avrdudes/avrdude/tar.gz/refs/tags/v${AVRDUDE_VERSION}"
 
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT

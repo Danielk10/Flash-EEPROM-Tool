@@ -74,6 +74,35 @@ public class TerminalExecutorTest {
     }
 
     @Test
+    public void everyLocalizedNativeExampleIsRoutedWithItsOriginalArguments() throws Exception {
+        for (String folder : new String[]{"raw", "raw-es", "raw-zh", "raw-zh-rTW"}) {
+            String help = java.nio.file.Files.readString(new File(
+                    "src/main/res/" + folder + "/terminal_help.txt").toPath());
+            String examples = help.substring(help.indexOf("  flashrom -L\n"));
+            java.util.Set<String> engines = new java.util.HashSet<>();
+            for (String line : examples.split("\n")) {
+                String[] tokens = TerminalExecutor.splitCommandLine(line.trim());
+                if (tokens.length == 0 || NativeCommand.engine(tokens[0]) == null) continue;
+                engines.add(tokens[0]);
+                int previous = callback.flashromCalls.size();
+                run(line.trim());
+                assertEquals(line, previous + 1, callback.flashromCalls.size());
+                org.junit.Assert.assertArrayEquals(tokens, callback.flashromCalls.get(previous));
+            }
+            assertEquals(folder, 8, engines.size());
+        }
+    }
+
+    @Test
+    public void nativeAliasesUseTheSameLauncher() throws Exception {
+        String[] commands = {"./minipro_bin", "libmemtool.so", "libavrdude_bin.so", "./espflasher",
+                "./flashrom_bin", "libch341eeprom.so", "ch347eeprom", "ft232heeprom"};
+        for (String command : commands) run(command + " -h");
+        assertEquals(commands.length, callback.flashromCalls.size());
+        assertNull(NativeCommand.engine("memtool.sh"));
+    }
+
+    @Test
     public void splitCommandLine_preservesQuotesAndEscapes() {
         String[] tokens = TerminalExecutor.splitCommandLine(
                 "flashrom -p dummy -r \"my dump.bin\" 'single file.bin' escaped\\ space");
@@ -319,7 +348,7 @@ public class TerminalExecutorTest {
     @Test
     public void v2DirectEngines_areDelegatedWithQuotedPaths() throws Exception {
         run("minipro -p AT24C02C -r \"my chip dump.bin\"");
-        run("memtool --family microwire --chip 93c46x16 -r \"file 2.bin\"");
+        run("memtool --family microwire --chip 93c46_x16 -r \"file 2.bin\"");
         run("avrdude -c usbasp -p m328p -U flash:r:avr.bin:r");
         run("espflasher --validate-map 0x1000:boot.bin");
         assertEquals(4, callback.flashromCalls.size());

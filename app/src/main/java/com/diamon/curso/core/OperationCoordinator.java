@@ -189,11 +189,7 @@ public final class OperationCoordinator {
     }
 
     public void finishSession(ActiveSession session, OperationResult result) {
-        if (session != null) {
-            activeSession.compareAndSet(session, null);
-        } else {
-            activeSession.set(null);
-        }
+        if (session == null || !activeSession.compareAndSet(session, null)) return;
         if (result != null) {
             lastResult = result;
             synchronized (history) {
@@ -242,7 +238,11 @@ public final class OperationCoordinator {
         if (length <= 0L) {
             throw new IOException("Input file is empty");
         }
-        if (request.family.requiresExactImageSize && request.expectedBytes > 0L && length != request.expectedBytes) {
+        // DataFlash admite dos geometrías. El motor consulta el modo activo antes de escribir.
+        boolean alternateSize = request.family == MemoryFamily.DATAFLASH && request.chipProfile != null
+                && request.chipProfile.altCapacityBytes == length;
+        if (request.family.requiresExactImageSize && !alternateSize && request.expectedBytes > 0L
+                && length != request.expectedBytes) {
             throw new IOException(String.format(Locale.US,
                     "Exact size mismatch: file has %d bytes, profile expects %d bytes",
                     length, request.expectedBytes));
@@ -254,10 +254,17 @@ public final class OperationCoordinator {
         if (!hasEnoughDiskSpace(stagingDir, length * 3L + 65536L)) {
             throw new IOException("Insufficient storage space for staged copy and backup");
         }
-        File frozen = new File(stagingDir, "frozen_" + request.sessionId + ".bin");
-        copyFile(request.targetFile, frozen);
-        String sha256 = IntegrityManager.computeHashes(frozen).getSha256();
-        return request.withFrozenInput(frozen, sha256);
+        // AVRDUDE selecciona el formato Intel HEX por extensión, incluso para la copia preparada.
+        String extension = request.targetFile.getName().toLowerCase(Locale.ROOT).endsWith(".hex") ? ".hex" : ".bin";
+        File frozen = File.createTempFile("frozen_", extension, stagingDir);
+        try {
+            copyFile(request.targetFile, frozen);
+            String sha256 = IntegrityManager.computeHashes(frozen).getSha256();
+            return request.withFrozenInput(frozen, sha256);
+        } catch (IOException | RuntimeException error) {
+            frozen.delete();
+            throw error;
+        }
     }
 
     /**

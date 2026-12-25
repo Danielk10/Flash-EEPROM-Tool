@@ -1,5 +1,12 @@
 package com.diamon.curso.core;
 
+import com.diamon.curso.core.backend.AvrdudeBackend;
+import com.diamon.curso.core.backend.Eeprom24Backend;
+import com.diamon.curso.core.backend.EspFlasherBackend;
+import com.diamon.curso.core.serial.ArduinoI2cProtocol;
+import com.diamon.curso.core.serial.BusPirateI2cProtocol;
+import com.diamon.curso.core.serial.FirmwareAssistant;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;

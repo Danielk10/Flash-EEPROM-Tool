@@ -1,5 +1,7 @@
 package com.diamon.curso.core;
 
+import com.diamon.curso.core.backend.MiniproBackend;
+import com.diamon.curso.core.catalog.MiniproCatalog;
 import com.diamon.curso.utils.AssetHelper;
 
 import org.junit.Rule;

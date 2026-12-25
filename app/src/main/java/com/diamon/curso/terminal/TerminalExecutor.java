@@ -6,7 +6,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.diamon.curso.R;
-import com.diamon.curso.core.EepromTool;
 import com.diamon.curso.utils.WorkspaceFiles;
 
 import java.io.File;
@@ -194,14 +193,12 @@ public class TerminalExecutor {
             return 126;
         }
         String cmd = tokens[0].toLowerCase(Locale.US);
-        if (EepromTool.fromCommand(tokens[0]) != null || isDirectEngineCommand(cmd)) {
+        if (NativeCommand.engine(tokens[0]) != null) {
             post(() -> callback.onFlashromCommand(tokens, currentDir));
             return 0;
         }
         if (isSystemShellAvailable() && hasShellOperators(commandLine)
-                && !"echo".equals(cmd) && !"flashrom".equals(cmd)
-                && !"./flashrom".equals(cmd) && !"flashrom_bin".equals(cmd)
-                && !isDirectEngineCommand(cmd)
+                && !"echo".equals(cmd)
                 && !isFlashromShortcut(cmd)) {
             return runSystemShell(commandLine);
         }
@@ -238,9 +235,6 @@ public class TerminalExecutor {
                 return movePaths(tokens);
             case "echo":
                 return executeEcho(commandLine);
-            case "flashrom":
-            case "./flashrom":
-            case "flashrom_bin":
             case "read":
             case "write":
             case "verify":
@@ -263,13 +257,6 @@ public class TerminalExecutor {
         return "read".equals(cmd) || "write".equals(cmd) || "verify".equals(cmd)
                 || "erase".equals(cmd) || "probe".equals(cmd) || "chip".equals(cmd)
                 || "programmer".equals(cmd);
-    }
-
-    private static boolean isDirectEngineCommand(String cmd) {
-        return "minipro".equals(cmd) || "./minipro".equals(cmd) || "minipro_bin".equals(cmd)
-                || "memtool".equals(cmd) || "./memtool".equals(cmd)
-                || "avrdude".equals(cmd) || "./avrdude".equals(cmd) || "avrdude_bin".equals(cmd)
-                || "espflasher".equals(cmd) || "./espflasher".equals(cmd) || "espflasher_bin".equals(cmd);
     }
 
     private boolean isSystemShellAvailable() {

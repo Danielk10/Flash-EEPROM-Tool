@@ -1,4 +1,10 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.backend;
+
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
+import com.diamon.curso.core.catalog.MiniproCatalog;
 
 import android.content.Context;
 
@@ -102,34 +108,26 @@ public final class MiniproBackend implements ProgrammerBackend {
     /** Valida argumentos personalizados de terminal para evitar fugas o cambios peligrosos. */
     public static String validateCustomArgs(List<String> args) {
         if (args == null) return null;
-        int infoicCount = 0;
-        int logicicCount = 0;
-        for (int i = 0; i < args.size(); i++) {
-            String a = args.get(i);
+        for (String a : args) {
             if (a == null) continue;
             if ("--infoic".equals(a) || a.startsWith("--infoic=")) {
-                infoicCount++;
                 return "Manual --infoic override is not permitted; app uses verified internal catalog";
             }
             if ("--logicic".equals(a) || a.startsWith("--logicic=")) {
-                logicicCount++;
                 return "Manual --logicic override is not permitted; app uses verified internal catalog";
             }
-            if ("-F".equals(a) || "--update".equals(a)) {
+            if (a.startsWith("-F") || "--update".equals(a) || a.startsWith("--update=")) {
                 return "Automatic programmer firmware updates (-F/--update) are blocked for safety";
             }
             if ("-P".equals(a) || "--protect".equals(a) || "-u".equals(a) || "--unprotect".equals(a)) {
                 return "Automatic protection changes are disabled in standard operations";
             }
         }
-        if (infoicCount > 0 || logicicCount > 0) {
-            return "Duplicate XML catalog arguments";
-        }
         return null;
     }
 
     @Override
-    public PreparedInvocation prepare(Context context, OperationRequest request) {
+    public PreparedInvocation prepare(Context context, OperationRequest request, String serialPort) {
         String err = validate(request);
         if (err != null) {
             throw new IllegalArgumentException(err);
@@ -145,7 +143,8 @@ public final class MiniproBackend implements ProgrammerBackend {
         // Si es T56 o T76 y la operación accede al chip (no -k/-V/-h), comprobar algorithm.xml
         if (MiniproCatalog.programmerNeedsAlgorithmXml(request.programmerSpec)
                 && request.operationType != OperationType.IDENTIFY_PROGRAMMER
-                && request.operationType != OperationType.CUSTOM
+                && requiresUsb(request, request.customArgs)
+                && !isPresenceCheck(request.customArgs)
                 && !hasAlgorithmXml(shareDir)) {
             throw new IllegalArgumentException(
                     request.programmerSpec + " requires algorithm.xml (external FPGA algorithms not bundled)");
@@ -183,6 +182,19 @@ public final class MiniproBackend implements ProgrammerBackend {
         }
 
         if (request.operationType == OperationType.CUSTOM) {
+            // Sin dispositivo, MiniPro pregunta por stdin. -q selecciona el XML sin interacción.
+            if (queriesCatalog(request.customArgs) && request.customArgs.stream().noneMatch(
+                    a -> a.startsWith("-q") || a.equals("--programmer") || a.startsWith("--programmer="))) {
+                args.add("-q");
+                switch (request.programmerSpec) {
+                    case "TL866CS":
+                    case "TL866A": args.add("TL866A"); break;
+                    case "T48":
+                    case "T56":
+                    case "T76": args.add(request.programmerSpec); break;
+                    default: args.add("TL866II"); break;
+                }
+            }
             args.addAll(request.customArgs);
             return args;
         }
@@ -230,18 +242,23 @@ public final class MiniproBackend implements ProgrammerBackend {
         return args;
     }
 
-    public static boolean requiresUsb(OperationRequest request, List<String> args) {
-        if (request != null && request.operationType == OperationType.CUSTOM && args != null) {
-            for (String a : args) {
-                if ("-V".equals(a) || "--version".equals(a)
-                        || "-h".equals(a) || "--help".equals(a)
-                        || "-d".equals(a) || "--get_info".equals(a)
-                        || "-l".equals(a) || "-L".equals(a)) {
-                    return false;
-                }
-            }
+    public static boolean isPresenceCheck(List<String> args) {
+        return args.size() == 1 && ("-k".equals(args.get(0)) || "--presence_check".equals(args.get(0)));
+    }
+
+    private static boolean queriesCatalog(List<String> args) {
+        for (String a : args) {
+            if ("-l".equals(a) || "--list".equals(a) || a.startsWith("-L") || a.startsWith("-d")
+                    || "--search".equals(a) || a.startsWith("--search=")
+                    || "--get_info".equals(a) || a.startsWith("--get_info=")) return true;
         }
-        return true;
+        return false;
+    }
+
+    public static boolean requiresUsb(OperationRequest request, List<String> args) {
+        if (request == null || request.operationType != OperationType.CUSTOM || args == null) return true;
+        return !queriesCatalog(args) && Collections.disjoint(args,
+                Arrays.asList("-V", "--version", "-h", "--help", "-Q", "--query_supported"));
     }
 
     @Override

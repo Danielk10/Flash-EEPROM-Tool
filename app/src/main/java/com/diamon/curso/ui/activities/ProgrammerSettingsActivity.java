@@ -236,8 +236,8 @@ public class ProgrammerSettingsActivity extends AppCompatActivity {
         String[] hints = { "pico_serprog", "arduino_serprog", "arduino_i2c", "tl866ii_bootloader" };
         StringBuilder msg = new StringBuilder();
         for (String hint : hints) {
-            com.diamon.curso.core.FirmwareAssistant.Guide guide =
-                    com.diamon.curso.core.FirmwareAssistant.forHint(hint);
+            com.diamon.curso.core.serial.FirmwareAssistant.Guide guide =
+                    com.diamon.curso.core.serial.FirmwareAssistant.forHint(hint);
             msg.append("• ").append(guide.boardTitle)
                     .append(" — ").append(guide.firmwareName).append("\n")
                     .append("  ").append(guide.wiringSummary).append("\n")

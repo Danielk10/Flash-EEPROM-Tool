@@ -1,4 +1,13 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.backend;
+
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.EepromTool;
+import com.diamon.curso.core.MemoryFamily;
+import com.diamon.curso.core.OperationCoordinator;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
+import com.diamon.curso.core.catalog.ChipCatalog;
 
 import android.content.Context;
 
@@ -87,7 +96,7 @@ public final class Eeprom24Backend implements ProgrammerBackend {
     }
 
     @Override
-    public PreparedInvocation prepare(Context context, OperationRequest request) {
+    public PreparedInvocation prepare(Context context, OperationRequest request, String serialPort) {
         String err = validate(request);
         if (err != null) {
             throw new IllegalArgumentException(err);

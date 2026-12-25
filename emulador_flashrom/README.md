@@ -195,3 +195,17 @@ Los archivos `.bin` generados durante las pruebas con el emulador pueden auditar
 - **No mantener una copia en `~/emulador_flashrom/`**: la copia antigua del home se eliminó para evitar binarios y librerías desincronizados.
 - **No mezclar librerías**: la `libusb` de este emulador es específica para flashrom (FTDI/CH341A). La `libusb` de `~/native_test_root` pertenece a minipro y su parche es distinto; copiarla aquí rompe la ruta FTDI y viceversa.
 - Para documentación exhaustiva sobre arquitectura, parcheo de `libusb` y simulación JEDEC, consulta [`GUIA_USO_EMULADOR.md`](../GUIA_USO_EMULADOR.md).
+
+## Validación de los ejecutables Android de producción
+
+Desde la raíz del repositorio, con QEMU user-mode (`qemu-arm`, `qemu-aarch64`), Bash, gzip y unzip, ejecuta el mismo conjunto de pruebas sobre los binarios de la app o sobre el archivo firmado.
+
+```bash
+bash emulador_flashrom/test_android_engines.sh "$ANDROID_ROOTFS"
+bash emulador_flashrom/test_android_engines.sh "$ANDROID_ROOTFS" /tmp/flashrom/outputs/apk/release/app-release.apk
+bash emulador_flashrom/test_android_engines.sh "$ANDROID_ROOTFS" /tmp/flashrom/outputs/bundle/release/app-release.aab
+```
+
+`ANDROID_ROOTFS` es la carpeta que contiene `system/bin/linker`, `system/bin/linker64`, `system/lib` y `system/lib64` extraídos de las imágenes oficiales ARM de Android API 24. Los ejecutables usan la libusb y libftdi incluidas en la app. Los archivos de trabajo y los enlaces se crean en una carpeta temporal.
+
+El script compara binarios y catálogos del paquete con los del repositorio. Comprueba flashrom dummy con lectura, borrado, escritura y verificación, la ayuda de los tres motores I²C, los catálogos de MiniPro sin entrada interactiva, EEPROM con AVRDUDE dryrun, Microwire, SPI EEPROM y DataFlash simuladas y mapas ESP válidos y solapados. También comprueba el rechazo de imágenes 24LC1025 demasiado cortas. Las pruebas físicas de alimentación, cableado, permisos USB y temporización se realizan por separado.

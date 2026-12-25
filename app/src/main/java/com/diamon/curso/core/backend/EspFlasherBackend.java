@@ -1,4 +1,9 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.backend;
+
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
 
 import android.content.Context;
 
@@ -41,7 +46,7 @@ public final class EspFlasherBackend implements ProgrammerBackend {
     }
 
     private static final Set<OperationType> SUPPORTED = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-            OperationType.PROBE, OperationType.READ, OperationType.VERIFY,
+            OperationType.PROBE, OperationType.READ,
             OperationType.WRITE, OperationType.CUSTOM)));
 
     private static final Pattern CHIP_LINE = Pattern.compile("^CHIP=(.+)$", Pattern.MULTILINE);
@@ -109,7 +114,7 @@ public final class EspFlasherBackend implements ProgrammerBackend {
 
     @Override
     public String validate(OperationRequest request) {
-        if (request == null) return "Null operation request";
+        if (request == null || !SUPPORTED.contains(request.operationType)) return "Unsupported ESP operation";
         if (request.operationType == OperationType.WRITE) {
             File file = request.frozenInputFile != null ? request.frozenInputFile : request.targetFile;
             if (file == null || !file.isFile()) return "Firmware image file missing";
@@ -124,7 +129,7 @@ public final class EspFlasherBackend implements ProgrammerBackend {
     }
 
     @Override
-    public PreparedInvocation prepare(Context context, OperationRequest request) {
+    public PreparedInvocation prepare(Context context, OperationRequest request, String serialPort) {
         String err = validate(request);
         if (err != null) {
             throw new IllegalArgumentException(err);
@@ -133,16 +138,16 @@ public final class EspFlasherBackend implements ProgrammerBackend {
         if (binary == null || !binary.isFile()) {
             throw new IllegalArgumentException("ESP Serial Flasher binary (libespflasher_bin.so) missing");
         }
-        List<String> args = buildArgs(request, "/dev/null", 115200);
+        List<String> args = buildArgs(request, serialPort, 115200);
         String equivalent = FlashromBackend.formatCommand("espflasher", args);
-        return new PreparedInvocation(binary, args.toArray(new String[0]), false, true, equivalent);
+        return new PreparedInvocation(binary, args.toArray(new String[0]), false, serialPort != null, equivalent);
     }
 
     public static List<String> buildArgs(OperationRequest request, String serialPortPath, int baud) {
         List<String> args = new ArrayList<>();
         if (request.operationType == OperationType.CUSTOM && !request.customArgs.isEmpty()) {
-            args.addAll(request.customArgs);
-            return args;
+            return serialPortPath == null ? new ArrayList<>(request.customArgs)
+                    : SerialOptions.withPort(request.customArgs, "--port", serialPortPath);
         }
         args.add("--port");
         args.add(serialPortPath != null ? serialPortPath : "");

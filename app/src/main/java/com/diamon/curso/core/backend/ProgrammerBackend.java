@@ -1,4 +1,8 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.backend;
+
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
 
 import android.content.Context;
 
@@ -41,7 +45,7 @@ public interface ProgrammerBackend {
     String validate(OperationRequest request);
 
     /** Resuelve el binario y construye el vector de argumentos sin shell. */
-    PreparedInvocation prepare(Context context, OperationRequest request) throws IllegalArgumentException;
+    PreparedInvocation prepare(Context context, OperationRequest request, String serialPort) throws IllegalArgumentException;
 
     /**
      * Evalúa el resultado de la ejecución nativa a partir del código de salida,

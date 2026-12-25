@@ -75,6 +75,7 @@ public class FlashromExecutor {
     private final Context context;
     private final Callback callback;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile boolean running;
     private volatile int currentPid = -1;
 
     public FlashromExecutor(Context context, Callback callback) {
@@ -245,11 +246,11 @@ public class FlashromExecutor {
     }
 
     public synchronized boolean isRunning() {
-        return currentPid > 0;
+        return running;
     }
 
     /** Ejecuta la herramienta en el directorio activo de la terminal. */
-    public void execute(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
+    public synchronized void execute(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
         if (!nativeLibraryLoaded) {
             callback.log(context.getString(R.string.str_err_native_unavailable));
             callback.onProcessFinished(-1, args);
@@ -268,7 +269,23 @@ public class FlashromExecutor {
 
         File workDir = workingDir != null && workingDir.isDirectory()
                 ? workingDir : context.getFilesDir();
-        executor.execute(() -> runProcess(binary, args, currentFd, needsPty, workDir));
+        if (running) {
+            callback.log(context.getString(R.string.v2_operation_locked));
+            return;
+        }
+        running = true;
+        try {
+            executor.execute(() -> {
+                try {
+                    runProcess(binary, args, currentFd, needsPty, workDir);
+                } finally {
+                    running = false;
+                }
+            });
+        } catch (RuntimeException error) {
+            running = false;
+            throw error;
+        }
     }
 
     private void runProcess(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
@@ -326,20 +343,12 @@ public class FlashromExecutor {
             }
 
             String fullOutput = fullOutputCollector.toString();
-            // Publicar eventos estructurados @@EVT cuando existan
-            for (String line : fullOutput.split("\\r?\\n")) {
-                OperationCoordinator.ProgressEvent evt = OperationCoordinator.parseStructuredEvent(line);
-                if (evt != null) {
-                    OperationCoordinator.getInstance().publishProgress(evt);
+            if ("libflashrom_bin.so".equals(binary.getName()) || "flashrom".equals(binary.getName())) {
+                AmbiguityInfo ambiguity = parseOutputForAmbiguity(fullOutput);
+                if (ambiguity.multipleChipsFound) {
+                    callback.onAmbiguityDetected(args, ambiguity.suggestedChips);
+                    return;
                 }
-            }
-            AmbiguityInfo ambiguity = parseOutputForAmbiguity(fullOutput);
-            // No dependemos del código de salida: algunas versiones de flashrom
-            // pueden devolver 0 aunque hayan detectado varias definiciones y no
-            // hayan realizado la operación solicitada.
-            if (ambiguity.multipleChipsFound) {
-                callback.onAmbiguityDetected(args, ambiguity.suggestedChips);
-                return;
             }
 
             callback.onProcessFinished(exitCode, args, fullOutput);

@@ -2,8 +2,8 @@
 
 Este documento describe cómo instalar el SDK de Android y compilar el proyecto **Flash-SPI-Tool**.
 
-> **Versión vigente:** `v2.0.0` (`versionCode 126`). La nota de lanzamiento activa es
-> [`RELEASE_NOTES_v2.0.0.md`](./RELEASE_NOTES_v2.0.0.md); no deben quedar notas de
+> **Versión vigente:** `v2.0.1` (`versionCode 127`). La nota de lanzamiento activa es
+> [`RELEASE_NOTES_v2.0.1.md`](./RELEASE_NOTES_v2.0.1.md); no deben quedar notas de
 > versiones anteriores en el repositorio.
 
 ## 1. Instalación del SDK
@@ -19,8 +19,8 @@ bash setup-sdk.sh
   - `platforms;android-37.0` y `platforms;android-24` (`compileSdk 37`, `targetSdk 37`, `minSdk 24`).
   - `build-tools;37.0.0`.
   - `cmake;4.1.2`.
-  - `ndk;30.0.14904198` (NDK r30-rc1).
-  - Gradle `9.9.1` con Android Gradle Plugin (AGP) `9.5.1` y Java 11.
+  - `ndk;30.0.14904198` (NDK r30 beta 1).
+  - Gradle `9.9.1` con Android Gradle Plugin (AGP) `9.5.1` y JDK 21. El código fuente de la aplicación usa Java 11.
 
 > **Nota:** si ya dispones de un SDK/NDK compatible en otra ruta, no es necesario ejecutar `setup-sdk.sh`; basta con apuntar `sdk.dir` en `local.properties` a esa instalación.
 
@@ -29,16 +29,21 @@ bash setup-sdk.sh
 Una vez que el script `setup-sdk.sh` termine y el SDK esté listo, el proyecto se puede compilar ejecutando Gradle:
 
 ```bash
-./gradlew assembleDebug
+./gradlew :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:lintVitalRelease
+./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
 ```
 
-## 3. Ubicación del APK Generado
+## 3. Ubicación de los paquetes
 
-Después de una compilación exitosa, el archivo APK generado se encontrará en la siguiente ruta absoluta fuera del proyecto para mantener el espacio de trabajo limpio:
+Los paquetes quedan fuera del árbol de trabajo. La variante de producción usa la configuración de firma local.
 
 ```
 /tmp/flashrom/outputs/apk/debug/app-debug.apk
+/tmp/flashrom/outputs/apk/release/app-release.apk
+/tmp/flashrom/outputs/bundle/release/app-release.aab
 ```
+
+Para comprobar los motores nativos extraídos de los paquetes firmados, sigue la [guía de pruebas ARM con QEMU](emulador_flashrom/README.md#validación-de-los-ejecutables-android-de-producción).
 
 ## 4. Notas de Versión y Publicación en Google Play (28 idiomas obligatorio)
 
@@ -55,7 +60,7 @@ Siempre que se prepare un lanzamiento o se suba una actualización a **Google Pl
 
 ### Ciclo de vida de las notas de versión
 
-- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.0.0.md`.
+- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.0.1.md`.
 - **Eliminar las notas obsoletas.** Al preparar un nuevo lanzamiento, borra las notas de versiones anteriores (`RELEASE_NOTES_v*.md`) en lugar de acumularlas.
 - **No crear históricos de notas.** El historial completo ya queda en Git, en las releases de GitHub y en Google Play; no hace falta mantener copias antiguas en el árbol de trabajo.
 - **Verificar enlaces antes de borrar.** Comprueba que `README.md` y la documentación no enlacen a la nota que vas a eliminar; actualiza esos enlaces a la nota vigente.

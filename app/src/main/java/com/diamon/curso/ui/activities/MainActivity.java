@@ -1,45 +1,49 @@
 package com.diamon.curso.ui.activities;
 
-import com.diamon.curso.core.ArduinoI2cProtocol;
-import com.diamon.curso.core.AvrdudeBackend;
-import com.diamon.curso.core.BusPirateI2cProtocol;
-import com.diamon.curso.core.CapabilityRegistry;
-import com.diamon.curso.core.ChipCatalog;
-import com.diamon.curso.core.DeviceFunction;
-import com.diamon.curso.core.DeviceProfile;
-import com.diamon.curso.core.Eeprom24Backend;
-import com.diamon.curso.core.EepromTool;
-import com.diamon.curso.core.EspFlasherBackend;
-import com.diamon.curso.core.FirmwareAssistant;
-import com.diamon.curso.core.FlashromBackend;
-import com.diamon.curso.core.MemoryFamily;
-import com.diamon.curso.core.MiniproBackend;
-import com.diamon.curso.core.MiniproCatalog;
-import com.diamon.curso.core.OperationCoordinator;
-import com.diamon.curso.core.OperationRequest;
-import com.diamon.curso.core.OperationResult;
-import com.diamon.curso.core.OperationType;
-import com.diamon.curso.core.ProgrammerBackend;
-import com.diamon.curso.core.SupportLevel;
 import com.diamon.curso.R;
 import com.diamon.curso.ads.ConsentManager;
 import com.diamon.curso.ads.MostrarPublicidad;
 import com.diamon.curso.billing.BillingManager;
-import com.diamon.curso.core.PtyBridge;
-import com.diamon.curso.core.SpiSpeed;
-import com.diamon.curso.core.UsbController;
+import com.diamon.curso.binary.IntegrityManager;
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.DeviceFunction;
+import com.diamon.curso.core.DeviceProfile;
+import com.diamon.curso.core.EepromTool;
 import com.diamon.curso.core.FlashromExecutor;
 import com.diamon.curso.core.FlashromLayout;
-import com.diamon.curso.core.ProToolPolicy;
 import com.diamon.curso.core.FlashromOperationService;
-import com.diamon.curso.terminal.TerminalExecutor;
-import com.diamon.curso.ui.views.PinoutView;
-import com.diamon.curso.utils.AssetHelper;
-import com.diamon.curso.utils.WorkspaceFiles;
-import com.diamon.curso.binary.IntegrityManager;
+import com.diamon.curso.core.MemoryFamily;
+import com.diamon.curso.core.OperationCoordinator;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
+import com.diamon.curso.core.ProToolPolicy;
+import com.diamon.curso.core.PtyBridge;
+import com.diamon.curso.core.SpiSpeed;
+import com.diamon.curso.core.SupportLevel;
+import com.diamon.curso.core.UsbController;
+import com.diamon.curso.core.backend.BackendLauncher;
+import com.diamon.curso.core.backend.MiniproBackend;
+import com.diamon.curso.core.backend.ProgrammerBackend;
+import com.diamon.curso.core.backend.ProgrammerRouter;
+import com.diamon.curso.core.backend.SerialOptions;
+import com.diamon.curso.core.catalog.ChipCatalog;
+import com.diamon.curso.core.catalog.MiniproCatalog;
+import com.diamon.curso.core.serial.FirmwareAssistant;
+import com.diamon.curso.core.serial.SerialEepromReader;
 import com.diamon.curso.managers.ProAccessDialog;
 import com.diamon.curso.managers.ProPassManager;
 import com.diamon.curso.managers.SafetyVaultManager;
+import com.diamon.curso.terminal.NativeCommand;
+import com.diamon.curso.terminal.TerminalExecutor;
+import com.diamon.curso.ui.workbench.WorkbenchHelp;
+import com.diamon.curso.ui.workbench.CatalogPicker;
+import com.diamon.curso.ui.workbench.ModePicker;
+import com.diamon.curso.ui.workbench.OperationStatus;
+import com.diamon.curso.ui.workbench.RegionPicker;
+import com.diamon.curso.utils.AssetHelper;
+import com.diamon.curso.utils.WorkspaceFiles;
+
 import android.graphics.Typeface;
 
 import java.util.Locale;
@@ -65,8 +69,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.view.WindowManager;
-import android.text.Html;
-import android.text.method.LinkMovementMethod;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.Menu;
@@ -81,6 +83,7 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 
 import com.diamon.curso.ads.AdMobAdUnits;
+
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
@@ -93,6 +96,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.ImageButton;
 import com.diamon.curso.ui.views.LogScrollView;
+
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -111,9 +115,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -134,11 +136,6 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_DUMMY_CHIP_INDEX = "dummy_chip_index";
     private static final String KEY_SELECTED_CHIP = "selected_chip";
 
-    private static final int MULTI_OP_READ = 0;
-    private static final int MULTI_OP_WRITE = 1;
-    private static final int MULTI_OP_VERIFY = 2;
-    private static final int MULTI_OP_EXTRACT = 3;
-
     private TextView tvSelectedChip;
     private TextView tvChipSummary;
     private TextView tvSupportBadge;
@@ -147,10 +144,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnSelectFunction;
     private Button btnSelectFamily;
     private ImageButton btnClearChip;
-    private View layoutOpStatus;
-    private TextView tvOpPhase;
-    private android.widget.ProgressBar pbOpProgress;
-    private Button btnOpStop;
+    private OperationStatus operationStatus;
     private String selectedChip = "";
     private final List<String> lastDetectedChips = new ArrayList<>();
 
@@ -160,35 +154,17 @@ public class MainActivity extends AppCompatActivity {
     private MemoryFamily selectedFamily = MemoryFamily.SPI_NOR;
     private ChipCatalog.ChipProfile selectedChipProfile = null;
     private String detectedMiniproModel = "";
-    private boolean miniproLogicMode = false;
     private volatile String lastEquivalentCommand = "";
     private volatile OperationCoordinator.ActiveSession activeCoordinatorSession = null;
     private volatile OperationRequest activeOperationRequest = null;
     private volatile ProgrammerBackend activeOperationBackend = null;
     private volatile long activeOperationStartedAt = 0L;
-    private volatile boolean pendingMiniproProbe = false;
-
-    private final OperationCoordinator.SessionObserver coordinatorObserver =
-            new OperationCoordinator.SessionObserver() {
-                @Override
-                public void onSessionStarted(OperationCoordinator.ActiveSession session) {
-                    runOnUiThread(() -> showOperationStatusBar(session));
-                }
-
-                @Override
-                public void onSessionProgress(OperationCoordinator.ActiveSession session,
-                                              OperationCoordinator.ProgressEvent event) {
-                    runOnUiThread(() -> updateOperationProgressBar(session, event));
-                }
-
-                @Override
-                public void onSessionFinished(OperationResult result) {
-                    runOnUiThread(() -> hideOperationStatusBar(result));
-                }
-            };
-
-
-
+    private final ModePicker modes = new ModePicker(this,
+            (function, family) -> switchModeAndInvalidate(function, family, true),
+            () -> {
+                selectedProgrammer = "serprog";
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_PROGRAMMER, "serprog").apply();
+            }, this::clearSelectedChip);
 
     private UsbController usbController;
     private FlashromExecutor flashromExecutor;
@@ -405,19 +381,30 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
 
-
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        configureWindowAndServices();
+        bindViews();
+        restoreWorkspace();
+        configureUsb();
+        configureNativeExecutor();
+        restoreProgrammer();
+        configureBillingAndAds();
+        prepareRuntime();
+        bindHardwareActions();
+        handleUsbIntent(getIntent());
+    }
+
+    private void configureWindowAndServices() {
         // Pantalla completa inmersiva, igual que PIC k150.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().setStatusBarColor(androidx.core.content.ContextCompat.getColor(this, R.color.primary));
+        if (Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(getColor(R.color.primary));
         }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_main);
@@ -443,7 +430,9 @@ public class MainActivity extends AppCompatActivity {
                 "cf7ac082-49cd-4cef-bd2d-3f1a3377efa9",
                 Analytics.class,
                 Crashes.class);
+    }
 
+    private void bindViews() {
         layoutLoading = findViewById(R.id.layoutLoading);
         layoutMainUI = findViewById(R.id.layoutMainUI);
         tvLoadingText = findViewById(R.id.tvLoadingText);
@@ -476,23 +465,16 @@ public class MainActivity extends AppCompatActivity {
         btnSelectFunction = findViewById(R.id.btnSelectFunction);
         btnSelectFamily = findViewById(R.id.btnSelectFamily);
         btnClearChip = findViewById(R.id.btnClearChip);
-        layoutOpStatus = findViewById(R.id.layoutOpStatus);
-        tvOpPhase = findViewById(R.id.tvOpPhase);
-        pbOpProgress = findViewById(R.id.pbOpProgress);
-        btnOpStop = findViewById(R.id.btnOpStop);
-
-        OperationCoordinator.getInstance().addObserver(coordinatorObserver);
+        operationStatus = new OperationStatus(this, this::refreshUnifiedWorkbenchUI, this::abortActiveHardwareOperation);
         if (btnConnectionGuide != null) {
-            btnConnectionGuide.setOnClickListener(v -> showContextualPinoutDialog());
+            btnConnectionGuide.setOnClickListener(v -> WorkbenchHelp.contextual(this,
+                    usbController.getCurrentDeviceProfile(), selectedFamily, selectedChip, selectedProgrammer));
         }
         if (btnSelectFunction != null) {
-            btnSelectFunction.setOnClickListener(v -> showFunctionPickerDialog());
+            btnSelectFunction.setOnClickListener(v -> modes.function(usbController.getCurrentDeviceProfile()));
         }
         if (btnSelectFamily != null) {
-            btnSelectFamily.setOnClickListener(v -> showFamilyPickerDialog());
-        }
-        if (btnOpStop != null) {
-            btnOpStop.setOnClickListener(v -> abortActiveHardwareOperation());
+            btnSelectFamily.setOnClickListener(v -> modes.family(usbController.getCurrentDeviceProfile(), selectedFunction));
         }
         executor.execute(() -> {
             try {
@@ -503,7 +485,6 @@ public class MainActivity extends AppCompatActivity {
                 Log.w(TAG, "Error cargando catálogo de chips: " + e.getMessage());
             }
         });
-        syncActiveSessionUI();
 
         appBarLayout = findViewById(R.id.appBarLayout);
         adContainer = findViewById(R.id.adContainer);
@@ -524,7 +505,9 @@ public class MainActivity extends AppCompatActivity {
         btnPaste = findViewById(R.id.btnPaste);
         btnCopyLog = findViewById(R.id.btnCopyLog);
         btnTerminalClear = findViewById(R.id.btnTerminalClear);
+    }
 
+    private void restoreWorkspace() {
         selectedChip = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SELECTED_CHIP, "");
         updateChipSelectorUI();
 
@@ -563,7 +546,9 @@ public class MainActivity extends AppCompatActivity {
             hasUnexportedRead = false;
         }
         updateActiveFileUI();
+    }
 
+    private void configureUsb() {
         usbController = new UsbController(this, new UsbController.Callback() {
             @Override
             public void log(String message) {
@@ -617,7 +602,9 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         });
+    }
 
+    private void configureNativeExecutor() {
         flashromExecutor = new FlashromExecutor(this, new FlashromExecutor.Callback() {
             @Override
             public void log(String message) {
@@ -643,14 +630,7 @@ public class MainActivity extends AppCompatActivity {
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()
                             && flashromExecutor != null && flashromExecutor.isRunning()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.VISIBLE);
-                        if (layoutOpStatus != null && layoutOpStatus.getVisibility() != View.VISIBLE) {
-                            layoutOpStatus.setVisibility(View.VISIBLE);
-                            if (tvOpPhase != null) {
-                                tvOpPhase.setText(flashromNotificationText != null
-                                        ? flashromNotificationText : getString(R.string.v2_op_phase_running));
-                            }
-                            if (pbOpProgress != null) pbOpProgress.setIndeterminate(true);
-                        }
+                        operationStatus.showProcess(flashromNotificationText);
                         // El servicio en primer plano ya se inició antes de lanzar
                         // el proceso; aquí solo mantenemos CPU y pantalla activas.
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -677,8 +657,6 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onProcessFinished(int exitCode, String[] args, String fullOutput) {
                 FlashromOperationService.stop(MainActivity.this.getApplicationContext());
-                final boolean wasMiniproProbe = pendingMiniproProbe;
-                pendingMiniproProbe = false;
                 final OperationCoordinator.ActiveSession finishedSession = activeCoordinatorSession;
                 final OperationRequest finishedReq = activeOperationRequest;
                 final ProgrammerBackend finishedBackend = activeOperationBackend;
@@ -689,14 +667,20 @@ public class MainActivity extends AppCompatActivity {
                 activeOperationBackend = null;
                 activeOperationStartedAt = 0L;
 
-                if (wasMiniproProbe) {
+                boolean currentSession = finishedSession != null && !finishedSession.disconnectedDuringOp
+                        && !finishedSession.cancelRequested
+                        && OperationCoordinator.getInstance().isUsbSessionStillValid(finishedSession.request);
+                if (finishedReq != null && currentSession && exitCode == 0
+                        && CapabilityRegistry.ENGINE_MINIPRO.equals(finishedReq.engineId)
+                        && (finishedReq.operationType == OperationType.IDENTIFY_PROGRAMMER
+                        || MiniproBackend.isPresenceCheck(finishedReq.customArgs))) {
                     String model = MiniproBackend.parseProgrammerProbe(fullOutput);
                     if (model != null && !model.isEmpty()) {
                         detectedMiniproModel = model;
-                        MainActivity.this.log("[MiniPro] Hardware identificado: " + model);
+                        MainActivity.this.log("[MiniPro] " + model);
                         if (MiniproCatalog.programmerNeedsAlgorithmXml(model)
                                 && !MiniproBackend.hasAlgorithmXml(AssetHelper.getMiniproShareDir(MainActivity.this))) {
-                            MainActivity.this.log("[AVISO] " + getString(R.string.v2_minipro_t56_t76_blocked, model));
+                            MainActivity.this.log(getString(R.string.v2_minipro_t56_t76_blocked, model));
                         }
                     }
                     MainActivity.this.runOnUiThread(MainActivity.this::refreshUnifiedWorkbenchUI);
@@ -706,7 +690,13 @@ public class MainActivity extends AppCompatActivity {
                 OperationResult evaluatedResult = null;
                 if (finishedBackend != null && finishedReq != null) {
                     File outFile = (finishedReq.operationType == OperationType.READ) ? finishedReq.targetFile : null;
-                    evaluatedResult = finishedBackend.evaluate(finishedReq, exitCode, fullOutput, outFile, null, durationMs);
+                    BackendLauncher.releaseStaging(finishedReq);
+                    if (currentSession && SerialOptions.baud(finishedReq) > 0) usbController.closePtyBridge();
+                    evaluatedResult = currentSession
+                            ? finishedBackend.evaluate(finishedReq, exitCode, fullOutput, outFile, null, durationMs)
+                            : new OperationResult.Builder(finishedReq.sessionId, finishedSession.cancelRequested
+                                    ? OperationResult.Status.CANCELLED : OperationResult.Status.INTERRUPTED_DISCONNECTED)
+                                    .exitCode(-1).build();
                     if (!evaluatedResult.isSuccess()) {
                         effectiveExitCode = evaluatedResult.exitCode == 0 ? 1 : evaluatedResult.exitCode;
                         if (!evaluatedResult.message.isEmpty()) {
@@ -731,9 +721,7 @@ public class MainActivity extends AppCompatActivity {
                     releaseWakeLockAndScreenOn();
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.GONE);
-                        if (finishedSession == null && layoutOpStatus != null) {
-                            layoutOpStatus.setVisibility(View.GONE);
-                        }
+                        if (finishedSession == null) operationStatus.hideProcess();
                     }
                 });
 
@@ -830,7 +818,9 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         });
+    }
 
+    private void restoreProgrammer() {
         selectedProgrammer = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_PROGRAMMER, "ch341a_spi");
         selectedDummyChipIndex = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_DUMMY_CHIP_INDEX, 0);
         if (selectedDummyChipIndex < 0 || selectedDummyChipIndex >= DUMMY_CHIPS.length) {
@@ -848,7 +838,9 @@ public class MainActivity extends AppCompatActivity {
         }
         setupLogCopySupport();
         setupTerminalControls();
+    }
 
+    private void configureBillingAndAds() {
         proPassManager = new ProPassManager(this);
         proPassManager.setOnPassRestoredListener(expireTime -> actualizarEstadoProUI());
 
@@ -903,7 +895,9 @@ public class MainActivity extends AppCompatActivity {
         // Los anuncios se piden en onResume(), cuando la actividad ya está
         // visible, igual que C-PIC y PIC K150. Pedirlos aquí provocaba que el
         // primer intento se hiciera con la UI aún no mostrada.
+    }
 
+    private void prepareRuntime() {
         log(getString(R.string.str_log_started));
 
         // Lógica de inicio: primera instalación vs. aperturas posteriores
@@ -991,7 +985,9 @@ public class MainActivity extends AppCompatActivity {
 
         // Setup Broadcast Receiver via UsbController
         usbController.registerReceiver();
+    }
 
+    private void bindHardwareActions() {
         // Listener setup para todos los botones
         btnConnect.setOnClickListener(v -> usbController.searchAndRequestProgrammer(selectedProgrammer, prog -> {
             selectedProgrammer = prog;
@@ -1052,7 +1048,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 File active = requireActiveWorkspaceFile();
                 if (active == null) return;
-                confirmWriteBeforeExecution(active, () ->
+                confirmWriteBeforeExecution(active, sha ->
                         executeFlashromTask("-p", selectedProgrammer, "-w", lastReadFile),
                         () -> runAfterConfirmUnexportedRead(() ->
                                 executeFlashromTask("-p", selectedProgrammer, "-r", "bios.bin")));
@@ -1124,7 +1120,7 @@ public class MainActivity extends AppCompatActivity {
 
         btnEraseChip.setOnClickListener(v -> {
             String devLabel = currentDeviceDisplayName();
-            String famLabel = familyDisplayName(selectedFamily);
+            String famLabel = modes.familyDisplayName(selectedFamily);
             String chipLabel = (selectedChip != null && !selectedChip.isEmpty())
                     ? selectedChip : getString(R.string.str_chip_auto);
             new MaterialAlertDialogBuilder(this)
@@ -1146,8 +1142,6 @@ public class MainActivity extends AppCompatActivity {
                     .setNegativeButton(R.string.str_cancelar, null)
                     .show();
         });
-
-        handleUsbIntent(getIntent());
     }
 
     @Override
@@ -1489,6 +1483,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void ensureProgrammerThenRun(Runnable action) {
+        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+            log(getString(R.string.v2_operation_locked));
+            return;
+        }
+        if (!ProgrammerRouter.compatibleFlashrom(usbController.getCurrentDeviceProfile(), selectedProgrammer)) {
+            log(getString(R.string.v2_incompatible_operation));
+            return;
+        }
         if (selectedProgrammer == null || selectedProgrammer.trim().isEmpty()) {
             log(getString(R.string.str_log_err_no_prog_selected));
             return;
@@ -1513,13 +1515,11 @@ public class MainActivity extends AppCompatActivity {
         if (UsbController.needsPtyBridge(selectedProgrammer)) {
             if (!usbController.ensurePtyBridge(selectedProgrammer)) {
                 log(getString(R.string.str_log_warn_pty_not_ready));
-                action.run();
                 return;
             }
             PtyBridge ptyBridge = usbController.getPtyBridge();
             if (ptyBridge == null || !ptyBridge.isOpen()) {
                 log(getString(R.string.str_log_warn_pty_not_ready));
-                action.run();
                 return;
             }
 
@@ -1543,6 +1543,8 @@ public class MainActivity extends AppCompatActivity {
                         ? currentBridge.prepareForFlashromSession(8000)
                         : currentBridge.prepareForSerialSession();
                 runOnUiThread(() -> {
+                    if (usbController.getPtyBridge() != currentBridge || OperationCoordinator.getInstance().isBusy()
+                            || flashromExecutor.isRunning() || isFinishing() || isDestroyed()) return;
                     if (!ready) {
                         log(getString(R.string.str_log_err_prepare_serial));
                         currentBridge.close();
@@ -1752,7 +1754,7 @@ public class MainActivity extends AppCompatActivity {
      * es el directorio actual de la terminal interactiva.
      */
     private void executeCustomFlashromArgs(String[] args, File workDir) {
-        if (flashromExecutor.isRunning()) {
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
             log(getString(R.string.str_err_flashrom_running));
             return;
         }
@@ -1765,32 +1767,22 @@ public class MainActivity extends AppCompatActivity {
                     () -> executeCustomFlashromArgs(originalArgs, workDir));
             return;
         }
-        args = expandFlashromPaths(originalArgs);
-        args = applyVerifyWritePreference(args);
+        args = NativeCommand.expandPaths(getFilesDir(), originalArgs);
         if (hasReadToBiosArg(args)) {
             clearTransientRomState(false);
         }
 
         // ── Programadores seriales: si el comando usa "-p serprog/buspirate_spi/spidriver"
         // activar puente PTY↔USB ──
-        String detectedSerialProg = null;
-        String detectedProgBase = null;
-        for (int i = 0; i < args.length; i++) {
-            if ("-p".equals(args[i]) && i + 1 < args.length) {
-                String pVal = args[i + 1];
-                int colon = pVal.indexOf(':');
-                detectedProgBase = (colon > 0) ? pVal.substring(0, colon) : pVal;
-                if (pVal.startsWith("serprog") || pVal.startsWith("buspirate_spi") || pVal.startsWith("spidriver")) {
-                    detectedSerialProg = detectedProgBase;
-                }
-                break;
-            }
+        String programmer = ProgrammerRouter.flashromProgrammer(args);
+        if (!ProgrammerRouter.compatibleFlashrom(usbController.getCurrentDeviceProfile(), programmer)) {
+            log(getString(R.string.v2_incompatible_operation));
+            return;
         }
-        // Un programador USB directo no debe ejecutarse con el puente PTY abierto.
-        if (detectedSerialProg == null && detectedProgBase != null
-                && !detectedProgBase.startsWith("dummy")
-                && !UsbController.isLocalProgrammer(detectedProgBase)) {
-            usbController.closePtyBridge();
+        String detectedSerialProg = UsbController.needsPtyBridge(programmer) ? programmer.split(":", 2)[0] : null;
+        if (ProgrammerRouter.usesUsb(programmer) && !usbController.ensurePtyBridge(programmer)) {
+            log(getString(R.string.str_log_err_prepare_serial));
+            return;
         }
 
         if (detectedSerialProg != null && usbController.getPtyBridge() != null && usbController.getPtyBridge().isOpen()) {
@@ -1808,11 +1800,14 @@ public class MainActivity extends AppCompatActivity {
             final String bareProgName = detectedSerialProg;
             List<String> argList = new ArrayList<>();
             for (int i = 0; i < args.length; i++) {
-                if ("-p".equals(args[i]) && i + 1 < args.length
-                        && (bareProgName.equals(args[i + 1]) || args[i + 1].startsWith(bareProgName + ":"))) {
+                if (("-p".equals(args[i]) || "--programmer".equals(args[i])) && i + 1 < args.length
+                        && programmer.equals(args[i + 1])) {
                     argList.add("-p");
                     argList.add(usbController.buildPtyProgrammerParam(bareProgName));
                     i++;
+                } else if (args[i].equals("-p" + programmer) || args[i].equals("--programmer=" + programmer)) {
+                    argList.add("-p");
+                    argList.add(usbController.buildPtyProgrammerParam(bareProgName));
                 } else {
                     argList.add(args[i]);
                 }
@@ -1839,7 +1834,7 @@ public class MainActivity extends AppCompatActivity {
         // la notificación persistente evita que Android mate el proceso nativo.
         FlashromOperationService.start(this, flashromNotificationText);
 
-        flashromExecutor.execute(preferredFlashromBin, args, usbController.getCurrentFd(),
+        flashromExecutor.execute(preferredFlashromBin, args, ProgrammerRouter.usesUsb(programmer) ? usbController.getCurrentFd() : -1,
                 UsbController.needsPtyBridge(detectedSerialProg != null ? detectedSerialProg : ""),
                 operationDir);
     }
@@ -1879,45 +1874,27 @@ public class MainActivity extends AppCompatActivity {
         return false;
     }
 
-    /**
-     * La terminal usa ~ como raíz del espacio de trabajo. flashrom no expande
-     * el tilde por sí mismo, así que convertimos los argumentos ~/... a rutas
-     * absolutas antes de lanzarlo.
-     */
-    private String[] expandFlashromPaths(String[] args) {
-        if (args == null) {
-            return new String[0];
-        }
-        String[] expanded = Arrays.copyOf(args, args.length);
-        for (int i = 0; i < expanded.length; i++) {
-            String arg = expanded[i];
-            if (arg == null) continue;
-            if ("~".equals(arg)) {
-                expanded[i] = getFilesDir().getAbsolutePath();
-            } else if (arg.startsWith("~/")) {
-                expanded[i] = new File(getFilesDir(), arg.substring(2)).getAbsolutePath();
-            }
-        }
-        return expanded;
-    }
-
     private void executeFlashromTask(String... args) {
         executeFlashromTaskInDir(getFilesDir(), args);
     }
 
     private void executeFlashromTaskInDir(File workDir, String... args) {
-        if (flashromExecutor.isRunning()) {
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
             log(getString(R.string.str_err_flashrom_running));
             return;
         }
 
+        if (!ProgrammerRouter.compatibleFlashrom(usbController.getCurrentDeviceProfile(), selectedProgrammer)) {
+            log(getString(R.string.v2_incompatible_operation));
+            return;
+        }
         // Dummy y los programadores de bus local no necesitan FD de USB.
         if (!usbController.isConnected() && !isDummyProgrammer() && !isLocalProgrammer()) {
             log(getString(R.string.str_err_logical_usb_lost));
             return;
         }
 
-        args = expandFlashromPaths(args);
+        args = NativeCommand.expandPaths(getFilesDir(), args);
         if (hasReadToBiosArg(args)) {
             clearTransientRomState(false);
         }
@@ -1999,7 +1976,8 @@ public class MainActivity extends AppCompatActivity {
         flashromNotificationText = describeFlashromOperation(resolvedArgs);
         FlashromOperationService.start(this, flashromNotificationText);
 
-        flashromExecutor.execute(preferredFlashromBin, resolvedArgs, usbController.getCurrentFd(),
+        flashromExecutor.execute(preferredFlashromBin, resolvedArgs,
+                ProgrammerRouter.usesUsb(selectedProgrammer) ? usbController.getCurrentFd() : -1,
                 UsbController.needsPtyBridge(selectedProgrammer), operationDir);
     }
 
@@ -2255,7 +2233,7 @@ public class MainActivity extends AppCompatActivity {
     private void updateTerminalPrompt() {
         if (tvPrompt == null) return;
         String path = terminalExecutor != null ? terminalExecutor.getDisplayPath(terminalExecutor.getCurrentDir()) : "~";
-        tvPrompt.setText(path + " " + getString(R.string.terminal_prompt));
+        tvPrompt.setText(getString(R.string.terminal_prompt_path, path, getString(R.string.terminal_prompt)));
     }
 
     private void toggleControlsVisibility() {
@@ -2398,10 +2376,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleTerminalFlashromCommand(String[] tokens, File workingDir) {
-        if (tokens == null || tokens.length == 0) {
+        if (tokens == null || tokens.length == 0) return;
+        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+            log(getString(R.string.v2_operation_locked));
             return;
         }
-        String cmd = tokens[0].toLowerCase(Locale.US);
+        String engine = NativeCommand.engine(tokens[0]);
+        String cmd = engine != null ? engine : tokens[0].toLowerCase(Locale.US);
         File workDir = (workingDir != null && workingDir.isDirectory()) ? workingDir : getFilesDir();
 
         EepromTool tool = EepromTool.fromCommand(tokens[0]);
@@ -2409,24 +2390,15 @@ public class MainActivity extends AppCompatActivity {
             handleEepromTerminalCommand(tool, tokens, workDir);
             return;
         }
-        if ("minipro".equals(cmd) || "./minipro".equals(cmd) || "minipro_bin".equals(cmd)) {
-            handleMiniproTerminalCommand(tokens, workDir);
+        if ("minipro".equals(cmd) || "avrdude".equals(cmd) || "espflasher".equals(cmd)) {
+            handleBackendCommand(cmd, tokens, workDir);
             return;
         }
-        if ("memtool".equals(cmd) || "./memtool".equals(cmd)) {
+        if ("memtool".equals(cmd)) {
             handleMemtoolTerminalCommand(tokens, workDir);
             return;
         }
-        if ("avrdude".equals(cmd) || "./avrdude".equals(cmd) || "avrdude_bin".equals(cmd)) {
-            handleAvrdudeTerminalCommand(tokens, workDir);
-            return;
-        }
-        if ("espflasher".equals(cmd) || "./espflasher".equals(cmd) || "espflasher_bin".equals(cmd)) {
-            handleEspFlasherTerminalCommand(tokens, workDir);
-            return;
-        }
-
-        if ("flashrom".equals(cmd) || "./flashrom".equals(cmd) || "flashrom_bin".equals(cmd)) {
+        if ("flashrom".equals(cmd)) {
             String[] args = tokens.length > 1 ? Arrays.copyOfRange(tokens, 1, tokens.length) : new String[0];
             if (args.length == 0) {
                 log(getString(R.string.str_log_write_command_help));
@@ -2460,13 +2432,7 @@ public class MainActivity extends AppCompatActivity {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString(KEY_PROGRAMMER, selectedProgrammer).apply();
                 log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
-                boolean canRun = isDummyProgrammer() || isLocalProgrammer()
-                        || (usbController != null && usbController.isConnected());
-                btnProbe.setEnabled(canRun);
-                btnVerify.setEnabled(canRun);
-                btnRead.setEnabled(canRun);
-                btnWrite.setEnabled(canRun);
-                btnEraseChip.setEnabled(canRun);
+                refreshUnifiedWorkbenchUI();
             }
             return;
         }
@@ -2532,15 +2498,16 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
         }
-        if (flashromExecutor.isRunning()) {
+        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
             log(getString(R.string.str_err_eeprom_running));
             return;
         }
-        String[] expandedArgs = expandFlashromPaths(args);
+        String[] expandedArgs = NativeCommand.expandPaths(getFilesDir(), args);
         operationWorkingDir = workingDir;
         flashromNotificationText = getString(R.string.eeprom_operation_title, tool.name(), describeEepromOperation(expandedArgs));
         log("$ " + tool.command + " " + android.text.TextUtils.join(" ", expandedArgs));
         FlashromOperationService.start(this, flashromNotificationText);
+        if (fd >= 0) usbController.closePtyBridge();
         // Reutilizar el paso del descriptor USB por JNI, sin puente serie ni PTY.
         flashromExecutor.execute(binary, expandedArgs, fd, false, workingDir);
     }
@@ -2585,53 +2552,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private File resolveAgainstDir(File baseDir, String path) {
-        if (path == null || path.trim().isEmpty()) {
-            return null;
-        }
-        String p = path.trim();
-        File filesDir = getFilesDir();
-        File f;
-        if (p.equals("~")) {
-            f = new File(filesDir.getAbsolutePath());
-        } else if (p.startsWith("~/")) {
-            f = new File(filesDir, p.substring(2));
-        } else if (p.equals("/")) {
-            f = new File(filesDir.getAbsolutePath());
-        } else if (p.equals(filesDir.getAbsolutePath())
-                || p.startsWith(filesDir.getAbsolutePath() + File.separator)) {
-            f = new File(p);
-        } else if (p.startsWith("/")) {
-            f = new File(filesDir, p.substring(1));
-        } else {
-            f = new File(baseDir != null ? baseDir : filesDir, p);
-        }
-        try {
-            String root = filesDir.getCanonicalPath();
-            String target = f.getCanonicalPath();
-            if (!target.equals(root) && !target.startsWith(root + File.separator)) {
-                return null;
-            }
-            return f;
-        } catch (Exception e) {
-            return null;
-        }
+        return WorkspaceFiles.resolve(getFilesDir(), baseDir, path);
     }
 
     private String toWorkspaceRelative(File file) {
-        if (file == null) return null;
-        try {
-            String root = getFilesDir().getCanonicalPath();
-            String target = file.getCanonicalPath();
-            if (target.equals(root)) {
-                return "";
-            }
-            if (target.startsWith(root + File.separator)) {
-                return target.substring(root.length() + 1).replace(File.separatorChar, '/');
-            }
-            return null;
-        } catch (Exception e) {
-            return null;
-        }
+        return WorkspaceFiles.relative(getFilesDir(), file);
     }
 
     private File requireActiveWorkspaceFile() {
@@ -2685,307 +2610,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private boolean isWorkspaceSystemEntry(File root, File f) {
-        String name = f.getName();
-        if (name.startsWith(".")) {
-            return true;
-        }
-        return WorkspaceFiles.isSystemEntry(root, f);
-    }
-
-    private void showMultiFileWizard() {
-        String[] ops = new String[] {
-                getString(R.string.multi_op_read),
-                getString(R.string.multi_op_write),
-                getString(R.string.multi_op_verify),
-                getString(R.string.multi_op_extract)
-        };
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.dialog_multi_file_title)
-                .setItems(ops, (dialog, which) -> showMultiLayoutPicker(which))
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private void collectLayoutFiles(File dir, List<File> out) {
-        if (dir == null || !dir.exists() || !dir.isDirectory() || out.size() >= 300) {
-            return;
-        }
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        File root = getFilesDir();
-        Arrays.sort(files, (a, b) -> {
-            if (a.isDirectory() && !b.isDirectory()) return -1;
-            if (!a.isDirectory() && b.isDirectory()) return 1;
-            return a.getName().compareToIgnoreCase(b.getName());
-        });
-        for (File f : files) {
-            if (f.getName().startsWith(".")) continue;
-            if (isWorkspaceSystemEntry(root, f)) continue;
-            if (f.isDirectory()) {
-                collectLayoutFiles(f, out);
-            } else {
-                String lower = f.getName().toLowerCase(Locale.US);
-                if (lower.endsWith(".txt") || lower.endsWith(".layout")
-                        || lower.endsWith(".lay") || lower.endsWith(".romlayout")
-                        || lower.endsWith(".conf")) {
-                    out.add(f);
-                }
-            }
-        }
-    }
-
-    private void showMultiLayoutPicker(int operation) {
-        List<File> layouts = new ArrayList<>();
-        collectLayoutFiles(getFilesDir(), layouts);
-        Collections.sort(layouts, (a, b) -> {
-            String ra = toWorkspaceRelative(a);
-            String rb = toWorkspaceRelative(b);
-            return (ra != null ? ra : a.getName()).compareToIgnoreCase(rb != null ? rb : b.getName());
-        });
-        List<String> labels = new ArrayList<>();
-        for (File f : layouts) {
-            String rel = toWorkspaceRelative(f);
-            labels.add((rel != null ? rel : f.getName()) + "  ("
-                    + TerminalExecutor.formatFileSize(f.length()) + ")");
-        }
-        labels.add(getString(R.string.multi_layout_manual));
-        String[] items = labels.toArray(new String[0]);
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.multi_select_layout_title)
-                .setItems(items, (dialog, which) -> {
-                    if (which == layouts.size()) {
-                        showMultiLayoutManualPrompt(operation);
-                    } else {
-                        File layout = layouts.get(which);
-                        String rel = toWorkspaceRelative(layout);
-                        if (rel != null && !rel.isEmpty()) {
-                            openMultiRegionDialog(operation, layout, rel);
-                        }
-                    }
-                })
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private void showMultiLayoutManualPrompt(int operation) {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (18 * getResources().getDisplayMetrics().density);
-        layout.setPadding(pad, pad / 2, pad, pad / 2);
-
-        final EditText input = new EditText(this);
-        input.setHint(R.string.multi_layout_manual_hint);
-        input.setText(R.string.str_default_layout_file);
-        input.setTextColor(getColor(R.color.text_primary));
-        input.setHintTextColor(getColor(R.color.text_secondary));
-        input.setTextSize(14);
-        input.setTypeface(Typeface.MONOSPACE);
-        input.setBackgroundResource(R.drawable.bg_input_field);
-        int padInner = (int) (12 * getResources().getDisplayMetrics().density);
-        input.setPadding(padInner, padInner, padInner, padInner);
-        layout.addView(input);
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.multi_layout_manual_title)
-                .setView(layout)
-                .setPositiveButton(R.string.str_ok, (dialog, which) -> {
-                    String name = input.getText() == null ? "" : input.getText().toString().trim();
-                    if (name.startsWith("~/")) name = name.substring(2);
-                    if (name.isEmpty() || name.startsWith("/") || name.contains("..")) {
-                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    File file = resolveAgainstDir(getFilesDir(), name);
-                    if (file == null || !file.exists() || !file.isFile()) {
-                        String msg = getString(R.string.multi_layout_invalid, name);
-                        log(msg);
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    String rel = toWorkspaceRelative(file);
-                    if (rel != null && !rel.isEmpty()) {
-                        openMultiRegionDialog(operation, file, rel);
-                    }
-                })
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private void openMultiRegionDialog(int operation, File layoutFile, String layoutRelative) {
-        final List<FlashromLayout.Region> regions;
-        try {
-            regions = FlashromLayout.parse(layoutFile);
-        } catch (Exception e) {
-            String msg = getString(R.string.multi_layout_invalid, e.getMessage());
-            log(msg);
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        if (operation == MULTI_OP_EXTRACT) {
-            StringBuilder names = new StringBuilder();
-            for (int i = 0; i < regions.size(); i++) {
-                if (i > 0) names.append(", ");
-                names.append(regions.get(i).name);
-            }
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.multi_extract_confirm)
-                    .setMessage(getString(R.string.multi_extract_message,
-                            regions.size(), names.toString()))
-                    .setPositiveButton(R.string.multi_btn_run,
-                            (d, w) -> runMultiRegionOperation(operation, layoutRelative, null))
-                    .setNegativeButton(R.string.str_cancelar, null)
-                    .show();
-            return;
-        }
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout rootLayout = new LinearLayout(this);
-        rootLayout.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        rootLayout.setPadding(pad, pad / 2, pad, pad / 2);
-        rootLayout.setBackgroundColor(getColor(R.color.surface_dark));
-
-        TextView tvHelp = new TextView(this);
-        tvHelp.setText(R.string.multi_regions_help);
-        tvHelp.setTextColor(getColor(R.color.text_secondary));
-        tvHelp.setTextSize(12);
-        tvHelp.setLineSpacing(0, 1.15f);
-        tvHelp.setPadding(0, 0, 0, (int) (10 * getResources().getDisplayMetrics().density));
-        rootLayout.addView(tvHelp);
-
-        final List<android.widget.CheckBox> checks = new ArrayList<>();
-        final List<EditText> edits = new ArrayList<>();
-        int rowPad = (int) (4 * getResources().getDisplayMetrics().density);
-        for (FlashromLayout.Region region : regions) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setPadding(0, rowPad, 0, rowPad);
-
-            android.widget.CheckBox cb = new android.widget.CheckBox(this);
-            cb.setText(region.name);
-            cb.setTextColor(getColor(R.color.text_primary));
-            cb.setTextSize(12);
-            cb.setTypeface(Typeface.MONOSPACE);
-            cb.setSingleLine(true);
-            cb.setButtonTintList(getColorStateList(R.color.btn_tint_blue));
-
-            EditText et = new EditText(this);
-            et.setHint(R.string.multi_region_file_hint);
-            et.setTextSize(12);
-            et.setTypeface(Typeface.MONOSPACE);
-            et.setSingleLine(true);
-            et.setTextColor(getColor(R.color.secondary));
-            et.setHintTextColor(getColor(R.color.text_secondary));
-            et.setBackgroundResource(R.drawable.bg_input_field);
-            int inner = (int) (8 * getResources().getDisplayMetrics().density);
-            et.setPadding(inner, inner, inner, inner);
-
-            String defaultFile = region.name + ".bin";
-            if (operation == MULTI_OP_READ) {
-                cb.setChecked(true);
-                et.setText(defaultFile);
-            } else {
-                File existing = resolveWorkspaceFile(defaultFile);
-                cb.setChecked(existing != null && existing.isFile());
-                et.setText(defaultFile);
-            }
-
-            row.addView(cb);
-            LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            etLp.setMargins((int) (8 * getResources().getDisplayMetrics().density), 0, 0, 0);
-            row.addView(et, etLp);
-            rootLayout.addView(row);
-            checks.add(cb);
-            edits.add(et);
-        }
-        scroll.addView(rootLayout);
-
-        final AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.multi_regions_title)
-                .setView(scroll)
-                .setPositiveButton(R.string.multi_btn_run, null)
-                .setNegativeButton(R.string.str_cancelar, null)
-                .create();
-
-        dialog.setOnShowListener(d -> {
-            Button runButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            if (runButton == null) return;
-            runButton.setOnClickListener(v -> {
-                Map<String, String> regionFiles = new LinkedHashMap<>();
-                for (int i = 0; i < regions.size(); i++) {
-                    if (!checks.get(i).isChecked()) continue;
-                    String regionName = regions.get(i).name;
-                    String name = edits.get(i).getText() == null
-                            ? "" : edits.get(i).getText().toString().trim();
-                    if (name.startsWith("~/")) name = name.substring(2);
-                    if (name.isEmpty() || name.startsWith("/") || name.contains("..")) {
-                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    File file = resolveAgainstDir(getFilesDir(), name);
-                    if (file == null || file.equals(getFilesDir()) || file.isDirectory()
-                            || WorkspaceFiles.isSystemPath(getFilesDir(), file)) {
-                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (operation == MULTI_OP_READ) {
-                        File parent = file.getParentFile();
-                        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                            Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                    } else if (!file.exists() || !file.isFile()) {
-                        String msg = getString(R.string.multi_file_missing, regionName, name);
-                        log(msg);
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    String rel = toWorkspaceRelative(file);
-                    if (rel == null || rel.isEmpty()) {
-                        Toast.makeText(this, R.string.str_invalid_filename, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    regionFiles.put(regionName, rel);
-                }
-                if (regionFiles.isEmpty()) {
-                    Toast.makeText(this, R.string.multi_no_regions_selected, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                dialog.dismiss();
-                runMultiRegionOperation(operation, layoutRelative, regionFiles);
-            });
-        });
-        dialog.show();
-    }
-
-    private void runMultiRegionOperation(int operation, String layoutRelative,
-                                         Map<String, String> regionFiles) {
-        String opFlag;
-        switch (operation) {
-            case MULTI_OP_WRITE:
-                opFlag = FlashromLayout.OP_WRITE;
-                break;
-            case MULTI_OP_VERIFY:
-                opFlag = FlashromLayout.OP_VERIFY;
-                break;
-            case MULTI_OP_EXTRACT:
-                opFlag = FlashromLayout.OP_EXTRACT;
-                break;
-            case MULTI_OP_READ:
-            default:
-                opFlag = FlashromLayout.OP_READ;
-                break;
-        }
-        List<String> args = FlashromLayout.buildRegionArgs(
-                selectedProgrammer, layoutRelative, opFlag, regionFiles);
-        ensureProgrammerThenRun(() -> executeFlashromTaskInDir(
-                getFilesDir(), args.toArray(new String[0])));
-    }
-
     private void showWorkspaceFilesDialog(File dir) {
         File filesDir = getFilesDir();
         if (dir == null || !dir.exists() || !dir.isDirectory()) {
@@ -3016,7 +2640,7 @@ public class MainActivity extends AppCompatActivity {
                 return a.getName().compareToIgnoreCase(b.getName());
             });
             for (File f : raw) {
-                if (isWorkspaceSystemEntry(filesDir, f)) continue;
+                if (WorkspaceFiles.isHiddenOrSystem(filesDir, f)) continue;
                 entries.add(f);
             }
         }
@@ -3235,7 +2859,16 @@ public class MainActivity extends AppCompatActivity {
             showWorkspaceFilesDialog(getFilesDir());
             return true;
         } else if (id == R.id.action_multi_file) {
-            showMultiFileWizard();
+            String programmer = selectedProgrammer;
+            long generation = usbController.getCurrentSessionGeneration();
+            new RegionPicker(this, programmer, this::log, args -> {
+                if (!java.util.Objects.equals(programmer, selectedProgrammer)
+                        || generation != usbController.getCurrentSessionGeneration()) {
+                    log(getString(R.string.str_err_logical_usb_lost));
+                    return;
+                }
+                ensureProgrammerThenRun(() -> executeFlashromTaskInDir(getFilesDir(), args));
+            }).show();
             return true;
         } else if (id == R.id.action_emergency_rollback) {
             handleProFeature(getString(R.string.menu_emergency_rollback), this::showEmergencyRollbackDialog);
@@ -3280,10 +2913,10 @@ public class MainActivity extends AppCompatActivity {
                     () -> startActivity(new Intent(this, Sha256Activity.class)));
             return true;
         } else if (id == R.id.action_pinouts) {
-            showPinoutsDialog();
+            WorkbenchHelp.pinouts(this);
             return true;
         } else if (id == R.id.action_about) {
-            showAboutDialog();
+            WorkbenchHelp.about(this);
             return true;
         } else if (id == R.id.action_policy) {
             startActivity(new Intent(this, PolicyActivity.class));
@@ -3431,8 +3064,6 @@ public class MainActivity extends AppCompatActivity {
         builder.show();
     }
 
-
-
     private void showIntegrityDialog() {
         File binFile = new File(getFilesDir(), "bios.bin");
         if (!binFile.exists() || binFile.length() == 0) {
@@ -3549,124 +3180,6 @@ public class MainActivity extends AppCompatActivity {
                 .setMessage(R.string.donate_thank_you_message)
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
-    }
-
-    private void showAboutDialog() {
-        View aboutView = getLayoutInflater().inflate(R.layout.dialog_about, null);
-        TextView tvVersion = aboutView.findViewById(R.id.tvAboutVersion);
-        tvVersion.setText(getString(R.string.str_about_version,
-                com.diamon.curso.BuildConfig.VERSION_NAME,
-                com.diamon.curso.BuildConfig.VERSION_CODE));
-
-        TextView aboutText = aboutView.findViewById(R.id.tvAboutContent);
-        aboutText.setMovementMethod(LinkMovementMethod.getInstance());
-        String aboutHtml = getString(R.string.str_about_html);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            aboutText.setText(Html.fromHtml(aboutHtml, Html.FROM_HTML_MODE_COMPACT));
-        } else {
-            @SuppressWarnings("deprecation")
-            CharSequence text = Html.fromHtml(aboutHtml);
-            aboutText.setText(text);
-        }
-
-        new MaterialAlertDialogBuilder(this)
-                .setView(aboutView)
-                .setPositiveButton(R.string.str_close, null)
-                .show();
-    }
-
-    private void showPinoutsDialog() {
-        String[] pinoutOptions = {
-                getString(R.string.str_pinout_ch341a),
-                getString(R.string.str_pinout_soic8),
-                getString(R.string.str_pinout_arduino),
-                getString(R.string.str_pinout_buspirate),
-                getString(R.string.str_pinout_spidriver),
-                getString(R.string.str_pinout_spi_bus),
-                getString(R.string.str_pinout_lpc_bus),
-                getString(R.string.str_pinout_i2c_24c),
-                getString(R.string.str_pinout_24lc1025),
-                getString(R.string.str_pinout_ftdi_i2c),
-                getString(R.string.str_pinout_ch347),
-                getString(R.string.str_pinout_microwire),
-                getString(R.string.str_pinout_at45db),
-                getString(R.string.str_pinout_avr_icsp),
-                getString(R.string.str_pinout_esp_uart),
-                getString(R.string.str_pinout_minipro_zif)
-        };
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.str_pinouts_de_hard)
-                .setItems(pinoutOptions, (dialog, which) -> showPinoutByIndex(pinoutOptions[which], which))
-                .setNegativeButton(R.string.str_close, null)
-                .show();
-    }
-
-    private void showPinoutByIndex(String title, int which) {
-        android.widget.ImageView iv = new android.widget.ImageView(this);
-        iv.setBackgroundColor(getColor(R.color.surface_dark));
-        int pad = (int) (8 * getResources().getDisplayMetrics().density);
-        iv.setPadding(pad, pad, pad, pad);
-        switch (which) {
-            case 0: PinoutView.dibujarCH341A(this, iv); break;
-            case 1: PinoutView.dibujarSOIC8(this, iv); break;
-            case 2: PinoutView.dibujarArduinoSerprog(this, iv); break;
-            case 3: PinoutView.dibujarBusPirate(this, iv); break;
-            case 4: PinoutView.dibujarSPIDriver(this, iv); break;
-            case 5: PinoutView.dibujarSPI(this, iv); break;
-            case 6: PinoutView.dibujarLPC(this, iv); break;
-            case 7: PinoutView.dibujarI2c24Cxx(this, iv, false); break;
-            case 8: PinoutView.dibujarI2c24Cxx(this, iv, true); break;
-            case 9: PinoutView.dibujarFtdiMpsseI2c(this, iv); break;
-            case 10: PinoutView.dibujarCh347(this, iv); break;
-            case 11: PinoutView.dibujarMicrowire93C(this, iv); break;
-            case 12: PinoutView.dibujarDataFlashAt45db(this, iv); break;
-            case 13: PinoutView.dibujarAvrIcsp(this, iv); break;
-            case 14: PinoutView.dibujarEspUart(this, iv); break;
-            default: PinoutView.dibujarMiniproZif(this, iv); break;
-        }
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(iv);
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setView(scroll)
-                .setPositiveButton(R.string.str_close, null)
-                .show();
-    }
-
-    private void showContextualPinoutDialog() {
-        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
-        if (selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL
-                || (profile != null && profile.role == DeviceProfile.Role.UNIVERSAL_PROGRAMMER)) {
-            showPinoutByIndex(getString(R.string.str_pinout_minipro_zif), 15);
-        } else if (selectedFamily == MemoryFamily.AVR_MCU) {
-            showPinoutByIndex(getString(R.string.str_pinout_avr_icsp), 13);
-        } else if (selectedFamily == MemoryFamily.ESP_FIRMWARE) {
-            showPinoutByIndex(getString(R.string.str_pinout_esp_uart), 14);
-        } else if (selectedFamily == MemoryFamily.MICROWIRE_EEPROM) {
-            showPinoutByIndex(getString(R.string.str_pinout_microwire), 11);
-        } else if (selectedFamily == MemoryFamily.DATAFLASH) {
-            showPinoutByIndex(getString(R.string.str_pinout_at45db), 12);
-        } else if (selectedFamily == MemoryFamily.I2C_EEPROM) {
-            if (profile != null && profile.id.startsWith("ft")) {
-                showPinoutByIndex(getString(R.string.str_pinout_ftdi_i2c), 9);
-            } else if (selectedChip != null && selectedChip.toLowerCase(Locale.US).contains("1025")) {
-                showPinoutByIndex(getString(R.string.str_pinout_24lc1025), 8);
-            } else {
-                showPinoutByIndex(getString(R.string.str_pinout_i2c_24c), 7);
-            }
-        } else if (profile != null && profile.id.startsWith("ch347")) {
-            showPinoutByIndex(getString(R.string.str_pinout_ch347), 10);
-        } else if ("buspirate_spi".equals(selectedProgrammer)) {
-            showPinoutByIndex(getString(R.string.str_pinout_buspirate), 3);
-        } else if ("spidriver".equals(selectedProgrammer)) {
-            showPinoutByIndex(getString(R.string.str_pinout_spidriver), 4);
-        } else if ("serprog".equals(selectedProgrammer)) {
-            showPinoutByIndex(getString(R.string.str_pinout_arduino), 2);
-        } else {
-            showPinoutByIndex(getString(R.string.str_pinout_ch341a), 0);
-        }
     }
 
     private void executeMainDummyCommand(String action) {
@@ -3858,9 +3371,6 @@ public class MainActivity extends AppCompatActivity {
         selectedChip = chip.trim();
         selectedChipProfile = (chipCatalog != null && !selectedChip.isEmpty())
                 ? chipCatalog.findExact(selectedChip, selectedFamily) : null;
-        if (selectedChipProfile == null && chipCatalog != null && !selectedChip.isEmpty()) {
-            selectedChipProfile = chipCatalog.findExact(selectedChip, null);
-        }
         if (selectedChipProfile != null) {
             ChipCatalog.recordRecent(this, selectedChipProfile.family, selectedChipProfile.id);
         }
@@ -3884,6 +3394,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showChipSelectionDialog() {
+        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+            log(getString(R.string.v2_operation_locked));
+            return;
+        }
         if (selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL) {
             showMiniproCatalogSearchDialog();
             return;
@@ -4062,7 +3576,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        OperationCoordinator.getInstance().removeObserver(coordinatorObserver);
+        if (operationStatus != null) operationStatus.detach();
         proTimerHandler.removeCallbacks(proTimerRunnable);
         optionsMenu = null;
         releaseWakeLockAndScreenOn();
@@ -4271,9 +3785,6 @@ public class MainActivity extends AppCompatActivity {
     // ── Flujo unificado multimotor v2.0.0 ────────────────────────────────
 
     private boolean isUnifiedNonFlashromMode() {
-        if (isDummyProgrammer() || isLocalProgrammer()) {
-            return false;
-        }
         if (selectedFunction == DeviceFunction.FLASHROM_DIRECT) {
             return false;
         }
@@ -4291,38 +3802,6 @@ public class MainActivity extends AppCompatActivity {
         return selectedProgrammer != null ? selectedProgrammer : "ch341a_spi";
     }
 
-    private String functionDisplayName(DeviceFunction fn) {
-        if (fn == null) return getString(R.string.v2_func_external_memory);
-        switch (fn) {
-            case AVR_MCU: return getString(R.string.v2_func_avr_mcu);
-            case ESPRESSIF_BOARD: return getString(R.string.v2_func_espressif);
-            case UNIVERSAL_PROGRAMMER: return getString(R.string.v2_func_universal_minipro);
-            case FLASHROM_DIRECT: return getString(R.string.v2_func_flashrom_direct);
-            case EXTERNAL_MEMORY:
-            default: return getString(R.string.v2_func_external_memory);
-        }
-    }
-
-    private String familyDisplayName(MemoryFamily fam) {
-        if (fam == null) return getString(R.string.v2_family_spi_nor);
-        switch (fam) {
-            case I2C_EEPROM: return getString(R.string.v2_family_i2c_24c);
-            case SPI_EEPROM: return getString(R.string.v2_family_spi_eeprom);
-            case MICROWIRE_EEPROM: return getString(R.string.v2_family_microwire_93c);
-            case DATAFLASH: return getString(R.string.v2_family_dataflash);
-            case SPI_NAND: return getString(R.string.v2_family_spi_nand);
-            case AVR_MCU: return getString(R.string.v2_family_avr);
-            case ESP_FIRMWARE: return getString(R.string.v2_family_esp);
-            case MINIPRO_UNIVERSAL:
-                return miniproLogicMode
-                        ? getString(R.string.v2_family_minipro_logic)
-                        : getString(R.string.v2_family_minipro_ic);
-            case SPI_NOR:
-            case LOCAL_BUS:
-            default: return getString(R.string.v2_family_spi_nor);
-        }
-    }
-
     private void onDeviceProfileConnected(DeviceProfile profile, String deviceName) {
         if (profile != null && profile.isBootloaderMode) {
             refreshUnifiedWorkbenchUI();
@@ -4330,11 +3809,13 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         if (profile != null && profile.role == DeviceProfile.Role.UNIVERSAL_PROGRAMMER) {
+            long generation = usbController.getCurrentSessionGeneration();
             switchModeAndInvalidate(DeviceFunction.UNIVERSAL_PROGRAMMER, MemoryFamily.MINIPRO_UNIVERSAL, false);
             log(getString(R.string.v2_minipro_preparing_catalog));
             executor.execute(() -> {
                 boolean ready = AssetHelper.ensureMiniproCatalogsReady(getApplicationContext());
                 runOnUiThread(() -> {
+                    if (isDestroyed() || generation != usbController.getCurrentSessionGeneration()) return;
                     if (ready) {
                         runMiniproHardwareProbe();
                     } else {
@@ -4350,17 +3831,13 @@ public class MainActivity extends AppCompatActivity {
         }
         if (profile != null && profile.requiresUserModeSelection) {
             refreshUnifiedWorkbenchUI();
-            showSerialBridgeModeDialog(profile, deviceName);
+            log(getString(R.string.v2_serial_mode_msg, deviceName));
+            modes.serial(profile);
             return;
         }
-        if (profile != null && !profile.supportedFunctions.isEmpty()) {
-            if (!profile.supportsFunction(selectedFunction)) {
-                selectedFunction = profile.supportedFunctions.get(0);
-            }
-            if (!profile.supportedFamilies.isEmpty() && !profile.supportsFamily(selectedFamily)) {
-                selectedFamily = profile.supportedFamilies.get(0);
-                selectedChipProfile = null;
-            }
+        if (profile != null && !profile.supportedFunctions.isEmpty() && !profile.supportedFamilies.isEmpty()) {
+            switchModeAndInvalidate(profile.supportsFunction(selectedFunction) ? selectedFunction : profile.supportedFunctions.get(0),
+                    profile.supportsFamily(selectedFamily) ? selectedFamily : profile.supportedFamilies.get(0), false);
         }
         refreshUnifiedWorkbenchUI();
     }
@@ -4372,13 +3849,9 @@ public class MainActivity extends AppCompatActivity {
         if (changed) {
             // Al cambiar de familia/función se cierra transporte serie previo e
             // invalida la selección anterior del chip para evitar comandos cruzados.
-            if (selectedFamily != MemoryFamily.SPI_NOR
-                    && selectedFamily != MemoryFamily.ESP_FIRMWARE
-                    && selectedFamily != MemoryFamily.AVR_MCU
-                    && selectedFamily != MemoryFamily.I2C_EEPROM) {
-                if (usbController != null) {
-                    usbController.closePtyBridge();
-                }
+            if (usbController != null && !OperationCoordinator.getInstance().isBusy()
+                    && (flashromExecutor == null || !flashromExecutor.isRunning())) {
+                usbController.closePtyBridge();
             }
             selectedChip = "";
             selectedChipProfile = null;
@@ -4386,18 +3859,21 @@ public class MainActivity extends AppCompatActivity {
             updateChipSelectorUI();
             if (announce) {
                 log(getString(R.string.v2_mode_switched_reset,
-                        functionDisplayName(selectedFunction), familyDisplayName(selectedFamily)));
+                        modes.functionDisplayName(selectedFunction), modes.familyDisplayName(selectedFamily)));
             }
         }
         refreshUnifiedWorkbenchUI();
     }
 
     private void refreshUnifiedWorkbenchUI() {
+        boolean selectable = !OperationCoordinator.getInstance().isBusy();
         if (btnSelectFunction != null) {
-            btnSelectFunction.setText(functionDisplayName(selectedFunction));
+            btnSelectFunction.setEnabled(selectable);
+            btnSelectFunction.setText(modes.functionDisplayName(selectedFunction));
         }
         if (btnSelectFamily != null) {
-            btnSelectFamily.setText(familyDisplayName(selectedFamily));
+            btnSelectFamily.setEnabled(selectable);
+            btnSelectFamily.setText(modes.familyDisplayName(selectedFamily));
         }
         DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
         boolean usbConnected = usbController != null && usbController.isConnected();
@@ -4407,24 +3883,26 @@ public class MainActivity extends AppCompatActivity {
                 && MiniproCatalog.programmerNeedsAlgorithmXml(detectedMiniproModel)
                 && !MiniproBackend.hasAlgorithmXml(AssetHelper.getMiniproShareDir(this));
 
-        boolean canOperate = !bootloader && (usbConnected || localOrDummy);
+        boolean unified = isUnifiedNonFlashromMode();
+        boolean canOperate = !bootloader && (unified ? usbConnected : (usbConnected || localOrDummy)
+                && ProgrammerRouter.compatibleFlashrom(profile, selectedProgrammer))
+                && !OperationCoordinator.getInstance().isBusy();
+        boolean waitingForProbe = selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL && detectedMiniproModel.isEmpty();
+        boolean logic = selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL && modes.isLogic();
+        boolean ready = canOperate && !miniproT56T76Blocked && !waitingForProbe && !logic;
         if (btnProbe != null) {
-            boolean showProbe = selectedFamily.supportsReliableDetect || !isUnifiedNonFlashromMode();
-            btnProbe.setEnabled(canOperate && showProbe);
+            btnProbe.setText(logic && !waitingForProbe ? R.string.v2_family_minipro_logic : R.string.str_identificar_chi);
+            btnProbe.setEnabled(canOperate && (!unified || waitingForProbe || (!miniproT56T76Blocked &&
+                    ProgrammerRouter.allows(profile, selectedFamily, OperationType.PROBE, selectedChipProfile))));
         }
-        if (btnRead != null) btnRead.setEnabled(canOperate && !miniproT56T76Blocked);
-        if (btnVerify != null) btnVerify.setEnabled(canOperate && !miniproT56T76Blocked);
-        if (btnWrite != null) {
-            boolean allowWrite = canOperate && !miniproT56T76Blocked
-                    && !(selectedFamily == MemoryFamily.SPI_NAND);
-            btnWrite.setEnabled(allowWrite);
-        }
-        if (btnEraseChip != null) {
-            boolean allowErase = canOperate && !miniproT56T76Blocked
-                    && !(selectedFamily == MemoryFamily.SPI_NAND)
-                    && !(selectedFamily == MemoryFamily.ESP_FIRMWARE);
-            btnEraseChip.setEnabled(allowErase);
-        }
+        if (btnRead != null) btnRead.setEnabled(ready && (!unified ||
+                ProgrammerRouter.allows(profile, selectedFamily, OperationType.READ, selectedChipProfile)));
+        if (btnVerify != null) btnVerify.setEnabled(ready && (!unified ||
+                ProgrammerRouter.allows(profile, selectedFamily, OperationType.VERIFY, selectedChipProfile)));
+        if (btnWrite != null) btnWrite.setEnabled(ready && (!unified ||
+                ProgrammerRouter.allows(profile, selectedFamily, OperationType.WRITE, selectedChipProfile)));
+        if (btnEraseChip != null) btnEraseChip.setEnabled(ready && (!unified ||
+                ProgrammerRouter.allows(profile, selectedFamily, OperationType.ERASE, selectedChipProfile)));
 
         if (tvSupportBadge != null) {
             if (bootloader) {
@@ -4433,7 +3911,7 @@ public class MainActivity extends AppCompatActivity {
             } else if (!usbConnected && !localOrDummy) {
                 tvSupportBadge.setText(R.string.v2_badge_offline);
                 tvSupportBadge.setTextColor(getColor(R.color.text_secondary));
-            } else if (isDummyProgrammer()) {
+            } else if (!unified && isDummyProgrammer()) {
                 tvSupportBadge.setText(R.string.v2_badge_simulated);
                 tvSupportBadge.setTextColor(getColor(R.color.secondary));
             } else {
@@ -4454,314 +3932,54 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void showFunctionPickerDialog() {
-        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
-        final List<DeviceFunction> options = new ArrayList<>();
-        if (profile != null && !profile.supportedFunctions.isEmpty()) {
-            options.addAll(profile.supportedFunctions);
-        } else {
-            options.add(DeviceFunction.EXTERNAL_MEMORY);
-            options.add(DeviceFunction.AVR_MCU);
-            options.add(DeviceFunction.ESPRESSIF_BOARD);
-            options.add(DeviceFunction.UNIVERSAL_PROGRAMMER);
-            options.add(DeviceFunction.FLASHROM_DIRECT);
-        }
-        String[] labels = new String[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            labels[i] = functionDisplayName(options.get(i));
-        }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.v2_select_function_title)
-                .setItems(labels, (dialog, which) -> {
-                    DeviceFunction chosen = options.get(which);
-                    MemoryFamily defaultFam;
-                    switch (chosen) {
-                        case AVR_MCU: defaultFam = MemoryFamily.AVR_MCU; break;
-                        case ESPRESSIF_BOARD: defaultFam = MemoryFamily.ESP_FIRMWARE; break;
-                        case UNIVERSAL_PROGRAMMER: defaultFam = MemoryFamily.MINIPRO_UNIVERSAL; break;
-                        default: defaultFam = MemoryFamily.SPI_NOR; break;
-                    }
-                    switchModeAndInvalidate(chosen, defaultFam, true);
-                })
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private void showFamilyPickerDialog() {
-        DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
-        final List<MemoryFamily> options = new ArrayList<>();
-        if (selectedFunction == DeviceFunction.UNIVERSAL_PROGRAMMER) {
-            String[] items = {
-                    getString(R.string.v2_family_minipro_ic),
-                    getString(R.string.v2_family_minipro_logic)
-            };
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.v2_select_family_title)
-                    .setItems(items, (d, which) -> {
-                        miniproLogicMode = (which == 1);
-                        switchModeAndInvalidate(DeviceFunction.UNIVERSAL_PROGRAMMER, MemoryFamily.MINIPRO_UNIVERSAL, true);
-                    })
-                    .setNegativeButton(R.string.str_cancelar, null)
-                    .show();
-            return;
-        }
-        if (selectedFunction == DeviceFunction.AVR_MCU) {
-            options.add(MemoryFamily.AVR_MCU);
-        } else if (selectedFunction == DeviceFunction.ESPRESSIF_BOARD) {
-            options.add(MemoryFamily.ESP_FIRMWARE);
-        } else if (selectedFunction == DeviceFunction.FLASHROM_DIRECT) {
-            options.add(MemoryFamily.SPI_NOR);
-        } else {
-            MemoryFamily[] memoryFamilies = {
-                    MemoryFamily.SPI_NOR,
-                    MemoryFamily.I2C_EEPROM,
-                    MemoryFamily.SPI_EEPROM,
-                    MemoryFamily.MICROWIRE_EEPROM,
-                    MemoryFamily.DATAFLASH,
-                    MemoryFamily.SPI_NAND
-            };
-            for (MemoryFamily f : memoryFamilies) {
-                if (profile == null || profile.supportsFamily(f)) {
-                    options.add(f);
-                }
-            }
-            if (options.isEmpty()) {
-                options.add(MemoryFamily.SPI_NOR);
-            }
-        }
-        String[] labels = new String[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            MemoryFamily f = options.get(i);
-            CapabilityRegistry.CapabilityEntry cap = profile != null
-                    ? CapabilityRegistry.findCapability(profile.id, f) : null;
-            String badge = "";
-            if (cap != null) {
-                badge = " [" + (cap.supportLevel == SupportLevel.VALIDATED
-                        ? getString(R.string.v2_badge_validated)
-                        : (cap.supportLevel == SupportLevel.SIMULATED
-                        ? getString(R.string.v2_badge_simulated)
-                        : getString(R.string.v2_badge_experimental))) + "]";
-            }
-            labels[i] = familyDisplayName(f) + badge;
-        }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.v2_select_family_title)
-                .setItems(labels, (d, which) -> switchModeAndInvalidate(selectedFunction, options.get(which), true))
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private void showSerialBridgeModeDialog(DeviceProfile profile, String deviceName) {
-        String[] choices = {
-                getString(R.string.v2_func_external_memory) + " · " + getString(R.string.v2_family_spi_nor) + " (serprog)",
-                getString(R.string.v2_func_external_memory) + " · " + getString(R.string.v2_family_i2c_24c) + " (Arduino I2C)",
-                getString(R.string.v2_func_avr_mcu) + " (AVRDUDE STK500 / Arduino)",
-                getString(R.string.v2_func_espressif) + " (ESP Serial Flasher 2.2.0)"
-        };
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.v2_serial_mode_title)
-                .setItems(choices, (d, which) -> {
-                    switch (which) {
-                        case 0:
-                            selectedProgrammer = "serprog";
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_PROGRAMMER, "serprog").apply();
-                            switchModeAndInvalidate(DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR, true);
-                            break;
-                        case 1:
-                            switchModeAndInvalidate(DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.I2C_EEPROM, true);
-                            break;
-                        case 2:
-                            switchModeAndInvalidate(DeviceFunction.AVR_MCU, MemoryFamily.AVR_MCU, true);
-                            break;
-                        case 3:
-                        default:
-                            switchModeAndInvalidate(DeviceFunction.ESPRESSIF_BOARD, MemoryFamily.ESP_FIRMWARE, true);
-                            break;
-                    }
-                })
-                .setNegativeButton(R.string.str_close, null)
-                .show();
-        log(getString(R.string.v2_serial_mode_msg, deviceName));
-    }
-
     private void showUnifiedCatalogSearchDialog() {
-        final List<ChipCatalog.ChipProfile> all = chipCatalog.getByFamily(selectedFamily);
-        if (all.isEmpty()) {
-            showChipSelectionDialogLegacy();
-            return;
-        }
-        int density = (int) getResources().getDisplayMetrics().density;
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(14 * density, 10 * density, 14 * density, 6 * density);
-
-        EditText etSearch = new EditText(this);
-        etSearch.setHint(R.string.v2_select_chip_search_hint);
-        etSearch.setSingleLine(true);
-        etSearch.setTextColor(getColor(R.color.text_primary));
-        etSearch.setHintTextColor(getColor(R.color.text_secondary));
-        etSearch.setBackgroundResource(R.drawable.bg_input_field);
-        etSearch.setPadding(10 * density, 10 * density, 10 * density, 10 * density);
-        root.addView(etSearch);
-
-        android.widget.ListView listView = new android.widget.ListView(this);
-        LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 300 * density);
-        listLp.topMargin = 8 * density;
-        root.addView(listView, listLp);
-
-        final List<ChipCatalog.ChipProfile> filtered = new ArrayList<>();
-        final List<String> displayItems = new ArrayList<>();
-        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
-                this, android.R.layout.simple_list_item_1, displayItems);
-        listView.setAdapter(adapter);
-
-        final Runnable updateList = () -> {
-            String q = etSearch.getText() == null ? "" : etSearch.getText().toString();
-            List<ChipCatalog.ChipProfile> hits = chipCatalog.search(q, selectedFamily, null, null, null);
-            List<String> recents = ChipCatalog.getRecentIds(this, selectedFamily);
-            filtered.clear();
-            displayItems.clear();
-            if (q.trim().isEmpty() && !recents.isEmpty()) {
-                for (String rid : recents) {
-                    ChipCatalog.ChipProfile rp = chipCatalog.findById(rid);
-                    if (rp != null && rp.family == selectedFamily && !filtered.contains(rp)) {
-                        filtered.add(rp);
-                        displayItems.add("★ " + rp.summaryLine());
-                    }
-                }
-            }
-            for (ChipCatalog.ChipProfile p : hits) {
-                if (!filtered.contains(p)) {
-                    filtered.add(p);
-                    displayItems.add(p.summaryLine());
-                }
-            }
-            adapter.notifyDataSetChanged();
-        };
-        updateList.run();
-
-        etSearch.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override public void afterTextChanged(android.text.Editable s) { updateList.run(); }
-        });
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(familyDisplayName(selectedFamily))
-                .setView(root)
-                .setNegativeButton(R.string.str_cancelar, null)
-                .create();
-        listView.setOnItemClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < filtered.size()) {
-                ChipCatalog.ChipProfile chosen = filtered.get(position);
-                selectedChipProfile = chosen;
-                setSelectedChip(chosen.model);
-                dialog.dismiss();
-            }
-        });
-        dialog.show();
-    }
-
-    private void showChipSelectionDialogLegacy() {
-        selectedFamily = MemoryFamily.SPI_NOR;
-        showChipSelectionDialog();
+        MemoryFamily family = selectedFamily;
+        CapabilityRegistry.CapabilityEntry route = ProgrammerRouter.route(usbController.getCurrentDeviceProfile(), family);
+        CatalogPicker.memory(this, executor, modes.familyDisplayName(family), chipCatalog, family,
+                route == null ? null : route.engineId, (name, summary) -> {
+                    if (family == selectedFamily) setSelectedChip(name);
+                });
     }
 
     private void showMiniproCatalogSearchDialog() {
+        if (detectedMiniproModel.isEmpty()) {
+            if (usbController.isConnected()) {
+                runMiniproHardwareProbe();
+            } else {
+                String[] models = {"TL866II+", "T48", "T56", "T76"};
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.v2_select_chip_search_hint)
+                        .setItems(models, (dialog, index) -> openMiniproCatalog(models[index], modes.isLogic()))
+                        .show();
+            }
+            return;
+        }
+        openMiniproCatalog(detectedMiniproModel, modes.isLogic());
+    }
+
+    private void openMiniproCatalog(String model, boolean logic) {
         log(getString(R.string.v2_minipro_preparing_catalog));
         executor.execute(() -> {
             boolean ready = AssetHelper.ensureMiniproCatalogsReady(getApplicationContext());
-            if (!ready) {
-                runOnUiThread(() -> Toast.makeText(this, R.string.v2_minipro_catalog_error, Toast.LENGTH_LONG).show());
-                return;
-            }
             File shareDir = AssetHelper.getMiniproShareDir(getApplicationContext());
-            File xmlFile = new File(shareDir, miniproLogicMode ? "logicic.xml" : "infoic.xml");
-            final String model = detectedMiniproModel.isEmpty() ? "TL866II+" : detectedMiniproModel;
-            runOnUiThread(() -> openMiniproSaxSearchDialog(xmlFile, model, miniproLogicMode));
-        });
-    }
-
-    private void openMiniproSaxSearchDialog(File xmlFile, String programmerModel, boolean logicMode) {
-        int density = (int) getResources().getDisplayMetrics().density;
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(14 * density, 10 * density, 14 * density, 6 * density);
-
-        EditText etSearch = new EditText(this);
-        etSearch.setHint(R.string.v2_select_chip_search_hint);
-        etSearch.setSingleLine(true);
-        etSearch.setTextColor(getColor(R.color.text_primary));
-        etSearch.setHintTextColor(getColor(R.color.text_secondary));
-        etSearch.setBackgroundResource(R.drawable.bg_input_field);
-        etSearch.setPadding(10 * density, 10 * density, 10 * density, 10 * density);
-        root.addView(etSearch);
-
-        android.widget.ListView listView = new android.widget.ListView(this);
-        LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 300 * density);
-        listLp.topMargin = 8 * density;
-        root.addView(listView, listLp);
-
-        final List<MiniproCatalog.ChipInfo> hits = new ArrayList<>();
-        final List<String> rows = new ArrayList<>();
-        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
-                this, android.R.layout.simple_list_item_1, rows);
-        listView.setAdapter(adapter);
-
-        final Runnable runSearch = () -> {
-            final String q = etSearch.getText() == null ? "" : etSearch.getText().toString().trim();
-            executor.execute(() -> {
-                try {
-                    List<MiniproCatalog.ChipInfo> found;
-                    if (logicMode) {
-                        try (InputStream in = new FileInputStream(xmlFile)) {
-                            found = MiniproCatalog.searchLogicIc(in, q, 60);
-                        }
-                    } else {
-                        found = MiniproCatalog.searchInfoIc(xmlFile, programmerModel, q, 60);
+            File xml = new File(shareDir, logic ? "logicic.xml" : "infoic.xml");
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing() || selectedFamily != MemoryFamily.MINIPRO_UNIVERSAL) return;
+                if (!ready) {
+                    Toast.makeText(this, R.string.v2_minipro_catalog_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                CatalogPicker.minipro(this, executor, xml, model, logic, (name, summary) -> {
+                    if (selectedFamily != MemoryFamily.MINIPRO_UNIVERSAL || logic != modes.isLogic()
+                            || (usbController.isConnected() && !model.equals(detectedMiniproModel))) return;
+                    setSelectedChip(name);
+                    if (tvChipSummary != null) {
+                        tvChipSummary.setText(summary);
+                        tvChipSummary.setVisibility(View.VISIBLE);
                     }
-                    runOnUiThread(() -> {
-                        hits.clear();
-                        rows.clear();
-                        hits.addAll(found);
-                        for (MiniproCatalog.ChipInfo ci : found) {
-                            rows.add(ci.summary());
-                        }
-                        adapter.notifyDataSetChanged();
-                    });
-                } catch (Exception e) {
-                    runOnUiThread(() -> log("[MiniPro] Error buscando catálogo: " + e.getMessage()));
-                }
+                });
             });
-        };
-        runSearch.run();
-
-        etSearch.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override public void afterTextChanged(android.text.Editable s) { runSearch.run(); }
         });
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("MiniPro (" + programmerModel + ")")
-                .setView(root)
-                .setNegativeButton(R.string.str_cancelar, null)
-                .create();
-        listView.setOnItemClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < hits.size()) {
-                MiniproCatalog.ChipInfo ci = hits.get(position);
-                selectedChipProfile = null;
-                setSelectedChip(ci.name);
-                if (tvChipSummary != null) {
-                    tvChipSummary.setText(ci.summary() + " · " + ci.adapterHint);
-                    tvChipSummary.setVisibility(View.VISIBLE);
-                }
-                dialog.dismiss();
-            }
-        });
-        dialog.show();
     }
 
     private void runMiniproHardwareProbe() {
@@ -4775,8 +3993,16 @@ public class MainActivity extends AppCompatActivity {
                 .family(MemoryFamily.MINIPRO_UNIVERSAL)
                 .workingDir(getFilesDir())
                 .build();
-        pendingMiniproProbe = true;
         executeUnifiedBackendRequest(backend, req);
+    }
+
+    private File nextReadFile(String name) {
+        File target = new File(getFilesDir(), name);
+        int index = 1;
+        while (target.exists()) {
+            target = new File(getFilesDir(), name.substring(0, name.length() - 4) + "-" + index++ + ".bin");
+        }
+        return target;
     }
 
     private void dispatchUnifiedOperation(OperationType op) {
@@ -4795,7 +4021,26 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Resolver motor activo según familia y dispositivo
-        String engineId = resolveUnifiedEngineId(profile, selectedFamily);
+        CapabilityRegistry.CapabilityEntry route = ProgrammerRouter.route(profile, selectedFamily);
+        if (route == null || !ProgrammerRouter.allows(profile, selectedFamily, op, selectedChipProfile)) {
+            log(getString(R.string.v2_incompatible_operation));
+            return;
+        }
+        String engineId = route.engineId;
+        if (CapabilityRegistry.ENGINE_MINIPRO.equals(engineId) && detectedMiniproModel.isEmpty()) {
+            runMiniproHardwareProbe();
+            return;
+        }
+        if (CapabilityRegistry.ENGINE_MINIPRO.equals(engineId) && modes.isLogic()) {
+            if (op != OperationType.PROBE) {
+                log(getString(R.string.v2_incompatible_operation));
+            } else if (selectedChip == null || selectedChip.isEmpty()) {
+                showMiniproCatalogSearchDialog();
+            } else {
+                handleBackendCommand(engineId, new String[]{engineId, "-p", selectedChip, "-T"}, getFilesDir());
+            }
+            return;
+        }
         if (CapabilityRegistry.ENGINE_ARDUINO_I2C.equals(engineId)
                 || CapabilityRegistry.ENGINE_BUSPIRATE_I2C.equals(engineId)) {
             executeDirectSerialI2cOperation(engineId, op);
@@ -4804,7 +4049,6 @@ public class MainActivity extends AppCompatActivity {
 
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String ftdiChannel = prefs.getString(ProgrammerSettingsActivity.KEY_FTDI_CHANNEL, "A");
-        String ch347Variant = prefs.getString(ProgrammerSettingsActivity.KEY_CH347_VARIANT, "auto");
         String i2cAddr = prefs.getString(ProgrammerSettingsActivity.KEY_I2C_BASE_ADDR, "0x50");
         boolean rawOob = prefs.getBoolean(ProgrammerSettingsActivity.KEY_NAND_RAW_OOB, false);
 
@@ -4812,29 +4056,25 @@ public class MainActivity extends AppCompatActivity {
         if (op == OperationType.READ) {
             String outName = (selectedChip != null && !selectedChip.isEmpty()
                     ? sanitizeWorkspaceName(selectedChip.toLowerCase(Locale.US)) : "dump") + ".bin";
-            targetFile = new File(getFilesDir(), outName);
+            targetFile = nextReadFile(outName);
         } else if (op == OperationType.WRITE || op == OperationType.VERIFY) {
             targetFile = requireActiveWorkspaceFile();
             if (targetFile == null) return;
         }
 
         if (selectedChip == null || selectedChip.trim().isEmpty()) {
-            if (op != OperationType.PROBE && selectedFamily != MemoryFamily.ESP_FIRMWARE) {
+            if (op != OperationType.PROBE || (selectedFamily != MemoryFamily.ESP_FIRMWARE
+                    && selectedFamily != MemoryFamily.MINIPRO_UNIVERSAL)) {
                 showChipSelectionDialog();
                 return;
             }
         }
 
-        String progSpec = selectedProgrammer;
-        if (profile != null) {
-            if ("ch347f".equals(profile.id) || "ch347f".equals(ch347Variant)) progSpec = "ch347f";
-            else if ("ch347t".equals(profile.id) || "ch347t".equals(ch347Variant)) progSpec = "ch347t";
-            else if (profile.id.startsWith("ft")) progSpec = profile.id;
-            else if (profile.id.equals("usbasp") || profile.id.equals("usbtiny") || profile.id.equals("avrispmk2")) {
-                progSpec = profile.id;
-            } else if (!detectedMiniproModel.isEmpty()) {
-                progSpec = detectedMiniproModel;
-            }
+        String progSpec = profile.id;
+        if (CapabilityRegistry.ENGINE_MINIPRO.equals(engineId)) progSpec = detectedMiniproModel;
+        if (CapabilityRegistry.ENGINE_AVRDUDE.equals(engineId)
+                && profile.transport == DeviceProfile.Transport.SERIAL_BRIDGE) {
+            progSpec = modes.avrProgrammer();
         }
 
         OperationRequest req = new OperationRequest.Builder(engineId, op)
@@ -4842,23 +4082,23 @@ public class MainActivity extends AppCompatActivity {
                 .function(selectedFunction)
                 .family(selectedFamily)
                 .programmerSpec(progSpec)
-                .channel(profile != null && profile.id.startsWith("ft") ? ftdiChannel : "")
+                .channel(profile.id.startsWith("ft") ? ftdiChannel : "")
                 .chipProfile(selectedChipProfile)
                 .chipName(selectedChip)
                 .targetFile(targetFile)
                 .verifyAfterWrite(cbVerifyWrite == null || cbVerifyWrite.isChecked())
                 .rawOob(rawOob)
                 .i2cAddressHex(i2cAddr)
-                .regionName(selectedFamily == MemoryFamily.AVR_MCU ? "flash"
+                .regionName(selectedFamily == MemoryFamily.AVR_MCU ? modes.avrRegion()
                         : (selectedFamily == MemoryFamily.ESP_FIRMWARE && selectedChipProfile != null
                         && selectedChipProfile.esp != null ? selectedChipProfile.esp.defaultOffsetHex : ""))
                 .workingDir(getFilesDir())
                 .build();
 
-        ProgrammerBackend backend = createBackendForEngine(engineId);
+        ProgrammerBackend backend = ProgrammerRouter.backend(engineId);
         String err = backend.validate(req);
         if (err != null) {
-            log("[VALIDACIÓN] " + err);
+            log(getString(R.string.v2_incompatible_operation) + " · " + err);
             Toast.makeText(this, err, Toast.LENGTH_LONG).show();
             return;
         }
@@ -4866,65 +4106,33 @@ public class MainActivity extends AppCompatActivity {
         if (op == OperationType.WRITE) {
             final File writeFile = targetFile;
             confirmWriteBeforeExecution(writeFile,
-                    () -> executeUnifiedBackendRequest(backend, req),
+                    sha -> executeUnifiedBackendRequest(backend, req.toBuilder().inputSha256(sha).build()),
                     () -> dispatchUnifiedOperation(OperationType.READ));
             return;
         }
         executeUnifiedBackendRequest(backend, req);
     }
 
-    private String resolveUnifiedEngineId(DeviceProfile profile, MemoryFamily family) {
-        if (family == MemoryFamily.MINIPRO_UNIVERSAL) return CapabilityRegistry.ENGINE_MINIPRO;
-        if (family == MemoryFamily.AVR_MCU) return CapabilityRegistry.ENGINE_AVRDUDE;
-        if (family == MemoryFamily.ESP_FIRMWARE) return CapabilityRegistry.ENGINE_ESPFLASHER;
-        if (family == MemoryFamily.SPI_EEPROM || family == MemoryFamily.MICROWIRE_EEPROM
-                || family == MemoryFamily.DATAFLASH || family == MemoryFamily.SPI_NAND) {
-            return CapabilityRegistry.ENGINE_MEMTOOL;
-        }
-        if (family == MemoryFamily.I2C_EEPROM) {
-            if (profile != null) {
-                if ("ch347t".equals(profile.id) || "ch347f".equals(profile.id)) {
-                    return CapabilityRegistry.ENGINE_CH347EEPROM;
-                }
-                if (profile.id.startsWith("ft")) {
-                    return CapabilityRegistry.ENGINE_FT232HEEPROM;
-                }
-                if ("buspirate".equals(profile.id)) {
-                    return CapabilityRegistry.ENGINE_BUSPIRATE_I2C;
-                }
-                if (profile.transport == DeviceProfile.Transport.SERIAL_BRIDGE) {
-                    return CapabilityRegistry.ENGINE_ARDUINO_I2C;
-                }
-            }
-            return CapabilityRegistry.ENGINE_CH341EEPROM;
-        }
-        return CapabilityRegistry.ENGINE_FLASHROM;
+    private interface ConfirmedWrite {
+        void run(String sha256);
     }
 
-    private ProgrammerBackend createBackendForEngine(String engineId) {
-        if (CapabilityRegistry.ENGINE_MINIPRO.equals(engineId)) return new MiniproBackend();
-        if (CapabilityRegistry.ENGINE_AVRDUDE.equals(engineId)) return new AvrdudeBackend();
-        if (CapabilityRegistry.ENGINE_ESPFLASHER.equals(engineId)) return new EspFlasherBackend();
-        if (CapabilityRegistry.ENGINE_FLASHROM.equals(engineId)) return new FlashromBackend();
-        return new Eeprom24Backend(engineId);
-    }
-
-    private void confirmWriteBeforeExecution(File file, Runnable onWriteNow, Runnable onBackupFirst) {
+    private void confirmWriteBeforeExecution(File file, ConfirmedWrite onWriteNow, Runnable onBackupFirst) {
         if (file == null || !file.isFile()) return;
         executor.execute(() -> {
-            String shaShort = "N/A";
+            final String sha;
             try {
-                String full = IntegrityManager.computeHashes(file).getSha256();
-                if (full != null && full.length() >= 16) {
-                    shaShort = full.substring(0, 16) + "…";
-                }
-            } catch (Exception ignored) {
+                sha = IntegrityManager.computeHashes(file).getSha256();
+                if (sha == null || sha.length() != 64) throw new IOException();
+            } catch (IOException e) {
+                log(getString(R.string.v2_input_changed));
+                return;
             }
-            final String shaFinal = shaShort;
+            String shaFinal = sha.substring(0, 16) + "…";
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 String dev = currentDeviceDisplayName();
-                String fam = familyDisplayName(selectedFamily);
+                String fam = modes.familyDisplayName(selectedFamily);
                 String chip = (selectedChip != null && !selectedChip.isEmpty())
                         ? selectedChip : getString(R.string.str_chip_auto);
                 String sizeStr = TerminalExecutor.formatFileSize(file.length());
@@ -4932,7 +4140,8 @@ public class MainActivity extends AppCompatActivity {
                         dev, fam, chip, file.getName(), sizeStr, shaFinal);
                 if (selectedChipProfile != null && selectedChipProfile.capacityBytes > 0
                         && selectedFamily.requiresExactImageSize
-                        && file.length() != selectedChipProfile.capacityBytes) {
+                        && file.length() != selectedChipProfile.capacityBytes
+                        && file.length() != selectedChipProfile.altCapacityBytes) {
                     body = body + "\n\n⚠ " + getString(R.string.v2_size_mismatch_warn,
                             sizeStr, selectedChipProfile.formatCapacity());
                 }
@@ -4945,7 +4154,7 @@ public class MainActivity extends AppCompatActivity {
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.v2_confirm_write_title)
                         .setMessage(body)
-                        .setPositiveButton(R.string.v2_confirm_write_proceed, (d, w) -> onWriteNow.run())
+                        .setPositiveButton(R.string.v2_confirm_write_proceed, (d, w) -> onWriteNow.run(sha))
                         .setNeutralButton(R.string.v2_confirm_write_backup_first, (d, w) -> onBackupFirst.run())
                         .setNegativeButton(R.string.str_cancelar, null)
                         .show();
@@ -4953,65 +4162,66 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void executeUnifiedBackendRequest(ProgrammerBackend backend, OperationRequest initialRequest) {
-        if (flashromExecutor.isRunning()) {
+    private void executeUnifiedBackendRequest(ProgrammerBackend backend, OperationRequest request) {
+        OperationCoordinator coordinator = OperationCoordinator.getInstance();
+        OperationCoordinator.ActiveSession session = flashromExecutor.isRunning() ? null : coordinator.tryReserve(request);
+        if (session == null) {
             Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show();
             return;
         }
+        BackendLauncher launcher = new BackendLauncher(this, usbController);
         executor.execute(() -> {
-            OperationRequest req = initialRequest;
-            OperationCoordinator coordinator = OperationCoordinator.getInstance();
-            if (!coordinator.isUsbSessionStillValid(req)) {
-                runOnUiThread(() -> log(getString(R.string.str_err_logical_usb_lost)));
-                return;
-            }
-            if (req.operationType == OperationType.WRITE && req.targetFile != null && req.targetFile.isFile()) {
-                try {
-                    req = OperationCoordinator.freezeInputForWrite(req, new File(getCacheDir(), "staging"));
-                } catch (Exception e) {
-                    final String msg = e.getMessage();
-                    runOnUiThread(() -> {
-                        log("[ERROR] " + msg);
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-                    });
-                    return;
-                }
-            }
-            final ProgrammerBackend.PreparedInvocation inv;
+            OperationRequest staged = request;
             try {
-                inv = backend.prepare(getApplicationContext(), req);
-            } catch (Exception e) {
-                final String msg = e.getMessage();
-                runOnUiThread(() -> {
-                    log("[ERROR] " + msg);
-                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-                });
-                return;
-            }
-            final OperationRequest finalReq = req;
-            final OperationCoordinator.ActiveSession session = coordinator.tryReserve(finalReq);
-            if (session == null) {
-                runOnUiThread(() -> Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show());
-                return;
-            }
-
-            runOnUiThread(() -> {
-                if (inv.requiresUsbDirectFd && !inv.requiresSerialBridge && usbController != null) {
-                    usbController.closePtyBridge();
+                launcher.checkSession(session);
+                if (request.operationType == OperationType.WRITE) {
+                    staged = OperationCoordinator.freezeInputForWrite(request, new File(getCacheDir(), "staging"));
+                    if (!staged.inputSha256.equalsIgnoreCase(request.inputSha256)) {
+                        throw new IOException(getString(R.string.v2_input_changed));
+                    }
                 }
-                activeCoordinatorSession = session;
-                activeOperationRequest = finalReq;
-                activeOperationBackend = backend;
-                activeOperationStartedAt = System.currentTimeMillis();
-                operationWorkingDir = finalReq.workingDir != null ? finalReq.workingDir : getFilesDir();
-                lastEquivalentCommand = inv.equivalentCommand;
-                flashromNotificationText = finalReq.engineId + " · " + finalReq.operationType.name();
-                log("$ " + inv.equivalentCommand);
-                FlashromOperationService.start(this, flashromNotificationText);
-                int fd = (inv.requiresUsbDirectFd && usbController != null) ? usbController.getCurrentFd() : -1;
-                flashromExecutor.execute(inv.executable, inv.args, fd, inv.requiresSerialBridge, operationWorkingDir);
-            });
+                OperationRequest req = staged;
+                ProgrammerBackend.PreparedInvocation inv = launcher.prepare(backend, req, session);
+                runOnUiThread(() -> {
+                    try {
+                        launcher.checkSession(session);
+                        if (isDestroyed() || isFinishing() || flashromExecutor.isRunning()) {
+                            throw new IOException(getString(R.string.v2_operation_locked));
+                        }
+                        int fd = inv.requiresUsbDirectFd ? usbController.getCurrentFd() : -1;
+                        if (inv.requiresUsbDirectFd && fd < 0) throw new IOException(getString(R.string.str_err_logical_usb_lost));
+                        activeCoordinatorSession = session;
+                        activeOperationRequest = req;
+                        activeOperationBackend = backend;
+                        activeOperationStartedAt = System.currentTimeMillis();
+                        operationWorkingDir = req.workingDir != null ? req.workingDir : getFilesDir();
+                        lastEquivalentCommand = inv.equivalentCommand;
+                        flashromNotificationText = req.engineId + " · " + req.operationType.name();
+                        log("$ " + inv.equivalentCommand);
+                        FlashromOperationService.start(this, flashromNotificationText);
+                        flashromExecutor.execute(inv.executable, inv.args, fd, inv.requiresSerialBridge, operationWorkingDir);
+                    } catch (IOException | RuntimeException e) {
+                        failPreparation(session, req, e);
+                    }
+                });
+            } catch (IOException | RuntimeException e) {
+                OperationRequest failed = staged;
+                runOnUiThread(() -> failPreparation(session, failed, e));
+            }
         });
+    }
+
+    private void failPreparation(OperationCoordinator.ActiveSession session, OperationRequest req, Exception error) {
+        BackendLauncher.releaseStaging(req);
+        OperationCoordinator coordinator = OperationCoordinator.getInstance();
+        if (coordinator.isUsbSessionStillValid(req) && coordinator.getActiveSession() == session) {
+            usbController.closePtyBridge();
+        }
+        String message = error.getMessage() != null ? error.getMessage() : getString(R.string.v2_incompatible_operation);
+        coordinator.finishSession(session, new OperationResult.Builder(req.sessionId, OperationResult.Status.FAILED)
+                .exitCode(-1).message(message).build());
+        log(message);
+        if (!isDestroyed()) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     private void executeDirectSerialI2cOperation(String engineId, OperationType op) {
@@ -5032,97 +4242,38 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show();
             return;
         }
+        File outFile = op == OperationType.READ
+                ? nextReadFile(sanitizeWorkspaceName(req.chipProfile.model) + ".bin") : null;
+        FlashromOperationService.start(this, engineId);
         executor.execute(() -> {
             long start = System.currentTimeMillis();
             boolean ok = false;
-            String message = "";
-            File outFile = null;
+            String message;
+            PtyBridge bridge = null;
             try {
-                if (!usbController.ensurePtyBridge("serprog")) {
-                    throw new IOException("Could not open USB serial port");
-                }
-                PtyBridge bridge = usbController.getPtyBridge();
-                if (bridge == null || !bridge.isOpen()) {
-                    throw new IOException("Serial bridge unavailable");
-                }
+                if (!usbController.openSerialPort(115200, true)) throw new IOException();
+                bridge = usbController.getPtyBridge();
+                if (bridge == null || !bridge.isOpen()) throw new IOException();
                 bridge.setControlLines(true, true);
                 bridge.purge();
-                InputStream sin = bridge.createDirectSerialInputStream();
-                OutputStream sout = bridge.createDirectSerialOutputStream();
-                if (sin == null || sout == null) {
-                    throw new IOException("Serial transport busy");
-                }
-                if (CapabilityRegistry.ENGINE_ARDUINO_I2C.equals(engineId)) {
-                    ArduinoI2cProtocol.HelloInfo hi = ArduinoI2cProtocol.handshake(sin, sout);
-                    log("[Arduino I2C] Connected: proto v" + hi.version + " maxChunk=" + hi.maxChunk);
-                    if (op == OperationType.PROBE) {
-                        ok = true;
-                        message = "Arduino I2C v" + hi.version;
-                    } else if (op == OperationType.READ && selectedChipProfile != null) {
-                        outFile = new File(getFilesDir(), sanitizeWorkspaceName(selectedChipProfile.model) + ".bin");
-                        long total = selectedChipProfile.capacityBytes;
-                        int chunkMax = Math.min(ArduinoI2cProtocol.MAX_CHUNK, Math.max(1, hi.maxChunk));
-                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                            long pos = 0L;
-                            while (pos < total) {
-                                int addr7 = selectedChipProfile.computeI2cAddress7(pos, selectedChipProfile.baseAddress7);
-                                int internalAddr = (int) (pos % Math.max(1L, selectedChipProfile.bankBytes));
-                                int bankRem = (int) (selectedChipProfile.bankBytes - internalAddr);
-                                int n = (int) Math.min(chunkMax, Math.min(total - pos, bankRem));
-                                byte[] blk = ArduinoI2cProtocol.readBlock(sin, sout, addr7,
-                                        selectedChipProfile.addressBytes, internalAddr, n);
-                                fos.write(blk);
-                                pos += blk.length;
-                                OperationCoordinator.getInstance().publishProgress(
-                                        new OperationCoordinator.ProgressEvent("read", pos, total, "PROGRESS"));
-                            }
-                        }
-                        ok = true;
-                        message = "Read " + total + " bytes";
-                    } else {
-                        message = "Use READ or PROBE for Arduino I2C";
-                    }
-                } else {
-                    BusPirateI2cProtocol.enterBitbangMode(sin, sout);
-                    try {
-                        BusPirateI2cProtocol.enterI2cMode(sin, sout);
-                        if (op == OperationType.PROBE) {
-                            ok = true;
-                            message = "Bus Pirate I2C1 ready";
-                        } else if (op == OperationType.READ && selectedChipProfile != null) {
-                            outFile = new File(getFilesDir(), sanitizeWorkspaceName(selectedChipProfile.model) + ".bin");
-                            long total = selectedChipProfile.capacityBytes;
-                            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                                long pos = 0L;
-                                while (pos < total) {
-                                    int addr7 = selectedChipProfile.computeI2cAddress7(pos, selectedChipProfile.baseAddress7);
-                                    int internalAddr = (int) (pos % Math.max(1L, selectedChipProfile.bankBytes));
-                                    int bankRem = (int) (selectedChipProfile.bankBytes - internalAddr);
-                                    int n = (int) Math.min(32, Math.min(total - pos, bankRem));
-                                    byte[] blk = BusPirateI2cProtocol.readEepromBlock(sin, sout, addr7,
-                                            selectedChipProfile.addressBytes, internalAddr, n);
-                                    fos.write(blk);
-                                    pos += blk.length;
-                                    OperationCoordinator.getInstance().publishProgress(
-                                            new OperationCoordinator.ProgressEvent("read", pos, total, "PROGRESS"));
-                                }
-                            }
-                            ok = true;
-                            message = "Read " + total + " bytes";
-                        }
-                    } finally {
-                        try { BusPirateI2cProtocol.returnToBbioAndSpi(sin, sout, true); } catch (Exception ignored) {}
-                    }
-                }
-            } catch (Exception e) {
-                message = e.getMessage() != null ? e.getMessage() : "Serial I2C error";
-                log("[ERROR] " + message);
+                InputStream in = bridge.createDirectSerialInputStream();
+                OutputStream out = bridge.createDirectSerialOutputStream();
+                if (in == null || out == null) throw new IOException();
+                SerialEepromReader.run(session, in, out, outFile);
+                message = engineId + " · " + op.name();
+                ok = true;
+            } catch (Exception error) {
+                message = getString(R.string.v2_serial_failed);
+                log(message + (error.getMessage() == null ? "" : " · " + error.getMessage()));
+            } finally {
+                if (bridge != null && bridge == usbController.getPtyBridge()) usbController.closePtyBridge();
+                FlashromOperationService.stop(getApplicationContext());
             }
             OperationResult res = new OperationResult.Builder(req.sessionId,
                     ok ? (op == OperationType.READ ? OperationResult.Status.READ_COMPLETE : OperationResult.Status.PROBE_OK)
                             : OperationResult.Status.FAILED)
                     .exitCode(ok ? 0 : 1)
-                    .outputFile(outFile)
+                    .outputFile(ok ? outFile : null)
                     .message(message)
                     .durationMs(System.currentTimeMillis() - start)
                     .build();
@@ -5142,31 +4293,42 @@ public class MainActivity extends AppCompatActivity {
 
     // ── Comandos de terminal para motores v2.0.0 ─────────────────────────
 
-    private void handleMiniproTerminalCommand(String[] tokens, File workingDir) {
-        List<String> rawArgs = tokens.length > 1
-                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
-                : Collections.singletonList("-V");
-        String validationError = MiniproBackend.validateCustomArgs(rawArgs);
-        if (validationError != null) {
-            log("[MiniPro] " + validationError);
-            return;
-        }
-        MiniproBackend backend = new MiniproBackend();
-        OperationRequest req = new OperationRequest.Builder(CapabilityRegistry.ENGINE_MINIPRO, OperationType.CUSTOM)
+    private void handleBackendCommand(String engine, String[] tokens, File workingDir) {
+        OperationRequest.Builder request = new OperationRequest.Builder(engine, OperationType.CUSTOM)
                 .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
-                .function(DeviceFunction.UNIVERSAL_PROGRAMMER)
-                .family(MemoryFamily.MINIPRO_UNIVERSAL)
-                .programmerSpec(detectedMiniproModel)
-                .customArgs(rawArgs)
-                .workingDir(workingDir)
-                .build();
-        if (rawArgs.contains("-k")) pendingMiniproProbe = true;
-        executeUnifiedBackendRequest(backend, req);
+                .workingDir(workingDir);
+        String help;
+        switch (engine) {
+            case CapabilityRegistry.ENGINE_MINIPRO:
+                help = "-V";
+                request.function(DeviceFunction.UNIVERSAL_PROGRAMMER)
+                        .family(MemoryFamily.MINIPRO_UNIVERSAL).programmerSpec(detectedMiniproModel);
+                break;
+            case CapabilityRegistry.ENGINE_AVRDUDE:
+                help = "-?";
+                request.function(DeviceFunction.AVR_MCU).family(MemoryFamily.AVR_MCU)
+                        .programmerSpec(modes.avrProgrammer());
+                break;
+            case CapabilityRegistry.ENGINE_ESPFLASHER:
+                help = "--help";
+                request.function(DeviceFunction.ESPRESSIF_BOARD).family(MemoryFamily.ESP_FIRMWARE);
+                break;
+            default:
+                throw new IllegalArgumentException(engine);
+        }
+        List<String> args = tokens.length > 1
+                ? Arrays.asList(NativeCommand.expandPaths(getFilesDir(), Arrays.copyOfRange(tokens, 1, tokens.length)))
+                : Collections.singletonList(help);
+        OperationRequest req = request.customArgs(args).build();
+        ProgrammerBackend backend = ProgrammerRouter.backend(engine);
+        String error = backend.validate(req);
+        if (error == null) executeUnifiedBackendRequest(backend, req);
+        else log("[" + engine + "] " + error);
     }
 
     private void handleMemtoolTerminalCommand(String[] tokens, File workingDir) {
         List<String> rawArgs = tokens.length > 1
-                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
+                ? Arrays.asList(NativeCommand.expandPaths(getFilesDir(), Arrays.copyOfRange(tokens, 1, tokens.length)))
                 : Collections.singletonList("--list");
         File binary = AssetHelper.resolveNativeBinary(this, "libmemtool.so");
         if (binary == null) {
@@ -5178,7 +4340,11 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         boolean offlineOnly = rawArgs.contains("--list") || rawArgs.contains("-h") || rawArgs.contains("--help")
-                || rawArgs.contains("--version");
+                || ProgrammerRouter.simulatedMemtool(rawArgs);
+        if (!offlineOnly && !ProgrammerRouter.compatibleMemtool(usbController.getCurrentDeviceProfile(), rawArgs)) {
+            log(getString(R.string.v2_incompatible_operation));
+            return;
+        }
         int fd = (!offlineOnly && usbController != null) ? usbController.getCurrentFd() : -1;
         if (fd >= 0 && usbController != null) usbController.closePtyBridge();
         operationWorkingDir = workingDir;
@@ -5186,46 +4352,6 @@ public class MainActivity extends AppCompatActivity {
         log("$ " + lastEquivalentCommand);
         FlashromOperationService.start(this, "memtool");
         flashromExecutor.execute(binary, rawArgs.toArray(new String[0]), fd, false, workingDir);
-    }
-
-    private void handleAvrdudeTerminalCommand(String[] tokens, File workingDir) {
-        List<String> rawArgs = tokens.length > 1
-                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
-                : Collections.singletonList("-?");
-        String validationError = AvrdudeBackend.validateCustomArgs(rawArgs);
-        if (validationError != null) {
-            log("[AVRDUDE] " + validationError);
-            return;
-        }
-        AvrdudeBackend backend = new AvrdudeBackend();
-        OperationRequest req = new OperationRequest.Builder(CapabilityRegistry.ENGINE_AVRDUDE, OperationType.CUSTOM)
-                .deviceInstance(usbController.getCurrentDeviceInstanceKey(), usbController.getCurrentSessionGeneration())
-                .function(DeviceFunction.AVR_MCU)
-                .family(MemoryFamily.AVR_MCU)
-                .customArgs(rawArgs)
-                .workingDir(workingDir)
-                .build();
-        executeUnifiedBackendRequest(backend, req);
-    }
-
-    private void handleEspFlasherTerminalCommand(String[] tokens, File workingDir) {
-        List<String> rawArgs = tokens.length > 1
-                ? Arrays.asList(expandFlashromPaths(Arrays.copyOfRange(tokens, 1, tokens.length)))
-                : Collections.singletonList("--help");
-        File binary = AssetHelper.resolveNativeBinary(this, "libespflasher_bin.so");
-        if (binary == null) {
-            log(getString(R.string.v2_engine_missing, "espflasher"));
-            return;
-        }
-        if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
-            log(getString(R.string.v2_operation_locked));
-            return;
-        }
-        operationWorkingDir = workingDir;
-        lastEquivalentCommand = "espflasher " + android.text.TextUtils.join(" ", rawArgs);
-        log("$ " + lastEquivalentCommand);
-        FlashromOperationService.start(this, "espflasher");
-        flashromExecutor.execute(binary, rawArgs.toArray(new String[0]), -1, false, workingDir);
     }
 
     // ── Barra de estado siempre visible, asistente y utilidades v2 ───────
@@ -5238,58 +4364,6 @@ public class MainActivity extends AppCompatActivity {
         }
         if (flashromExecutor != null) {
             flashromExecutor.abort();
-        }
-    }
-
-    private void syncActiveSessionUI() {
-        OperationCoordinator.ActiveSession current = OperationCoordinator.getInstance().getActiveSession();
-        if (current != null) {
-            showOperationStatusBar(current);
-        }
-    }
-
-    private void showOperationStatusBar(OperationCoordinator.ActiveSession session) {
-        if (layoutOpStatus == null) return;
-        layoutOpStatus.setVisibility(View.VISIBLE);
-        if (tvOpPhase != null && session != null) {
-            tvOpPhase.setText(session.request.engineId + " · " + session.currentPhase);
-        }
-        if (pbOpProgress != null) {
-            pbOpProgress.setIndeterminate(true);
-        }
-    }
-
-    private void updateOperationProgressBar(OperationCoordinator.ActiveSession session,
-                                            OperationCoordinator.ProgressEvent event) {
-        if (layoutOpStatus == null || event == null) return;
-        layoutOpStatus.setVisibility(View.VISIBLE);
-        int pct = event.percent();
-        if (tvOpPhase != null) {
-            String phaseText = event.phase;
-            if (pct >= 0) {
-                phaseText = event.phase + " (" + pct + "%)";
-            }
-            tvOpPhase.setText(phaseText);
-        }
-        if (pbOpProgress != null) {
-            if (pct >= 0) {
-                pbOpProgress.setIndeterminate(false);
-                pbOpProgress.setMax(100);
-                pbOpProgress.setProgress(pct);
-            } else {
-                pbOpProgress.setIndeterminate(true);
-            }
-        }
-    }
-
-    private void hideOperationStatusBar(OperationResult result) {
-        if (layoutOpStatus != null) {
-            layoutOpStatus.setVisibility(View.GONE);
-        }
-        if (result != null && tvOpPhase != null) {
-            tvOpPhase.setText(result.isSuccess()
-                    ? getString(R.string.v2_op_done_ok)
-                    : getString(R.string.v2_op_done_fail, result.exitCode));
         }
     }
 

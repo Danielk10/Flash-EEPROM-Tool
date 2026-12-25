@@ -1,4 +1,14 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.backend;
+
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.FlashromExecutor;
+import com.diamon.curso.core.OperationCoordinator;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
+import com.diamon.curso.core.ProToolPolicy;
+import com.diamon.curso.core.SpiSpeed;
+import com.diamon.curso.core.UsbController;
 
 import android.content.Context;
 
@@ -51,7 +61,7 @@ public final class FlashromBackend implements ProgrammerBackend {
     }
 
     @Override
-    public PreparedInvocation prepare(Context context, OperationRequest request) {
+    public PreparedInvocation prepare(Context context, OperationRequest request, String serialPort) {
         String err = validate(request);
         if (err != null) {
             throw new IllegalArgumentException(err);

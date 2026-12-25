@@ -1,15 +1,15 @@
 <div align="center">
 
-# Flash SPI Tool v2.0.0
+# Flash SPI Tool v2.0.1
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.0.0%20(Build%20126)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.0.0)
+[![Release](https://img.shields.io/badge/Release-v2.0.1%20(Build%20127)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.0.1)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-0091EA?logo=arm&logoColor=white)](https://developer.android.com/ndk/guides/abis)
-[![NDK](https://img.shields.io/badge/NDK-r30--rc1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
+[![NDK](https://img.shields.io/badge/NDK-r30--beta1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.1-02303A?logo=gradle&logoColor=white)](https://gradle.org/)
 [![CMake](https://img.shields.io/badge/CMake-4.1.2-orange?logo=cmake&logoColor=white)](https://cmake.org/)
@@ -34,13 +34,13 @@
 
 **Flash SPI Tool** es la solución profesional para Android de lectura, escritura, borrado y verificación de memorias **Flash SPI, LPC/FWH y EEPROM** a través de **USB OTG sin requerir permisos de superusuario (root)**.
 
-La interfaz principal usa **flashrom** para memorias flash. La terminal integrada también permite [programar EEPROM I2C de la serie 24C](#cómo-programar-una-eeprom-i2c-de-la-serie-24c) en ARM de 32 y 64 bits con CH341A y, de forma experimental, CH347T y FT232H.
+Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI NOR usa flashrom con un programador compatible. Para una EEPROM 24C usa el motor I²C del adaptador o el catálogo propio de MiniPro en un XGecu. El botón de ayuda muestra el esquema de conexión y la terminal admite los comandos nativos de cada herramienta.
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.0.0`
-> - **Código de Versión (`versionCode`):** `126`
-> - **Novedades:** Interfaz unificada multimotor (Función / Familia / Catálogo buscable / Diagramas contextuales), integración de **MiniPro 0.7.4** (`TL866A/CS`, `TL866II+`, `T48`, `T56`, `T76`), **EEPROM I²C 24C + 24LC1025** en CH341A/CH347T/F/FT232H/FT2232H/FT4232H, motor **`memtool`** (`25LC`/`95xxx`, `93Cxx`, `AT45DB`, `W25N01GV`), **AVRDUDE 8.3**, **ESP Serial Flasher 2.2.0** y asistentes de firmware (`pico-serprog`, `serprog_arduino`, `i2c_eeprom_arduino.ino`). Consulta [`RELEASE_NOTES_v2.0.0.md`](./RELEASE_NOTES_v2.0.0.md).
+> - **Versión de la App:** `v2.0.1`
+> - **Código de Versión (`versionCode`):** `127`
+> - **Novedades** · Selección del motor según el adaptador, la familia y el chip. El catálogo de MiniPro funciona sin USB. La terminal incluye ejemplos de las ocho herramientas y la programación AVR permite elegir Flash o EEPROM. Consulta las [notas de v2.0.1](./RELEASE_NOTES_v2.0.1.md).
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
 > - **Arquitectura de Procesador:** ARM de 64 bits (`arm64-v8a`) y de 32 bits (`armeabi-v7a`). Todos los ejecutables nativos usan alineación ELF de páginas de 16 KiB y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
@@ -93,20 +93,46 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.0.0
+### Qué programadores y motores incluye v2.0.1
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.0.0 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.0.1 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
-| **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 -r copia347.bin [--addr 0x50]` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
-| **FT232H / FT2232H / FT4232H** (`0403:6014`, `6010`, `6011`) — I²C AN_113 | `ft232heeprom -s 24c256 -r copiaft.bin [--channel A\|B]` | **Experimental** (MPSSE AN_113 canales A/B; C/D rechazados; `AD1+AD2` puenteados). |
-| **`memtool`** (`25LC`/`95xxx`, `93Cxx` x8/x16, `AT45DB` 256/264 B, `W25N01GV` SPI NAND) | `memtool --list` / `memtool -a ch341a -c 93c46_x16 -r dump.bin` | **Experimental** (compilado ARM32/ARM64 y validado con `test_memtool.py`; `93Cxx` excluido en CH347; escritura NAND bloqueada). |
+| **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
+| **FT232H / FT2232H / FT4232H** (`0403:6014`, `6010`, `6011`) — I²C AN_113 | `ft232heeprom -s 24c256 --channel A -r copiaft.bin` | **Experimental** (MPSSE AN_113 canales A/B; C/D rechazados; `AD1+AD2` puenteados). |
+| **`memtool`** (`25LC`/`95xxx`, `93Cxx` x8/x16, `AT45DB` 256/264 B, `W25N01GV` SPI NAND) | `memtool --list` / `memtool --family microwire --transport ch341a --chip 93c46_x16 -r dump.bin` | **Experimental** (compilado ARM32/ARM64 y validado con `test_memtool.py`; `93Cxx` excluido en CH347; escritura NAND bloqueada). |
 | **MiniPro 0.7.4** (`TL866A/CS`, `TL866II+`, `T48`, `T56`, `T76`) | `minipro -k` / `minipro -p AT24C02C -r dump.bin` | **Experimental** (verificado en `emulador_minipro`; catálogos `infoic.xml` y `logicic.xml` con SHA-256; T56/T76 requieren `algorithm.xml` externo). |
 | **AVRDUDE 8.3** (`USBasp`, `USBtinyISP`, `AVRISP mkII`, Arduino ISP) | `avrdude -c usbasp -p m328p -U flash:r:avr.bin:r` | **Experimental** (compilado ARM32/ARM64 + `avrdude.conf` 8.3; separa Flash/EEPROM con `-D` y bloquea fusibles en modo estándar). |
 | **ESP Serial Flasher 2.2.0** (`ESP8266`, `ESP32`, `C3`, `S3`) | `espflasher --validate-map 0x1000:boot.bin` | **Experimental** (compilado ARM32/ARM64, valida alineación 4 KiB/solapamientos/capacidad, sin escritura de eFuses). |
-| **Arduino I²C (CRC-8) y Bus Pirate I²C1** | Sketch [`i2c_eeprom_arduino.ino`](./app/src/main/assets/i2c_eeprom_arduino.ino) / protocolo binario `BBIO1→I2C1→SPI1` | **Simulado / Experimental** (protocolos verificados por pruebas unitarias; pendiente hardware físico). |
+| **Arduino I²C (CRC-8) y Bus Pirate I²C1** | Sketch [`i2c_eeprom_arduino.ino`](./app/src/main/assets/i2c_eeprom_arduino.ino) / protocolo binario `BBIO1→I2C1→SPI1` | **Simulado**. La interfaz permite sondeo y lectura. La escritura por estos dos protocolos queda fuera de la interfaz. |
 
 > **Nota sobre soporte experimental:** Los motores nuevos compilados en v2.0.0 cuentan con paridad ARM32/ARM64, alineación ELF de 16 KiB y pruebas locales con emuladores/simuladores. Hasta completarse pruebas con placas físicas variadas, permanecen etiquetados como **Experimentales** en la interfaz.
+
+### Compartir un programador entre motores
+
+La [tabla de capacidades](app/src/main/java/com/diamon/curso/core/CapabilityRegistry.java) define las combinaciones por adaptador. [ProgrammerRouter](app/src/main/java/com/diamon/curso/core/backend/ProgrammerRouter.java) también comprueba la familia y las operaciones admitidas por el modelo de memoria. Cambiar de familia limpia el chip seleccionado.
+
+* CH341A puede alternar entre flashrom para SPI NOR, ch341eeprom para 24C y memtool para las familias compatibles. Para 24LC1025 usa CH347 o FTDI H con el motor I²C adecuado, o busca la referencia exacta en MiniPro.
+* TL866II+, T48 y T56 comparten el identificador USB `a466:0a53`. La app usa `minipro -k` después del permiso USB. MiniPro gestiona tanto SPI como I²C de acuerdo con su propio catálogo. En T56 y T76 solo se habilitan el sondeo del programador y las consultas de catálogo cuando falta `algorithm.xml`.
+* Los programas de acceso USB directo reciben un duplicado del descriptor de Android mediante `ANDROID_USB_FD` y usan la libusb parcheada de la app. FTDI MPSSE también utiliza libftdi. En operaciones serie se abre un puerto independiente y se crea el puente PTY. Los comandos locales, simulados y de ayuda se ejecutan sin el descriptor físico.
+* En AVR elige Flash o EEPROM en el selector de familia. El modo EEPROM añade `-D` al escribir. Los archivos Intel HEX mantienen su extensión al preparar la copia de escritura. En ESP se verifica durante la escritura si está marcada la opción de verificación.
+
+### Ejemplos de terminal sin dispositivo
+
+Escribe `help` para ver los [ejemplos completos](app/src/main/res/raw-es/terminal_help.txt). Ejecuta una línea cada vez, en orden y con nombres libres para los archivos de salida. La última línea usa el archivo creado por memtool para comprobar un mapa de segmentos, sin grabar un ESP.
+
+```sh
+flashrom -p dummy:emulate=W25Q128FV -r test.bin
+ch341eeprom -h
+ch347eeprom -h
+ft232heeprom -h
+minipro -q T48 -L AT24C02C
+avrdude -c dryrun -p m328p -U eeprom:r:avr.bin:r
+memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -r dump.bin
+espflasher --validate-map 0x1000:dump.bin
+```
+
+La terminal conserva los parámetros nativos, las comillas y las rutas del espacio de trabajo. La app proporciona los catálogos XML de MiniPro y `avrdude.conf`. Con AVR serie y ESP asigna el puerto PTY real y respeta la velocidad indicada. Se mantienen los controles sobre firmware del programador, protecciones, fusibles y archivos internos. La interfaz de comandos nativos admite operaciones sin interacción por teclado. Los comandos de shell tienen su propio intérprete.
 
 ### Recompilar los motores nativos en Android
 
@@ -410,7 +436,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de lanzamiento v2.0.0**](./RELEASE_NOTES_v2.0.0.md) | Lanzamiento navideño v2.0.0: interfaz unificada multimotor, MiniPro 0.7.4, 24C/24LC1025, `memtool`, AVRDUDE 8.3, ESP Serial Flasher 2.2.0 y asistentes de firmware. |
+| [**Notas de lanzamiento v2.0.1**](./RELEASE_NOTES_v2.0.1.md) | Compatibilidad USB, catálogo MiniPro, terminal, AVR, ESP y pruebas ARM. |
 
 ---
 
@@ -426,7 +452,7 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 | :--- | :--- | :--- | :--- |
 | **Gradle Wrapper** | `9.9.1` | `gradle-9.9.1-bin.zip` | Motor de construcción del proyecto |
 | **Android Gradle Plugin (AGP)** | `9.5.1` | `com.android.application` | Plugin oficial de compilación para Android |
-| **Android NDK** | `30.0.14904198 rc1` | `ndkVersion` (NDK r30-rc1) | Compilación nativa C/C++ con soporte de páginas de 16 KB |
+| **Android NDK** | `30.0.14904198 rc1` | `ndkVersion` (NDK r30 beta 1) | Compilación nativa C/C++ con soporte de páginas de 16 KB |
 | **CMake** | `4.1.2` | `externalNativeBuild.cmake` | Sistema de compilación de `usb_bridge.cpp` |
 | **Compilador SDK (`compileSdk`)** | `API 37` | `compileSdk { version = release(37) }` | Compatibilidad total con Android 17 |
 | **SDK Objetivo (`targetSdk`)** | `API 37` | `targetSdk 37` | Últimas políticas de Google Play Store |

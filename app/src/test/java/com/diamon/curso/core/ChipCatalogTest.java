@@ -1,5 +1,7 @@
 package com.diamon.curso.core;
 
+import com.diamon.curso.core.catalog.ChipCatalog;
+
 import org.junit.Test;
 
 import java.io.File;

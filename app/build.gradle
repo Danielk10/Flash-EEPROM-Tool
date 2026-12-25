@@ -25,8 +25,8 @@ android {
         applicationId "com.diamon.curso"
         minSdk 24
         targetSdk 37
-        versionCode 126
-        versionName "2.0.0"
+        versionCode 127
+        versionName "2.0.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -93,6 +93,13 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+    }
+}
+
+// Ejecutar la misma suite sobre las clases que se empaquetan para producción.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.enableUnitTest = true
     }
 }
 

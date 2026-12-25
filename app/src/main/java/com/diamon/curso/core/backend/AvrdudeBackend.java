@@ -1,4 +1,10 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.backend;
+
+import com.diamon.curso.core.CapabilityRegistry;
+import com.diamon.curso.core.OperationRequest;
+import com.diamon.curso.core.OperationResult;
+import com.diamon.curso.core.OperationType;
+import com.diamon.curso.core.PtyBridge;
 
 import android.content.Context;
 
@@ -92,7 +98,7 @@ public final class AvrdudeBackend implements ProgrammerBackend {
     }
 
     @Override
-    public PreparedInvocation prepare(Context context, OperationRequest request) {
+    public PreparedInvocation prepare(Context context, OperationRequest request, String serialPort) {
         String err = validate(request);
         if (err != null) {
             throw new IllegalArgumentException(err);
@@ -105,11 +111,10 @@ public final class AvrdudeBackend implements ProgrammerBackend {
         if (conf == null || !conf.isFile()) {
             throw new IllegalArgumentException("AVRDUDE configuration (avrdude.conf) missing");
         }
-        String prog = resolveProgrammerId(request);
-        boolean isSerial = isSerialAvrProgrammer(prog);
-        List<String> args = buildArgs(request, conf, null);
+        boolean isSerial = SerialOptions.baud(request) > 0;
+        List<String> args = buildArgs(request, conf, serialPort);
         String equivalent = FlashromBackend.formatCommand("avrdude", args);
-        return new PreparedInvocation(binary, args.toArray(new String[0]), !isSerial, isSerial, equivalent);
+        return new PreparedInvocation(binary, args.toArray(new String[0]), !isSerial && !SerialOptions.offline(request), isSerial, equivalent);
     }
 
     /** Construye los argumentos de AVRDUDE (pure Java para pruebas unitarias). */
@@ -120,7 +125,18 @@ public final class AvrdudeBackend implements ProgrammerBackend {
             args.add(avrdudeConf.getAbsolutePath());
         }
         if (request.operationType == OperationType.CUSTOM) {
-            args.addAll(request.customArgs);
+            if (serialPortPath != null && SerialOptions.value(request.customArgs, "-c") == null) {
+                args.add("-c");
+                args.add(resolveProgrammerId(request));
+            }
+            args.addAll(serialPortPath == null ? request.customArgs
+                    : SerialOptions.withPort(request.customArgs, "-P", serialPortPath));
+            if (serialPortPath != null) {
+                if (SerialOptions.value(request.customArgs, "-b") == null) {
+                    args.add("-b");
+                    args.add(Integer.toString(SerialOptions.baud(request)));
+                }
+            }
             return args;
         }
         String prog = resolveProgrammerId(request);
@@ -133,7 +149,7 @@ public final class AvrdudeBackend implements ProgrammerBackend {
             args.add("-P");
             args.add(serialPortPath);
             args.add("-b");
-            args.add("arduino".equalsIgnoreCase(prog) ? "115200" : "19200");
+            args.add(Integer.toString(SerialOptions.baud(request)));
         }
 
         String mem = resolveMemoryRegion(request);
@@ -244,7 +260,11 @@ public final class AvrdudeBackend implements ProgrammerBackend {
         return false;
     }
 
-    private static String resolveProgrammerId(OperationRequest req) {
+    public static String resolveProgrammerId(OperationRequest req) {
+        if (req.operationType == OperationType.CUSTOM) {
+            String requested = SerialOptions.value(req.customArgs, "-c");
+            if (requested != null) return requested;
+        }
         if (req.programmerSpec != null && !req.programmerSpec.isEmpty()) {
             String lower = req.programmerSpec.toLowerCase(Locale.US);
             if (lower.contains("usbasp")) return "usbasp";

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Ejecuta los binarios ARM originales con las bibliotecas Android de una imagen de sistema.
+set -euo pipefail
+root=$(realpath "${1:?Uso: test_android_engines.sh RAIZ_ANDROID [APK_O_AAB]}")
+main=$(realpath "$(dirname "$0")/../app/src/main")
+temp=$(mktemp -d)
+trap 'rm -rf -- "$temp"' EXIT
+mkdir -p "$temp/reference/minipro"
+for catalog in infoic logicic; do
+    gzip -dc "$main/assets/minipro/$catalog.xml.gz" > "$temp/reference/minipro/$catalog.xml"
+done
+db="$temp/reference/minipro"
+if [[ -n "${2:-}" ]]; then
+    archive=$(realpath "$2")
+    prefix=
+    if [[ "$archive" == *.aab ]]; then prefix=base/; fi
+    unzip -q "$archive" "${prefix}lib/*" "${prefix}assets/minipro/*.xml" "${prefix}assets/avrdude/avrdude.conf" -d "$temp"
+    packaged="$temp/$prefix"
+    for file in infoic.xml logicic.xml; do
+        cmp "$db/$file" "${packaged}assets/minipro/$file"
+    done
+    db="${packaged}assets/minipro"
+    cmp "$main/assets/avrdude/avrdude.conf" "${packaged}assets/avrdude/avrdude.conf"
+fi
+unset ANDROID_USB_FD
+for abi in armeabi-v7a arm64-v8a; do
+    arch=arm; suffix=
+    if [[ "$abi" == arm64-v8a ]]; then arch=aarch64; suffix=64; fi
+    work="$temp/$abi"
+    mkdir -p "$work"
+    cd "$work"
+    libs="$main/jniLibs/$abi"
+    if [[ -n "${packaged:-}" ]]; then
+        libs="${packaged}lib/$abi"
+        for engine in flashrom_bin minipro_bin avrdude_bin espflasher_bin memtool ch341eeprom ch347eeprom ft232heeprom usb_1_0 ftdi1_2; do
+            cmp "$main/jniLibs/$abi/lib$engine.so" "$libs/lib$engine.so"
+        done
+    fi
+    # Los mismos SONAME que publica AssetHelper en files/usr/lib.
+    for link in usb_1_0.so:usb-1.0.so ftdi1_2.so:ftdi1.so.2 z_1.so:z.so.1 crypto_3.so:crypto.so.3 \
+        crypto_4.so:crypto.so.4 flashrom_1.so:flashrom.so.1 pci_3.so:pci.so.3; do
+        ln -s "$libs/lib${link%:*}" "lib${link#*:}"
+    done
+    run_engine() {
+        local engine=$1
+        shift
+        timeout 90 "qemu-$arch" -L "$root" -E "LD_LIBRARY_PATH=$libs:$work:$root/system/lib$suffix" \
+            "$libs/lib$engine.so" "$@" </dev/null
+    }
+    echo "== $abi =="
+    for engine in ch341eeprom ch347eeprom ft232heeprom; do
+        run_engine "$engine" -h >help.txt
+        grep -qi 24c256 help.txt
+    done
+    xml=(--infoic "$db/infoic.xml" --logicic "$db/logicic.xml")
+    run_engine minipro_bin "${xml[@]}" -Q >programmers.txt 2>&1
+    grep -qi t48 programmers.txt
+    run_engine minipro_bin "${xml[@]}" -q TL866II -L AT24C02C >catalog.txt
+    grep -qx AT24C02C catalog.txt
+    run_engine minipro_bin "${xml[@]}" -q T48 -d AT24C02C >info.txt 2>&1
+    conf="$main/assets/avrdude/avrdude.conf"
+    run_engine avrdude_bin -C "$conf" -c dryrun -p m328p -U eeprom:r:avr.bin:r
+    test "$(wc -c < avr.bin)" -eq 1024
+    run_engine avrdude_bin -C "$conf" -c dryrun -p m328p -U eeprom:w:avr.bin:r -U eeprom:v:avr.bin:r
+    run_engine flashrom_bin -L >supported.txt
+    grep -qi ch341a_spi supported.txt
+    run_engine flashrom_bin -p dummy:emulate=W25Q128FV -r test.bin
+    test "$(wc -c < test.bin)" -eq 16777216
+    head -c 1048576 /dev/urandom > source.bin
+    cp source.bin chip.bin
+    prog="dummy:emulate=VARIABLE_SIZE,size=1048576,image=$work/chip.bin"
+    run_engine flashrom_bin -p "$prog" -E
+    run_engine flashrom_bin -p "$prog" -w source.bin
+    run_engine flashrom_bin -p "$prog" -v source.bin
+    run_engine flashrom_bin -p "$prog" -r read.bin
+    cmp source.bin read.bin
+    run_engine memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -r dump.bin
+    run_engine memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -V dump.bin
+    for profile in 'spi_eeprom 25lc256 32768' 'dataflash at45db041e 540672'; do
+        read -r family chip size <<< "$profile"
+        head -c "$size" /dev/urandom > "$chip.img"
+        export SIM_DF_264=1
+        run_engine memtool --family "$family" --chip "$chip" --transport "sim:$chip.sim" -w "$chip.img"
+        run_engine memtool --family "$family" --chip "$chip" --transport "sim:$chip.sim" -r "$chip.bin"
+        cmp "$chip.img" "$chip.bin"
+    done
+    run_engine espflasher_bin --validate-map 0x1000:dump.bin >map.txt
+    grep -q MAP_VALID map.txt
+    if run_engine espflasher_bin --validate-map 0x1000:25lc256.img 0x2000:25lc256.img >overlap.txt 2>&1; then exit 1; fi
+    grep -qi overlap overlap.txt
+    for engine in ch347eeprom ft232heeprom; do
+        if run_engine "$engine" -s 24lc1025 -w dump.bin >size.txt 2>&1; then exit 1; fi
+        grep -q 131072 size.txt
+    done
+    echo "$abi OK"
+done

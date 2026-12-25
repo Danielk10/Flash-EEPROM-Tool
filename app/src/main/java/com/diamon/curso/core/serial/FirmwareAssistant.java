@@ -1,4 +1,6 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.serial;
+
+import com.diamon.curso.core.DeviceProfile;
 
 /**
  * Asistente estructurado de firmware y diagnóstico para placas serie y modos

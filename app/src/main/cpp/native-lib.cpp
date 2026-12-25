@@ -436,6 +436,8 @@ Java_com_diamon_curso_core_FlashromExecutor_startNativeProcess(
         snprintf(fdStr, sizeof(fdStr), "%d", usbFd);
         if (usbFd >= 0) {
             setenv("ANDROID_USB_FD", fdStr, 1);
+        } else {
+            unsetenv("ANDROID_USB_FD");
         }
         setenv("LD_LIBRARY_PATH", ldLibPath, 1);
         setenv("EEPROM_LANG", languageTag, 1);

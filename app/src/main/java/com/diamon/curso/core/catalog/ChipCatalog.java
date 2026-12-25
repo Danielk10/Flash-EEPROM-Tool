@@ -1,4 +1,7 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.catalog;
+
+import com.diamon.curso.core.MemoryFamily;
+import com.diamon.curso.core.SupportLevel;
 
 import android.content.Context;
 import android.content.SharedPreferences;

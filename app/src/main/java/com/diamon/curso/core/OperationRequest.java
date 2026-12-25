@@ -1,5 +1,7 @@
 package com.diamon.curso.core;
 
+import com.diamon.curso.core.catalog.ChipCatalog;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;

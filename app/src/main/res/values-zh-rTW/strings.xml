@@ -52,11 +52,6 @@
     <string name="str_extracting_libs">首次執行：正在解壓縮原生二進位函式庫...</string>
     <string name="str_verifying_dependencies">正在驗證本機相依元件...</string>
     <string name="str_confirm_erase_title">⚠ 確認清除晶片</string>
-    <string name="str_confirm_erase_msg">此操作將徹底清除快閃記憶體晶片的內容。
-
-晶片上的所有資料都將遺失（全部填入 0xFF）。
-
-確定要繼續嗎？</string>
     <string name="str_select_usb_device">選擇 USB 裝置</string>
     <string name="str_status_usb_connected">狀態：%1$s 已連線</string>
     <string name="str_ambiguity_title">檢測到多個晶片定義</string>
@@ -182,7 +177,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_dummy_opt_probe">識別模擬晶片</string>
     <string name="str_dummy_opt_select">選擇預定義晶片</string>
     <string name="str_dummy_opt_info">支援模擬的晶片列表</string>
-    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基於原生 <b>flashrom</b> 引擎的 Android 專業工具，可透過 USB OTG 讀取、校驗、抹除和寫入快閃記憶體，無需 root 權限。</p><h3>支援的記憶體</h3><p><b>SPI 快閃記憶體（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及相容晶片。<br/><b>其他匯流排：</b>flashrom 支援的 LPC、FWH 和 MTD 晶片。</p><h3>24C I2C EEPROM 支援（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 協定（SDA/SCL），可透過同一個 CH341A USB 燒錄器使用內建的 <b>ch341eeprom</b> 工具進行讀寫（可在終端機執行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。arm64-v8a / armeabi-v7a.</p><p><b>實驗性 I2C 工具</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A 快速檢查</h3><p><b>燒錄器模式：</b>跳線接 1–2 腳（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用於 25xx SPI 快閃記憶體，配合 <b>ch341eeprom</b> 用於 24C I2C EEPROM。<br/><b>序列埠 TTL/UART 模式：</b>跳線接 2–3 腳（PID 0x5523），不可用於燒錄快閃記憶體。<br/><b>ZIF 插座：</b>25xx SPI 晶片插入 <b>25 SPI FLASH</b> 區域，24C EEPROM 插入 <b>24Cxx</b> 區域。</p><h3>授權條款與開源元件</h3><p><b>專案授權條款：</b>GNU GPLv3。<br/><b>核心函式庫：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>貢獻者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬體規格與測試<br/>• <b>mingming987</b> — FT232H（FT2232）硬體測試與多晶片識別問題回報</p><h3>更多 Google Play 應用程式</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基於 P018A 通訊協定的 PIC 燒錄器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 編譯器圖形介面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和快閃記憶體燒錄器</p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>概述</h3><p><b>Flash SPI Tool</b> 是一款基於原生 <b>flashrom</b> 引擎的 Android 專業工具，可透過 USB OTG 讀取、校驗、抹除和寫入快閃記憶體，無需 root 權限。</p><h3>支援的記憶體</h3><p><b>SPI 快閃記憶體（25xx 系列）：</b>Winbond W25Q/W25X、Macronix MX25L、GigaDevice GD25Q、Spansion/Cypress S25FL、EON EN25 及相容晶片。<br/><b>其他匯流排：</b>flashrom 支援的 LPC、FWH 和 MTD 晶片。</p><h3>24C I2C EEPROM 支援（ch341eeprom）</h3><p><b>24C 系列 EEPROM</b>（24C01、24C02、24C04、24C08、24C16、24C32、24C64、24C128、24C256、24C512、24C1024）使用 <b>I2C</b> 協定（SDA/SCL），可透過同一個 CH341A USB 燒錄器使用內建的 <b>ch341eeprom</b> 工具進行讀寫（可在終端機執行，例如 <b>ch341eeprom -s 24c256 -r dump.bin</b>）。arm64-v8a / armeabi-v7a.</p><p><b>實驗性 I2C 工具</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A 快速檢查</h3><p><b>燒錄器模式：</b>跳線接 1–2 腳（USB VID 0x1A86，PID 0x5512），配合 <b>flashrom -p ch341a_spi</b> 用於 25xx SPI 快閃記憶體，配合 <b>ch341eeprom</b> 用於 24C I2C EEPROM。<br/><b>序列埠 TTL/UART 模式：</b>跳線接 2–3 腳（PID 0x5523），不可用於燒錄快閃記憶體。<br/><b>ZIF 插座：</b>25xx SPI 晶片插入 <b>25 SPI FLASH</b> 區域，24C EEPROM 插入 <b>24Cxx</b> 區域。</p><h3>授權條款與開源元件</h3><p><b>專案授權條款：</b>GNU GPLv3。<br/><b>核心函式庫：</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>貢獻者：</b><br/>• <b>fsvip</b> — CH347F/CH347 硬體規格與測試<br/>• <b>mingming987</b> — FT232H（FT2232）硬體測試與多晶片識別問題回報</p><h3>更多 Google Play 應用程式</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — Android 平台基於 P018A 通訊協定的 PIC 燒錄器<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — PIC 微控制器 C 編譯器圖形介面<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — Android 平台的 EEPROM 和快閃記憶體燒錄器</p><h3>其他引擎及授權條款</h3><p>請選取燒錄器及記憶體系列。可用操作取決於裝置、晶片及韌體。寫入前請檢查備份。</p><p><a href="https://gitlab.com/DavidGriffith/minipro">MiniPro 0.7.4</a> · GPL-3.0-or-later<br/>通用燒錄器及 SPI 和 I²C 記憶體</p><p><a href="https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/memtool">memtool</a> · GPL-3.0-or-later<br/>SPI EEPROM、Microwire、DataFlash 和 SPI NAND</p><p><a href="https://github.com/avrdudes/avrdude">AVRDUDE 8.3</a> · GPL-2.0-or-later<br/>AVR 微控制器</p><p><a href="https://github.com/espressif/esp-serial-flasher">ESP Serial Flasher 2.2.0</a> · Apache-2.0<br/>樂鑫開發板韌體</p>]]></string>
     <string name="donate_thank_you_title">非常感謝您的支持！❤️</string>
     <string name="donate_thank_you_message">您的支持對我們意義重大！感謝您支持 Flash SPI Tool 的開發。</string>
     <string name="str_hint_programmer_param">範例：ch341a_spi 或 ft2232_spi:type=2232H</string>
@@ -205,9 +200,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_can_connect_manually">您可以嘗試手動連線 — flashrom 將回報是否相容。</string>
     <string name="str_device_detected_requesting">檢測到裝置：%1$s | 正在請求連線權限...</string>
     <string name="str_vid_pid_detected">檢測到 VID:PID =&gt; %1$s</string>
-    <string name="str_serial_programmer_detected">檢測到串列埠燒錄器 — 正在啟動 PTY 橋接...</string>
     <string name="str_pty_bridge_active_format">PtyBridge 已就緒：flashrom 將使用 %1$s，傳輸速率 %2$d bps</string>
-    <string name="str_warn_pty_start_failed">[警告] PtyBridge 無法啟動。devpts 是否可用？請檢查原生記錄。</string>
     <string name="str_log_perm_granted">權限已取得！內部 USB 識別：%1$d</string>
     <string name="str_log_connected_vid_pid">已連線至 USB VID:PID %1$s</string>
     <string name="str_log_compat_device">[資訊] 相容裝置：%1$s (識別為 \'%2$s\')</string>
@@ -567,11 +560,8 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="v2_badge_simulated">模擬</string>
     <string name="v2_badge_bootloader">引導模式</string>
     <string name="v2_badge_offline">離線</string>
-    <string name="v2_func_label">功能</string>
-    <string name="v2_family_label">系列</string>
     <string name="v2_btn_wiring">接線</string>
     <string name="v2_btn_wiring_cd">開啟目前腳位與接線圖</string>
-    <string name="v2_btn_switch_device">切換</string>
     <string name="v2_op_stop">停止</string>
     <string name="v2_op_phase_running">正在執行作業…</string>
     <string name="v2_op_phase_connecting">正在連線…</string>
@@ -601,7 +591,6 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="v2_select_family_title">選擇目標系列</string>
     <string name="v2_select_chip_search_hint">搜尋型號、別名或系列…</string>
     <string name="v2_chip_summary_fmt">%1$s · %2$s · %3$s</string>
-    <string name="v2_size_match_ok">容量相符 (%1$s)</string>
     <string name="v2_size_mismatch_warn">容量不符：檔案 %1$s 與晶片 %2$s</string>
     <string name="v2_confirm_write_title">確認寫入作業</string>
     <string name="v2_confirm_write_body">裝置：%1$s\n系列：%2$s\n元件：%3$s\n檔案：%4$s (%5$s)\nSHA-256：%6$s\n\n寫入前請確認接線、電壓與第 1 腳方向。建議先備份原晶片資料。</string>
@@ -611,11 +600,9 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="v2_experimental_warn_banner">實驗性支援：此組合尚未在實體硬體上完成驗證。</string>
     <string name="v2_minipro_t56_t76_blocked">偵測到 MiniPro %1$s。晶片讀寫需要 algorithm.xml（此版本未內建）；燒錄器偵測與離線目錄仍可使用。</string>
     <string name="v2_minipro_preparing_catalog">正在準備 MiniPro 離線目錄（首次 SHA-256 驗證解壓）…</string>
-    <string name="v2_minipro_catalog_ready">MiniPro 目錄已就緒（%1$d 筆）。</string>
     <string name="v2_minipro_catalog_error">無法準備 MiniPro 目錄（請檢查剩餘儲存空間）。</string>
     <string name="v2_serial_mode_title">選擇序列埠橋接模式</string>
     <string name="v2_serial_mode_msg">偵測到通用 USB 轉序列埠橋接 (%1$s)。尚未傳送 DTR/RTS 重設訊號。請選擇用途：</string>
-    <string name="v2_usb_picker_title">選擇 USB 燒錄器</string>
     <string name="v2_firmware_assistant_title">韌體助手</string>
     <string name="v2_export_arduino_i2c_ok">已匯出 Arduino I2C EEPROM 程式至下載目錄 (i2c_eeprom_arduino.ino)。</string>
     <string name="v2_export_arduino_i2c_err">匯出 i2c_eeprom_arduino.ino 失敗。</string>
@@ -628,10 +615,6 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="v2_operation_locked">已有硬體作業正在執行，請等待完成或先按停止。</string>
     <string name="v2_mode_switched_reset">已切換為 %1$s / %2$s。先前的晶片選擇已清除，請重新確認晶片與檔案。</string>
     <string name="v2_engine_missing">目前 ABI 未包含原生引擎「%1$s」。</string>
-    <string name="v2_esp_segment_prompt_title">Espressif 快閃記憶體位移</string>
-    <string name="v2_esp_segment_prompt_hint">十六進位位移（4 KiB 對齊，如 0x10000）</string>
-    <string name="v2_esp_invalid_map">無效的 Espressif 分段對映：%1$s</string>
-    <string name="v2_avr_fuse_blocked">為確保安全，標準模式禁止直接寫入 AVR 熔絲位/鎖定位。</string>
     <string name="v2_settings_v2_section_title">多引擎與匯流排選項</string>
     <string name="v2_settings_ftdi_channel">FTDI MPSSE 通道（僅 A/B；C/D 無 MPSSE）</string>
     <string name="v2_settings_ch347_variant">CH347 型號 / 模式</string>
@@ -641,4 +624,9 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="v2_settings_firmware_assist_title">韌體助手</string>
     <string name="v2_settings_firmware_assist_desc">匯出 Arduino serprog 或 Arduino I2C EEPROM 程式碼，或查看 RP2040 BOOTSEL pico-serprog 指引。</string>
     <string name="v2_btn_open_fw_assistant">開啟韌體助手</string>
+    <string name="v2_incompatible_operation">此燒錄器不支援所選操作或晶片。</string>
+    <string name="v2_probe_required">請先使用 MiniPro 識別燒錄器。</string>
+    <string name="v2_serial_failed">無法為此操作開啟序列埠。</string>
+    <string name="v2_avr_memory">AVR 記憶體</string>
+    <string name="v2_input_changed">輸入檔案已變更，請重新確認。</string>
 </resources>

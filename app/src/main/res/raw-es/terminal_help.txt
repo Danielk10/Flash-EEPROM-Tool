@@ -46,8 +46,8 @@ COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, arm64-v8a / armeabi-v7a):
   Otras opciones: -v (detallado), -d (depuración), -p low|fast|high (velocidad),
                   -c <0-7> (chip select)
   Experimentales (24Cxx / 24LC1025 I2C)
-  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
-  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
+  ch347eeprom -h
+  ft232heeprom -h
   Usa un archivo nuevo para -r. La opción -w requiere una imagen completa
   y verifica los datos. Guarda un respaldo antes de escribir o borrar.
 
@@ -59,11 +59,12 @@ COMANDOS MINIPRO (TL866A/CS, TL866II+, T48, T56, T76):
 
 COMANDOS MEMTOOL (SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND):
   memtool --list                  Listar chips y familias soportadas
-  memtool -a ch341a|ch347|ft232h -c <chip> -r|-w|-v <archivo> [--raw-oob]
+  memtool --family spi_eeprom --transport ftdi --chip 25lc256 -r spi.bin
+  memtool --family spi_eeprom --transport ftdi --chip 25lc256 -V spi.bin
 
 COMANDOS AVRDUDE (MCU AVR vía USBasp / USBtiny / AVRISP mkII / Arduino):
-  avrdude -c <prog> -p <mcu>      Leer firma AVR (usa avrdude.conf verificado)
-  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+  avrdude -c usbasp -p m328p -U flash:r:avr-flash.bin:r
+  avrdude -c usbasp -p m328p -U eeprom:r:avr-eeprom.bin:r
 
 COMANDOS ESPFLASHER (Espressif ESP8266/ESP32 vía USB-UART/CDC):
   espflasher --validate-map <off:archivo>...
@@ -76,16 +77,47 @@ OTROS COMANDOS NATIVOS:
   Los comandos interactivos/TUI (vi, top, less, sh interactivo, logcat
   sin -d) se rechazan y stdin se redirige a /dev/null.
 
+EJEMPLOS SIN USB
+  Ejecuta un comando nativo por línea. La app añade los XML y la configuración de AVRDUDE verificados y asigna los puertos serie al puente USB de Android. Usa -q TL866A, TL866II, T48, T56 o T76 para elegir la base de MiniPro. Sin conexión se usa TL866II por defecto.
+  flashrom -L
+  flashrom -p dummy:emulate=W25Q128FV -r test.bin
+  ch341eeprom -h
+  ch347eeprom -h
+  ft232heeprom -h
+  minipro -Q
+  minipro -q TL866II -L AT24C02C
+  minipro -q T48 -d AT24C02C
+  avrdude -p ?
+  avrdude -c ?
+  avrdude -c dryrun -p m328p -U eeprom:r:avr.bin:r
+  memtool --list
+  memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -r dump.bin
+  memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -V dump.bin
+  espflasher --validate-map 0x1000:dump.bin
+
+LECTURA CON UN PROGRAMADOR COMPATIBLE
+  Haz una copia antes de escribir. Para AVR elige flash o eeprom. ESP verifica la escritura por defecto.
+  flashrom -p ch341a_spi -r bios-spi.bin
+  ch341eeprom -s 24c256 -r eeprom.bin
+  ch341eeprom -s 24c256 -V eeprom.bin
+  ch347eeprom -s 24lc1025 --mode T --addr 0x50 -r ch347.bin
+  ft232heeprom -s 24c256 --channel A --addr 0x50 -r ftdi.bin
+  minipro -k
+  minipro -p AT24C02C -r at24.bin
+  minipro -p AT24C02C -m at24.bin
+  minipro -p W25Q80BV -r spi-nor.bin
+  memtool --family dataflash --transport ch341a --chip at45db041e -r df.bin
+  memtool --family spi_nand --transport ch341a --chip w25n01gv -r nand.bin
+  avrdude -c usbasp -p m328p -U eeprom:r:avr-eeprom.bin:r
+  avrdude -c arduino -p m328p -b 115200 -U flash:r:arduino.bin:r
+  espflasher --identify
+  espflasher --read 0x0 65536 esp.bin
+
 EJEMPLOS:
   ls
   mkdir backups
   cp bios.bin backups/bios_original.bin
   read dump1.bin
-  flashrom -p ch341a_spi -r dump2.bin
-  flashrom -p dummy:emulate=W25Q128FV -r test.bin
-  ch341eeprom -s 24c256 -r eeprom.bin
-  ch341eeprom -s 24c256 -V eeprom.bin
-  write dump1.bin
   echo "hola" > notas.txt
   help
   clear

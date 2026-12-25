@@ -1,4 +1,4 @@
-package com.diamon.curso.core;
+package com.diamon.curso.core.catalog;
 
 import java.io.BufferedInputStream;
 import java.io.File;

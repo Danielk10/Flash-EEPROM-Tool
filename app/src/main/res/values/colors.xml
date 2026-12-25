@@ -33,7 +33,6 @@
     <color name="warning">#D29922</color>
     <color name="success_bg">#12261A</color>
     <color name="error_bg">#2D1517</color>
-    <color name="warning_bg">#2B2110</color>
     <color name="neutral_bg">#1A2332</color>
     <color name="text_on_accent">#07101C</color>
 

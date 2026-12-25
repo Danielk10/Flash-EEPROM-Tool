@@ -115,4 +115,61 @@ public final class WorkspaceFiles {
         }
         return false;
     }
+
+    public static File resolve(File filesDir, File baseDir, String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return null;
+        }
+        String p = path.trim();
+        File f;
+        if (p.equals("~")) {
+            f = new File(filesDir.getAbsolutePath());
+        } else if (p.startsWith("~/")) {
+            f = new File(filesDir, p.substring(2));
+        } else if (p.equals("/")) {
+            f = new File(filesDir.getAbsolutePath());
+        } else if (p.equals(filesDir.getAbsolutePath())
+                || p.startsWith(filesDir.getAbsolutePath() + File.separator)) {
+            f = new File(p);
+        } else if (p.startsWith("/")) {
+            f = new File(filesDir, p.substring(1));
+        } else {
+            f = new File(baseDir != null ? baseDir : filesDir, p);
+        }
+        try {
+            String root = filesDir.getCanonicalPath();
+            String target = f.getCanonicalPath();
+            if (!target.equals(root) && !target.startsWith(root + File.separator)) {
+                return null;
+            }
+            return f;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static String relative(File filesDir, File file) {
+        if (file == null) return null;
+        try {
+            String root = filesDir.getCanonicalPath();
+            String target = file.getCanonicalPath();
+            if (target.equals(root)) {
+                return "";
+            }
+            if (target.startsWith(root + File.separator)) {
+                return target.substring(root.length() + 1).replace(File.separatorChar, '/');
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean isHiddenOrSystem(File root, File f) {
+        String name = f.getName();
+        if (name.startsWith(".")) {
+            return true;
+        }
+        return WorkspaceFiles.isSystemEntry(root, f);
+    }
 }

@@ -1,5 +1,7 @@
 # Flash SPI Tool · Plan de implementación de v2.0.0
 
+> **Revisión de mantenimiento v2.0.1, código 127.** Este documento conserva el plan original. La [matriz actual](./README.md#qué-programadores-y-motores-incluye-v201) indica las funciones habilitadas. El código se divide en `core/backend` para los motores, `core/catalog` para las consultas, `core/serial` para los protocolos y `ui/workbench` para los selectores, la ayuda y el progreso. Las pruebas con simuladores y QEMU se distinguen de la validación física de cada adaptador.
+
 **Objetivo** — Publicar una sola actualización para Android que reúna las funciones actuales, más programadores y familias de memoria, programación de microcontroladores y una interfaz común. El usuario debe poder conectar un programador, elegir el componente, obtener un respaldo fiable y verificar el resultado sin aprender la sintaxis de cada herramienta.
 
 **Estado** — Diseño para implementar en `main`. El número 2.0.0 es una propuesta. Las capacidades nuevas de este documento son objetivos pendientes de integración y pruebas. La referencia de lo que ya se entrega es el [README de v1.9.39](https://github.com/Danielk10/Flash-EEPROM-Tool/blob/v1.9.39/README.md).

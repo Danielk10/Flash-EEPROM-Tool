@@ -93,6 +93,9 @@ public final class CapabilityRegistry {
     private static final Set<OperationType> PROBE_RWV_OPS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             OperationType.PROBE, OperationType.READ, OperationType.VERIFY, OperationType.WRITE)));
 
+    private static final Set<OperationType> SERIAL_READ_OPS = Collections.unmodifiableSet(
+            java.util.EnumSet.of(OperationType.PROBE, OperationType.READ));
+
     private static final Set<OperationType> MINIPRO_OPS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             OperationType.IDENTIFY_PROGRAMMER, OperationType.PROBE, OperationType.READ,
             OperationType.VERIFY, OperationType.WRITE, OperationType.ERASE)));
@@ -279,7 +282,7 @@ public final class CapabilityRegistry {
                 new CapabilityEntry("buspirate", DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR,
                         ENGINE_FLASHROM, SupportLevel.VALIDATED, FULL_OPS, "SPI NOR via buspirate_spi"),
                 new CapabilityEntry("buspirate", DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.I2C_EEPROM,
-                        ENGINE_BUSPIRATE_I2C, SupportLevel.SIMULATED, SAFE_READ_VERIFY_OPS, "Bus Pirate binary I2C mode (version-checked)"));
+                        ENGINE_BUSPIRATE_I2C, SupportLevel.SIMULATED, SERIAL_READ_OPS, "Bus Pirate binary I2C mode (version-checked)"));
 
         register("spidriver",
                 new CapabilityEntry("spidriver", DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR,
@@ -289,7 +292,7 @@ public final class CapabilityRegistry {
                 new CapabilityEntry("serial_generic", DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR,
                         ENGINE_FLASHROM, SupportLevel.VALIDATED, FULL_OPS, "SPI NOR via serprog firmware"),
                 new CapabilityEntry("serial_generic", DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.I2C_EEPROM,
-                        ENGINE_ARDUINO_I2C, SupportLevel.SIMULATED, PROBE_RWV_OPS, "Arduino dedicated I2C EEPROM firmware"),
+                        ENGINE_ARDUINO_I2C, SupportLevel.SIMULATED, SERIAL_READ_OPS, "Arduino dedicated I2C EEPROM firmware"),
                 new CapabilityEntry("serial_generic", DeviceFunction.AVR_MCU, MemoryFamily.AVR_MCU,
                         ENGINE_AVRDUDE, SupportLevel.EXPERIMENTAL, PROBE_RWV_OPS, "Arduino as ISP / STK500 bootloader"),
                 new CapabilityEntry("serial_generic", DeviceFunction.ESPRESSIF_BOARD, MemoryFamily.ESP_FIRMWARE,

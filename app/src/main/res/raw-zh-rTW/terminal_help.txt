@@ -46,8 +46,8 @@ CH341EEPROM 指令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a）：
   其他參數：-v（詳細輸出）、-d（除錯）、-p low|fast|high（速度）、
             -c <0-7>（晶片選擇腳）
   實驗性 (24Cxx / 24LC1025 I2C)
-  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
-  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
+  ch347eeprom -h
+  ft232heeprom -h
   -r 使用新檔名。-w 需要完整映像檔並會自動驗證。
   請先備份，寫入或清除會取代晶片內容。
 
@@ -59,11 +59,12 @@ MINIPRO 指令（TL866A/CS, TL866II+, T48, T56, T76）：
 
 MEMTOOL 指令（SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND）：
   memtool --list                  列出支援的晶片與系列
-  memtool -a ch341a|ch347|ft232h -c <型號> -r|-w|-v <檔案> [--raw-oob]
+  memtool --family spi_eeprom --transport ftdi --chip 25lc256 -r spi.bin
+  memtool --family spi_eeprom --transport ftdi --chip 25lc256 -V spi.bin
 
 AVRDUDE 指令（透過 USBasp / USBtiny / AVRISP mkII / Arduino）：
-  avrdude -c <燒錄器> -p <MCU>    讀取 AVR 簽章（使用相符版 avrdude.conf）
-  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+  avrdude -c usbasp -p m328p -U flash:r:avr-flash.bin:r
+  avrdude -c usbasp -p m328p -U eeprom:r:avr-eeprom.bin:r
 
 ESPFLASHER 指令（Espressif ESP8266/ESP32 序列埠/CDC）：
   espflasher --validate-map <位移:檔案>...
@@ -76,16 +77,47 @@ ESPFLASHER 指令（Espressif ESP8266/ESP32 序列埠/CDC）：
   不接受互動式/TUI 指令（vi、top、less、互動式 sh、未加 -d 的 logcat），
   且 stdin 會從 /dev/null 讀取以避免卡死。
 
+無需 USB 的範例
+  每行執行一條原生命令。應用程式會自動加入已驗證的 XML 和 AVRDUDE 設定，並將序列埠對應至 Android USB 橋接器。使用 -q TL866A、TL866II、T48、T56 或 T76 選取 MiniPro 資料庫，離線預設使用 TL866II。
+  flashrom -L
+  flashrom -p dummy:emulate=W25Q128FV -r test.bin
+  ch341eeprom -h
+  ch347eeprom -h
+  ft232heeprom -h
+  minipro -Q
+  minipro -q TL866II -L AT24C02C
+  minipro -q T48 -d AT24C02C
+  avrdude -p ?
+  avrdude -c ?
+  avrdude -c dryrun -p m328p -U eeprom:r:avr.bin:r
+  memtool --list
+  memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -r dump.bin
+  memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -V dump.bin
+  espflasher --validate-map 0x1000:dump.bin
+
+使用相容的燒錄器讀取
+  寫入前請備份。AVR 可選 flash 或 eeprom。ESP 預設會在寫入後驗證。
+  flashrom -p ch341a_spi -r bios-spi.bin
+  ch341eeprom -s 24c256 -r eeprom.bin
+  ch341eeprom -s 24c256 -V eeprom.bin
+  ch347eeprom -s 24lc1025 --mode T --addr 0x50 -r ch347.bin
+  ft232heeprom -s 24c256 --channel A --addr 0x50 -r ftdi.bin
+  minipro -k
+  minipro -p AT24C02C -r at24.bin
+  minipro -p AT24C02C -m at24.bin
+  minipro -p W25Q80BV -r spi-nor.bin
+  memtool --family dataflash --transport ch341a --chip at45db041e -r df.bin
+  memtool --family spi_nand --transport ch341a --chip w25n01gv -r nand.bin
+  avrdude -c usbasp -p m328p -U eeprom:r:avr-eeprom.bin:r
+  avrdude -c arduino -p m328p -b 115200 -U flash:r:arduino.bin:r
+  espflasher --identify
+  espflasher --read 0x0 65536 esp.bin
+
 範例：
   ls
   mkdir backups
   cp bios.bin backups/bios_original.bin
   read dump1.bin
-  flashrom -p ch341a_spi -r dump2.bin
-  flashrom -p dummy:emulate=W25Q128FV -r test.bin
-  ch341eeprom -s 24c256 -r eeprom.bin
-  ch341eeprom -s 24c256 -V eeprom.bin
-  write dump1.bin
   echo "hello" > notes.txt
   help
   clear

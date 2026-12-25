@@ -46,8 +46,8 @@ CH341EEPROM 命令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a）：
   其他参数：-v（详细输出）、-d（调试）、-p low|fast|high（速度）、
             -c <0-7>（片选）
   实验性 (24Cxx / 24LC1025 I2C)
-  CH347T/F ch347eeprom -s 24c256|24lc1025 -r dump.bin [--addr 0x50]
-  FTDI H   ft232heeprom -s 24c256|24lc1025 -r dump.bin [--channel A|B]
+  ch347eeprom -h
+  ft232heeprom -h
   -r 使用新文件名。-w 需要完整镜像并会自动校验。
   请先备份，写入或擦除会替换芯片内容。
 
@@ -59,11 +59,12 @@ MINIPRO 命令（TL866A/CS, TL866II+, T48, T56, T76）：
 
 MEMTOOL 命令（SPI EEPROM, Microwire 93C, DataFlash AT45DB, SPI NAND）：
   memtool --list                  列出支持的芯片和系列
-  memtool -a ch341a|ch347|ft232h -c <型号> -r|-w|-v <文件> [--raw-oob]
+  memtool --family spi_eeprom --transport ftdi --chip 25lc256 -r spi.bin
+  memtool --family spi_eeprom --transport ftdi --chip 25lc256 -V spi.bin
 
 AVRDUDE 命令（通过 USBasp / USBtiny / AVRISP mkII / Arduino）：
-  avrdude -c <编程器> -p <MCU>    读取 AVR 签名（使用匹配版 avrdude.conf）
-  avrdude -c usbasp -p m328p -U flash:r:avr.bin:r
+  avrdude -c usbasp -p m328p -U flash:r:avr-flash.bin:r
+  avrdude -c usbasp -p m328p -U eeprom:r:avr-eeprom.bin:r
 
 ESPFLASHER 命令（Espressif ESP8266/ESP32 串口/CDC）：
   espflasher --validate-map <偏移:文件>...
@@ -76,16 +77,47 @@ ESPFLASHER 命令（Espressif ESP8266/ESP32 串口/CDC）：
   不接受交互式/TUI 命令（vi、top、less、交互式 sh、未加 -d 的 logcat），
   且 stdin 从 /dev/null 读取以避免卡死。
 
+无需 USB 的示例
+  每行执行一条原生命令。应用自动添加经过验证的 XML 和 AVRDUDE 配置，并将串口映射到 Android USB 桥。使用 -q TL866A、TL866II、T48、T56 或 T76 选择 MiniPro 数据库，离线默认使用 TL866II。
+  flashrom -L
+  flashrom -p dummy:emulate=W25Q128FV -r test.bin
+  ch341eeprom -h
+  ch347eeprom -h
+  ft232heeprom -h
+  minipro -Q
+  minipro -q TL866II -L AT24C02C
+  minipro -q T48 -d AT24C02C
+  avrdude -p ?
+  avrdude -c ?
+  avrdude -c dryrun -p m328p -U eeprom:r:avr.bin:r
+  memtool --list
+  memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -r dump.bin
+  memtool --family microwire --transport sim:93.sim --chip 93c46_x16 -V dump.bin
+  espflasher --validate-map 0x1000:dump.bin
+
+使用兼容的编程器读取
+  写入前请备份。AVR 可选 flash 或 eeprom。ESP 默认在写入后验证。
+  flashrom -p ch341a_spi -r bios-spi.bin
+  ch341eeprom -s 24c256 -r eeprom.bin
+  ch341eeprom -s 24c256 -V eeprom.bin
+  ch347eeprom -s 24lc1025 --mode T --addr 0x50 -r ch347.bin
+  ft232heeprom -s 24c256 --channel A --addr 0x50 -r ftdi.bin
+  minipro -k
+  minipro -p AT24C02C -r at24.bin
+  minipro -p AT24C02C -m at24.bin
+  minipro -p W25Q80BV -r spi-nor.bin
+  memtool --family dataflash --transport ch341a --chip at45db041e -r df.bin
+  memtool --family spi_nand --transport ch341a --chip w25n01gv -r nand.bin
+  avrdude -c usbasp -p m328p -U eeprom:r:avr-eeprom.bin:r
+  avrdude -c arduino -p m328p -b 115200 -U flash:r:arduino.bin:r
+  espflasher --identify
+  espflasher --read 0x0 65536 esp.bin
+
 示例：
   ls
   mkdir backups
   cp bios.bin backups/bios_original.bin
   read dump1.bin
-  flashrom -p ch341a_spi -r dump2.bin
-  flashrom -p dummy:emulate=W25Q128FV -r test.bin
-  ch341eeprom -s 24c256 -r eeprom.bin
-  ch341eeprom -s 24c256 -V eeprom.bin
-  write dump1.bin
   echo "hello" > notes.txt
   help
   clear
