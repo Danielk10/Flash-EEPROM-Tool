@@ -11,10 +11,7 @@ select_android_abi() {
         *) echo "ABI desconocida: $abi" >&2; return 1 ;;
     esac
     target="$triple$api"
-    case "$abi" in
-        arm*) destdir="$root/fake_root_${bits}_bit" ;;
-        *) destdir="${NATIVE_BUILD_DIR:?Define NATIVE_BUILD_DIR}/$abi/stage" ;;
-    esac
+    destdir="${NATIVE_BUILD_DIR:?Define NATIVE_BUILD_DIR}/$abi/stage"
     jni="${JNI_OUTPUT:-$root/app/src/main/jniLibs}/$abi"
     if [[ $abi == riscv64 && "$jni" == "$root/app/src/main/jniLibs/"* ]]; then
         echo 'RISC-V requiere un JNI_OUTPUT experimental separado' >&2

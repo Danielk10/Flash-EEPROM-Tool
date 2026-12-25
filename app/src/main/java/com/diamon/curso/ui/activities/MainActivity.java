@@ -18,17 +18,20 @@ import com.diamon.curso.core.OperationRequest;
 import com.diamon.curso.core.OperationResult;
 import com.diamon.curso.core.OperationType;
 import com.diamon.curso.core.ProToolPolicy;
+import com.diamon.curso.core.FlashromDummy;
 import com.diamon.curso.core.PtyBridge;
 import com.diamon.curso.core.SpiSpeed;
 import com.diamon.curso.core.SupportLevel;
 import com.diamon.curso.core.UsbController;
 import com.diamon.curso.core.backend.BackendLauncher;
 import com.diamon.curso.core.backend.MiniproBackend;
+import com.diamon.curso.core.backend.EspFlasherBackend;
 import com.diamon.curso.core.backend.ProgrammerBackend;
 import com.diamon.curso.core.backend.ProgrammerRouter;
 import com.diamon.curso.core.backend.SerialOptions;
 import com.diamon.curso.core.catalog.ChipCatalog;
 import com.diamon.curso.core.catalog.MiniproCatalog;
+import com.diamon.curso.core.catalog.NativeCatalog;
 import com.diamon.curso.core.serial.FirmwareAssistant;
 import com.diamon.curso.core.serial.SerialEepromReader;
 import com.diamon.curso.managers.ProAccessDialog;
@@ -147,6 +150,7 @@ public class MainActivity extends AppCompatActivity {
     private OperationStatus operationStatus;
     private String selectedChip = "";
     private final List<String> lastDetectedChips = new ArrayList<>();
+    private String chipSummary;
 
     // Estado del flujo unificado v2.0.0
     private ChipCatalog chipCatalog;
@@ -187,7 +191,9 @@ public class MainActivity extends AppCompatActivity {
     private ImageButton btnAbort, btnSend, btnHistoryPrev, btnHistoryNext;
     private ImageButton btnArrowLeft, btnArrowRight, btnTab, btnDelete, btnPaste, btnCopyLog, btnTerminalClear;
     private ImageButton btnToggleControls;
-    private android.widget.CheckBox cbVerifyWrite;
+    private android.widget.CheckBox cbVerifyWrite, cbVerifyRead;
+    private boolean loadingDummy;
+    private boolean dummyNeedsImage = true;
     private EditText etCommand;
     private TextView tvPrompt;
     private LinearLayout layoutControls;
@@ -292,24 +298,15 @@ public class MainActivity extends AppCompatActivity {
                     if (result.getData().getBooleanExtra("trigger_flash", false)) {
                         log(getString(R.string.str_log_hex_flash_requested));
                         btnWrite.performClick();
+                        return;
                     }
                 }
-                if (mostrarPublicidad != null) {
+                if (mostrarPublicidad != null && !isDestroyed() && !isFinishing()
+                        && !OperationCoordinator.getInstance().isBusy() && !flashromExecutor.isRunning()) {
                     mostrarPublicidad.mostrarInterstitialConCooldown();
                 }
             });
 
-    // Chips predefinidos que el programador dummy reconoce.
-    // Formato: [etiqueta, nombre emulate=, tamaño bytes, chipname para -c (o null si no hay ambigüedad)]
-    private final String[][] DUMMY_CHIPS = {
-            { "VARIABLE_SIZE 16 MB", "VARIABLE_SIZE", "16777216", null },
-            { "W25Q128.V (16 MB)", "W25Q128FV", "16777216", "W25Q128.V" },
-            { "MX25L6405D (8 MB)", "MX25L6436", "8388608", "MX25L6405D" },
-            { "SST25VF032B (4 MB)", "SST25VF032B", "4194304", null },
-            { "SST25VF040 (512 KB)", "SST25VF040.REMS", "524288", "SST25VF040" },
-            { "M25P10.RES (128 KB)", "M25P10.RES", "131072", null },
-            { "S25FL128L 16 MB", "S25FL128L", "16777216", null }
-    };
     private int selectedDummyChipIndex = 0;
 
     // API para importar (Cargar uno o varios archivos de cualquier carpeta)
@@ -452,6 +449,13 @@ public class MainActivity extends AppCompatActivity {
         btnEraseChip = findViewById(R.id.btnEraseChip);
         btnAbort = findViewById(R.id.btnAbort);
         cbVerifyWrite = findViewById(R.id.cbVerifyWrite);
+        cbVerifyRead = findViewById(R.id.cbVerifyRead);
+        for (android.widget.CheckBox box : new android.widget.CheckBox[]{cbVerifyWrite, cbVerifyRead}) {
+            String key = getResources().getResourceEntryName(box.getId());
+            box.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(key, false));
+            box.setOnCheckedChangeListener((v, checked) ->
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(key, checked).apply());
+        }
         nativeAdCard = findViewById(R.id.nativeAdCard);
         nativeAdView = findViewById(R.id.nativeAdView);
         tvActiveFile = findViewById(R.id.tvActiveFile);
@@ -583,6 +587,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     MainActivity.this.log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
 
+                    lastDetectedChips.clear();
                     onDeviceProfileConnected(profile, deviceName);
                 });
             }
@@ -596,6 +601,7 @@ public class MainActivity extends AppCompatActivity {
             public void onDeviceDisconnected() {
                 MainActivity.this.runOnUiThread(() -> {
                     detectedMiniproModel = "";
+                    lastDetectedChips.clear();
                     tvStatus.setText(getString(R.string.str_estado_usb_desc));
                     refreshUnifiedWorkbenchUI();
                     MainActivity.this.log(getString(R.string.str_log_usb_disconnected));
@@ -625,12 +631,20 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onProcessIdle() {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && !isFinishing()) refreshUnifiedWorkbenchUI();
+                });
+            }
+
+            @Override
             public void onProcessStarted() {
                 MainActivity.this.runOnUiThread(() -> {
                     if (!MainActivity.this.isFinishing() && !MainActivity.this.isDestroyed()
                             && flashromExecutor != null && flashromExecutor.isRunning()) {
                         if (btnAbort != null) btnAbort.setVisibility(View.VISIBLE);
                         operationStatus.showProcess(flashromNotificationText);
+                        refreshUnifiedWorkbenchUI();
                         // El servicio en primer plano ya se inició antes de lanzar
                         // el proceso; aquí solo mantenemos CPU y pantalla activas.
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -716,6 +730,9 @@ public class MainActivity extends AppCompatActivity {
                     OperationCoordinator.getInstance().finishSession(finishedSession, fallback);
                 }
 
+                if (effectiveExitCode == 0) {
+                    rememberDetectedVariants(finishedReq, args, fullOutput);
+                }
                 final int finalExit = effectiveExitCode;
                 MainActivity.this.runOnUiThread(() -> {
                     releaseWakeLockAndScreenOn();
@@ -747,7 +764,7 @@ public class MainActivity extends AppCompatActivity {
                             }
                         }
                     }
-                    if (!outputs.isEmpty()) {
+                    if (!outputs.isEmpty() && !base.equals(quickTestDir())) {
                         File outFile = outputs.get(outputs.size() - 1);
                         String relative = toWorkspaceRelative(outFile);
                         String active = (relative != null && !relative.isEmpty())
@@ -764,7 +781,10 @@ public class MainActivity extends AppCompatActivity {
                             MainActivity.this.log(getString(R.string.str_log_multi_output_active,
                                     outputs.size(), active));
                         }
-                        MainActivity.this.runOnUiThread(MainActivity.this::updateActiveFileUI);
+                        MainActivity.this.runOnUiThread(() -> {
+                            updateActiveFileUI();
+                            updateChipSelectorUI();
+                        });
                     }
                 } else {
                     if (UsbController.needsPtyBridge(selectedProgrammer) && usbController.getPtyBridge() != null) {
@@ -783,38 +803,20 @@ public class MainActivity extends AppCompatActivity {
                     }
                     if (btnAbort != null) btnAbort.setVisibility(View.GONE);
 
-                    if (suggestedChips != null) {
-                        for (String c : suggestedChips) {
-                            if (!lastDetectedChips.contains(c)) {
-                                lastDetectedChips.add(c);
-                            }
-                        }
-                    }
-
-                    List<String> options = new ArrayList<>();
-                    if (suggestedChips != null && !suggestedChips.isEmpty()) {
-                        options.addAll(suggestedChips);
-                    }
-                    options.add(getString(R.string.str_custom_chip_option));
-
-                    String[] items = options.toArray(new String[0]);
-                    // AlertController solo adjunta la lista cuando no hay mensaje:
-                    // llamar a setMessage() y setItems() a la vez descarta la lista.
-                    // La explicación queda en el terminal y el diálogo mantiene el selector.
+                    operationStatus.hideProcess();
+                    if (isUnifiedNonFlashromMode()) return;
+                    lastDetectedChips.clear();
+                    if (suggestedChips != null) lastDetectedChips.addAll(suggestedChips);
                     log(getString(R.string.str_ambiguity_msg));
-                    new MaterialAlertDialogBuilder(MainActivity.this)
-                        .setTitle(R.string.str_ambiguity_title)
-                        .setItems(items, (dialog, which) -> {
-                            if (which == items.length - 1 && items[which].equals(getString(R.string.str_custom_chip_option))) {
-                                showCustomChipInputDialog(args);
-                            } else {
-                                String chosenChip = items[which];
-                                setSelectedChip(chosenChip);
-                                retryOperationWithChip(args, chosenChip);
-                            }
-                        })
-                        .setNegativeButton(R.string.str_cancelar, null)
-                        .show();
+                    long generation = usbController.getCurrentSessionGeneration();
+                    File workDir = operationWorkingDir;
+                    CatalogPicker.nativeChips(MainActivity.this, executor, false, lastDetectedChips,
+                            (chosen, summary) -> {
+                                if (isUnifiedNonFlashromMode() || generation != usbController.getCurrentSessionGeneration()) return;
+                                setSelectedChip(chosen);
+                                if (!chosen.isEmpty()) executeCustomFlashromArgs(
+                                        FlashromExecutor.withChipArgument(args, chosen), workDir);
+                            });
                 });
             }
         });
@@ -823,19 +825,11 @@ public class MainActivity extends AppCompatActivity {
     private void restoreProgrammer() {
         selectedProgrammer = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_PROGRAMMER, "ch341a_spi");
         selectedDummyChipIndex = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_DUMMY_CHIP_INDEX, 0);
-        if (selectedDummyChipIndex < 0 || selectedDummyChipIndex >= DUMMY_CHIPS.length) {
+        if (selectedDummyChipIndex < 0 || selectedDummyChipIndex >= FlashromDummy.values().length) {
             selectedDummyChipIndex = 0;
         }
 
-        // Dummy y los programadores de bus local (PCI/I2C/MTD/paralelo) no
-        // necesitan un dispositivo USB conectado.
-        if (isDummyProgrammer() || isLocalProgrammer()) {
-            btnProbe.setEnabled(true);
-            btnVerify.setEnabled(true);
-            btnRead.setEnabled(true);
-            btnWrite.setEnabled(true);
-            btnEraseChip.setEnabled(true);
-        }
+        refreshUnifiedWorkbenchUI();
         setupLogCopySupport();
         setupTerminalControls();
     }
@@ -1483,7 +1477,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void ensureProgrammerThenRun(Runnable action) {
-        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+        if (loadingDummy || OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
             log(getString(R.string.v2_operation_locked));
             return;
         }
@@ -1709,19 +1703,11 @@ public class MainActivity extends AppCompatActivity {
         String updatedProgrammer = prefs.getString(KEY_PROGRAMMER, "ch341a_spi");
         if (!updatedProgrammer.equals(selectedProgrammer)) {
             selectedProgrammer = updatedProgrammer;
+            dummyNeedsImage = true;
             log(getString(R.string.str_log_prog_modified_settings, selectedProgrammer));
-            // Habilitar botones si es dummy o de bus local (no requieren USB)
-            if (isDummyProgrammer() || isLocalProgrammer()) {
-                btnProbe.setEnabled(true);
-                btnVerify.setEnabled(true);
-                btnRead.setEnabled(true);
-                btnWrite.setEnabled(true);
-                btnEraseChip.setEnabled(true);
-                if (isDummyProgrammer()) {
-                    log(getString(R.string.str_log_dummy_mode_active));
-                }
-            }
+            switchModeAndInvalidate(DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR, true);
         }
+        refreshUnifiedWorkbenchUI();
         gestionarProTimer();
     }
 
@@ -1734,26 +1720,16 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
     }
 
-    private void executeCustomFlashromCommand(String rawCommand) {
-        if (rawCommand == null) {
-            return;
-        }
-        String[] parts = TerminalExecutor.splitCommandLine(rawCommand.trim());
-        if (parts.length == 0 || !("flashrom".equals(parts[0])
-                || "./flashrom".equals(parts[0]) || "flashrom_bin".equals(parts[0]))) {
-            log(getString(R.string.str_err_missing_flashrom_prefix));
-            return;
-        }
-        String[] args = Arrays.copyOfRange(parts, 1, parts.length);
-        executeCustomFlashromArgs(args, getFilesDir());
-    }
-
     /**
      * Ejecuta argumentos arbitrarios de flashrom (sin el prefijo "flashrom").
      * Las rutas relativas de archivos se resuelven contra {@code workDir}, que
      * es el directorio actual de la terminal interactiva.
      */
     private void executeCustomFlashromArgs(String[] args, File workDir) {
+        executeCustomFlashromArgs(args, workDir, false);
+    }
+
+    private void executeCustomFlashromArgs(String[] args, File workDir, boolean quickTest) {
         if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
             log(getString(R.string.str_err_flashrom_running));
             return;
@@ -1768,6 +1744,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         args = NativeCommand.expandPaths(getFilesDir(), originalArgs);
+        if (quickTest) args = applyVerifyWritePreference(args);
         if (hasReadToBiosArg(args)) {
             clearTransientRomState(false);
         }
@@ -1836,7 +1813,7 @@ public class MainActivity extends AppCompatActivity {
 
         flashromExecutor.execute(preferredFlashromBin, args, ProgrammerRouter.usesUsb(programmer) ? usbController.getCurrentFd() : -1,
                 UsbController.needsPtyBridge(detectedSerialProg != null ? detectedSerialProg : ""),
-                operationDir);
+                operationDir, quickTest && cbVerifyRead.isChecked());
     }
 
     private String describeFlashromOperation(String[] args) {
@@ -1879,6 +1856,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void executeFlashromTaskInDir(File workDir, String... args) {
+        if (isUnifiedNonFlashromMode()) {
+            log(getString(R.string.v2_incompatible_operation));
+            return;
+        }
+        if (ProToolPolicy.requiresPro(args) && !proPassManager.isProActive(billingManager)) {
+            final String[] pending = args.clone();
+            handleProFeature(getString(R.string.menu_unlock_status_registers),
+                    () -> executeFlashromTaskInDir(workDir, pending));
+            return;
+        }
         if (flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) {
             log(getString(R.string.str_err_flashrom_running));
             return;
@@ -1978,7 +1965,7 @@ public class MainActivity extends AppCompatActivity {
 
         flashromExecutor.execute(preferredFlashromBin, resolvedArgs,
                 ProgrammerRouter.usesUsb(selectedProgrammer) ? usbController.getCurrentFd() : -1,
-                UsbController.needsPtyBridge(selectedProgrammer), operationDir);
+                UsbController.needsPtyBridge(selectedProgrammer), operationDir, cbVerifyRead.isChecked());
     }
 
     /**
@@ -2003,7 +1990,8 @@ public class MainActivity extends AppCompatActivity {
     private void maybeCreatePreFlashSnapshot(String[] args, File workDir) {
         if (proPassManager == null || !proPassManager.isProActive(billingManager)) return;
         if (!ProToolPolicy.isWriteOperation(args)) return;
-        if (isDummyProgrammer()) return;
+        String programmer = ProgrammerRouter.flashromProgrammer(args);
+        if (programmer != null && (programmer.equals("dummy") || programmer.startsWith("dummy:"))) return;
         String relativePath = ProToolPolicy.findWriteSourcePath(args);
         if (relativePath == null) return;
         File source = new File(relativePath);
@@ -2240,6 +2228,7 @@ public class MainActivity extends AppCompatActivity {
         if (layoutControls == null) return;
         boolean show = layoutControls.getVisibility() != View.VISIBLE;
         layoutControls.setVisibility(show ? View.VISIBLE : View.GONE);
+        refreshVerificationOptions();
         if (scrollControls != null) {
             scrollControls.setVisibility(show ? View.VISIBLE : View.GONE);
         }
@@ -2377,7 +2366,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleTerminalFlashromCommand(String[] tokens, File workingDir) {
         if (tokens == null || tokens.length == 0) return;
-        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+        if (loadingDummy || OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
             log(getString(R.string.v2_operation_locked));
             return;
         }
@@ -2416,24 +2405,47 @@ public class MainActivity extends AppCompatActivity {
 
         if ("chip".equals(cmd)) {
             if (tokens.length < 2) {
-                log("[CHIP] " + (selectedChip == null || selectedChip.trim().isEmpty()
-                        ? getString(R.string.str_chip_auto) : selectedChip));
+                log("[CHIP] " + tvSelectedChip.getText());
             } else {
-                setSelectedChip(tokens[1]);
+                setSelectedChip("auto".equalsIgnoreCase(tokens[1]) ? "" : tokens[1]);
             }
             return;
         }
 
         if ("programmer".equals(cmd)) {
             if (tokens.length < 2) {
-                log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
+                String active = isUnifiedNonFlashromMode()
+                        ? modes.engineName(usbController.getCurrentDeviceProfile(), selectedFamily)
+                        + " · " + currentDeviceDisplayName() : selectedProgrammer;
+                log(getString(R.string.str_log_programmer_selected, active));
             } else {
                 selectedProgrammer = tokens[1];
+                dummyNeedsImage = true;
+                switchModeAndInvalidate(DeviceFunction.EXTERNAL_MEMORY, MemoryFamily.SPI_NOR, true);
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString(KEY_PROGRAMMER, selectedProgrammer).apply();
                 log(getString(R.string.str_log_programmer_selected, selectedProgrammer));
                 refreshUnifiedWorkbenchUI();
             }
+            return;
+        }
+
+        if (isUnifiedNonFlashromMode()) {
+            OperationType op = NativeCommand.shortcut(cmd);
+            if (op == null) return;
+            File target = null;
+            if (op == OperationType.READ || op == OperationType.WRITE || op == OperationType.VERIFY) {
+                if (tokens.length != 2) {
+                    log(getString(R.string.str_terminal_usage_file, cmd));
+                    return;
+                }
+                target = resolveAgainstDir(workDir, tokens[1]);
+                if (target == null || (op != OperationType.READ && !target.isFile())) {
+                    log(getString(R.string.str_invalid_filename));
+                    return;
+                }
+            }
+            dispatchUnifiedOperation(op, target);
             return;
         }
 
@@ -2470,7 +2482,7 @@ public class MainActivity extends AppCompatActivity {
             }
             if (isDummyProgrammer()) {
                 String op = "read".equals(cmd) ? "-r" : ("write".equals(cmd) ? "-w" : "-v");
-                executeDummyTerminalOp(op, resolved.getAbsolutePath(), workDir);
+                executeDummyOperation(op, resolved);
                 return;
             }
             String op = "read".equals(cmd) ? "-r" : ("write".equals(cmd) ? "-w" : "-v");
@@ -2532,19 +2544,6 @@ public class MainActivity extends AppCompatActivity {
         return getString(R.string.flashrom_notification_running);
     }
 
-    private void executeDummyTerminalOp(String opFlag, String fileArg, File workDir) {
-        String chipName = DUMMY_CHIPS[selectedDummyChipIndex][1];
-        int size = Integer.parseInt(DUMMY_CHIPS[selectedDummyChipIndex][2]);
-        String chipFlag = DUMMY_CHIPS[selectedDummyChipIndex].length > 3 ? DUMMY_CHIPS[selectedDummyChipIndex][3] : null;
-        ensureDummyTestFile(size);
-        String action = opFlag;
-        if (fileArg != null && !fileArg.isEmpty()) {
-            action = action + " " + fileArg;
-        }
-        String cmd = buildDummyCmd(chipName, size, chipFlag, action);
-        executeCustomFlashromCommand(cmd);
-    }
-
     // ── Espacio de trabajo / ROM activa ──────────────────────────────────
 
     private File resolveWorkspaceFile(String name) {
@@ -2601,6 +2600,8 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         lastReadFile = normalized;
+        dummyNeedsImage = true;
+        updateChipSelectorUI();
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_LAST_READ_FILE, normalized)
                 .apply();
@@ -2733,9 +2734,13 @@ public class MainActivity extends AppCompatActivity {
                     }
                     final String outputName = name;
                     log(getString(R.string.str_log_read_to_file, outputName));
+                    if (isUnifiedNonFlashromMode()) {
+                        dispatchUnifiedOperation(OperationType.READ, target);
+                        return;
+                    }
                     ensureProgrammerThenRun(() -> {
                         if (isDummyProgrammer()) {
-                            executeDummyTerminalOp("-r", target.getAbsolutePath(), getFilesDir());
+                            executeDummyOperation("-r", target);
                         } else {
                             executeFlashromTaskInDir(getFilesDir(), "-p", selectedProgrammer, "-r", outputName);
                         }
@@ -2841,6 +2846,12 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        boolean flashrom = !isUnifiedNonFlashromMode();
+        for (int id : new int[]{R.id.action_dummy_test, R.id.action_multi_file, R.id.action_wp_status,
+                R.id.action_unlock_status_registers, R.id.action_emergency_rollback}) {
+            MenuItem item = menu.findItem(id);
+            if (item != null) item.setVisible(flashrom);
+        }
         MenuItem privacyItem = menu.findItem(R.id.action_privacy_options);
         if (privacyItem != null) {
             privacyItem.setVisible(ConsentManager.isPrivacyOptionsRequired());
@@ -2876,8 +2887,8 @@ public class MainActivity extends AppCompatActivity {
         } else if (id == R.id.action_unlock_status_registers) {
             handleProFeature(getString(R.string.menu_unlock_status_registers), this::showUnlockStatusRegistersDialog);
             return true;
-        } else if (id == R.id.action_quad_enable) {
-            handleProFeature(getString(R.string.menu_quad_enable), this::showQuadEnableDialog);
+        } else if (id == R.id.action_wp_status) {
+            runProtectionCommand("--wp-status");
             return true;
         } else if (id == R.id.action_verify_integrity) {
             handleProFeature(getString(R.string.menu_verify_integrity), this::showIntegrityDialog);
@@ -2996,6 +3007,7 @@ public class MainActivity extends AppCompatActivity {
             File target = new File(getFilesDir(), "bios.bin");
             if (vault.restoreBackup(latest, target)) {
                 log(getString(R.string.str_log_rollback_restored, latest.getFile().getName()));
+                setActiveFile("bios.bin", true);
                 btnWrite.performClick();
             } else {
                 log(getString(R.string.str_log_rollback_error));
@@ -3019,53 +3031,23 @@ public class MainActivity extends AppCompatActivity {
         builder.setTitle(R.string.str_dialog_unlock_sr_title);
         builder.setMessage(R.string.str_dialog_unlock_sr_msg);
 
-        builder.setPositiveButton(R.string.str_btn_unlock_chip, (dialog, which) -> {
-            ensureProgrammerThenRun(() -> {
-                log(getString(R.string.str_log_unlocking_sr));
-                if (isDummyProgrammer()) {
-                    executeFlashromTask("-p", "dummy:emulate=W25Q128FV", "--wp-disable");
-                } else {
-                    executeFlashromTask("-p", selectedProgrammer, "--wp-disable");
-                }
-            });
-        });
+        builder.setPositiveButton(R.string.str_btn_unlock_chip,
+                (dialog, which) -> runProtectionCommand("--wp-disable"));
         builder.setNegativeButton(R.string.str_cancelar, null);
         builder.show();
     }
 
-    private void showQuadEnableDialog() {
-        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
-        builder.setTitle(R.string.str_dialog_quad_enable_title);
-        builder.setMessage(R.string.str_dialog_quad_enable_msg);
-
-        builder.setPositiveButton(R.string.str_btn_enable_qe, (dialog, which) -> {
-            ensureProgrammerThenRun(() -> {
-                log(getString(R.string.str_log_configuring_spi_sr));
-                if (isDummyProgrammer()) {
-                    executeFlashromTask("-p", "dummy:emulate=W25Q128FV", "--wp-disable");
-                } else {
-                    executeFlashromTask("-p", selectedProgrammer, "--wp-disable");
-                }
-            });
+    private void runProtectionCommand(String command) {
+        if (isUnifiedNonFlashromMode()) return;
+        ensureProgrammerThenRun(() -> {
+            if (isDummyProgrammer()) executeDummyOperation(command, null);
+            else executeFlashromTask("-p", selectedProgrammer, command);
         });
-
-        builder.setNeutralButton(R.string.str_btn_check_wp_status, (dialog, which) -> {
-            ensureProgrammerThenRun(() -> {
-                log(getString(R.string.str_log_querying_wp_status));
-                if (isDummyProgrammer()) {
-                    executeFlashromTask("-p", "dummy:emulate=W25Q128FV", "--wp-status");
-                } else {
-                    executeFlashromTask("-p", selectedProgrammer, "--wp-status");
-                }
-            });
-        });
-
-        builder.setNegativeButton(R.string.str_cancelar, null);
-        builder.show();
     }
 
     private void showIntegrityDialog() {
-        File binFile = new File(getFilesDir(), "bios.bin");
+        File binFile = requireActiveWorkspaceFile();
+        if (binFile == null) return;
         if (!binFile.exists() || binFile.length() == 0) {
             Toast.makeText(this, R.string.str_integrity_no_data, Toast.LENGTH_SHORT).show();
             return;
@@ -3182,167 +3164,140 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void executeMainDummyCommand(String action) {
-        String chipName = DUMMY_CHIPS[selectedDummyChipIndex][1];
-        int chipSize = Integer.parseInt(DUMMY_CHIPS[selectedDummyChipIndex][2]);
-        String chipFlag = DUMMY_CHIPS[selectedDummyChipIndex].length > 3 ? DUMMY_CHIPS[selectedDummyChipIndex][3] : null;
+    private FlashromDummy dummyChip() {
+        return FlashromDummy.values()[selectedDummyChipIndex];
+    }
 
-        File userBios = new File(getFilesDir(), "bios.bin");
-        
-        // Si la acción requiere un archivo (read, write, verify) pero no hay bios.bin
-        if (("-r".equals(action) || "-w".equals(action) || "-v".equals(action)) && (!userBios.exists() || userBios.length() == 0)) {
-            log(getString(R.string.str_log_err_no_bios_loaded));
+    private void executeMainDummyCommand(String action) {
+        File file = null;
+        if ("-r".equals(action)) {
+            file = nextReadFile("read_test.bin");
+        } else if ("-v".equals(action) || "-w".equals(action)) {
+            file = requireActiveWorkspaceFile();
+            if (file == null) return;
+        }
+        executeDummyOperation(action, file);
+    }
+
+    private File quickTestDir() {
+        return new File(getNoBackupFilesDir(), "quick-tests");
+    }
+
+    /** El programador seleccionado parte del archivo real activo y conserva los cambios en una copia. */
+    private void executeDummyOperation(String action, File file) {
+        if (!isDummyProgrammer() || isUnifiedNonFlashromMode() || loadingDummy) return;
+        FlashromDummy chip = FlashromDummy.VARIABLE;
+        File dir = getNoBackupFilesDir();
+        File source = requireActiveWorkspaceFile();
+        if (source == null) return;
+        if (!chip.accepts(source.length())) {
+            log(getString(R.string.dummy_invalid_size));
             return;
         }
-
-        if ("-w".equals(action)) {
-            action = "-w bios.bin";
+        boolean initialize = dummyNeedsImage || !chip.image(dir).isFile();
+        long size = initialize ? source.length() : chip.size(dir);
+        if (file != null && !"-r".equals(action) && file.length() != size) {
+            log(getString(R.string.str_log_warn_dummy_size_mismatch, file.length(), size));
+            return;
         }
+        prepareDummy(() -> {
+            if (initialize) chip.load(dir, source);
+            return chip.arguments(dir, action, file);
+        }, args -> {
+            if (!isDummyProgrammer() || isUnifiedNonFlashromMode() || !source.equals(resolveWorkspaceFile(lastReadFile))) return;
+            dummyNeedsImage = false;
+            executeFlashromTask(args);
+        });
+    }
 
-        if (userBios.exists() && userBios.length() > 0) {
-            long actualSize = userBios.length();
-            if (actualSize != chipSize) {
-                log(getString(R.string.str_log_warn_dummy_size_mismatch, actualSize, chipSize));
-                String cmd = "flashrom -p dummy:emulate=VARIABLE_SIZE,size=" + actualSize + ",image=bios.bin " + action;
-                if ("-r".equals(action) || "-v".equals(action)) {
-                    cmd += " bios.bin";
-                }
-                executeCustomFlashromCommand(cmd.trim());
-                return;
+    /** Las pruebas del menú no cambian programador, selección, archivo activo ni descriptor USB. */
+    private void runQuickTest(String action) {
+        FlashromDummy chip = dummyChip();
+        File dir = quickTestDir();
+        prepareDummy(() -> {
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException(dir.getName());
+            File file = null;
+            if ("-r".equals(action)) file = new File(dir, "read_test.bin");
+            if ("-w".equals(action) || "-v".equals(action)) file = chip.sample(dir);
+            return chip.arguments(dir, action, file);
+        }, args -> executeCustomFlashromArgs(args, dir, true));
+    }
+
+    private void prepareDummy(java.util.concurrent.Callable<String[]> prepare,
+                              java.util.function.Consumer<String[]> execute) {
+        if (loadingDummy || flashromExecutor.isRunning() || OperationCoordinator.getInstance().isBusy()) return;
+        loadingDummy = true;
+        refreshUnifiedWorkbenchUI();
+        executor.execute(() -> {
+            try {
+                String[] args = prepare.call();
+                runOnUiThread(() -> {
+                    loadingDummy = false;
+                    if (isDestroyed() || isFinishing()) return;
+                    refreshUnifiedWorkbenchUI();
+                    if (!isUnifiedNonFlashromMode()) execute.accept(args);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    loadingDummy = false;
+                    if (isDestroyed() || isFinishing()) return;
+                    refreshUnifiedWorkbenchUI();
+                    log(getString(R.string.str_log_err_creating_test_file, error.getMessage()));
+                });
             }
-            
-            String cmd = buildDummyCmd(chipName, chipSize, chipFlag, action);
-            if ("-r".equals(action) || "-v".equals(action)) {
-                cmd += " bios.bin";
-            }
-            // Cambiar image=bios_test.bin a image=bios.bin
-            cmd = cmd.replace("image=bios_test.bin", "image=bios.bin");
-            executeCustomFlashromCommand(cmd);
-        } else {
-            // Para probe o erase sin archivo cargado
-            log(getString(R.string.str_log_generating_test_file));
-            ensureDummyTestFile(chipSize);
-            executeCustomFlashromCommand(buildDummyCmd(chipName, chipSize, chipFlag, action));
-        }
+        });
     }
 
     private void showDummyTestDialog() {
-        String[] testOptions = {
-                getString(R.string.str_dummy_opt_read),
-                getString(R.string.str_dummy_opt_write),
-                getString(R.string.str_dummy_opt_erase),
-                getString(R.string.str_dummy_opt_probe),
-                getString(R.string.str_dummy_opt_select),
-                getString(R.string.str_dummy_opt_info)
-        };
-
+        if (isUnifiedNonFlashromMode() || loadingDummy || flashromExecutor.isRunning()
+                || OperationCoordinator.getInstance().isBusy()) return;
+        String[] options = {getString(R.string.str_dummy_opt_select), getString(R.string.str_dummy_opt_probe),
+                getString(R.string.str_dummy_opt_read), getString(R.string.str_dummy_opt_write),
+                getString(R.string.dummy_verify_pattern), getString(R.string.str_dummy_opt_erase),
+                getString(R.string.str_dummy_opt_info)};
         new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.str_dummy_test_mode)
-                .setItems(testOptions, (dialog, which) -> {
-                    String chipName = DUMMY_CHIPS[selectedDummyChipIndex][1];
-                    int size = Integer.parseInt(DUMMY_CHIPS[selectedDummyChipIndex][2]);
-                    String chipFlag = DUMMY_CHIPS[selectedDummyChipIndex].length > 3 ? DUMMY_CHIPS[selectedDummyChipIndex][3] : null;
-                    
+                .setTitle(getString(R.string.str_dummy_test_mode) + " · " + dummyChip().label(quickTestDir()))
+                .setItems(options, (dialog, which) -> {
+                    if (isUnifiedNonFlashromMode()) return;
                     switch (which) {
-                        case 0: // Leer
-                            ensureDummyTestFile(size);
-                            executeCustomFlashromCommand(buildDummyCmd(chipName, size, chipFlag, "-r read_test.bin"));
-                            break;
-                        case 1: // Escribir (+ verificar según casilla)
-                            ensureDummyTestFile(size);
-                            String writeAction = "-w bios_test.bin";
-                            executeCustomFlashromCommand(buildDummyCmd(chipName, size, chipFlag, writeAction));
-                            break;
-                        case 2: // Borrar chip emulado
-                            ensureDummyTestFile(size);
-                            executeCustomFlashromCommand(buildDummyCmd(chipName, size, chipFlag, "--erase"));
-                            break;
-                        case 3: // Probe
-                            ensureDummyTestFile(size);
-                            executeCustomFlashromCommand(buildDummyCmd(chipName, size, chipFlag, ""));
-                            break;
-                        case 4: // Seleccionar chip
-                            showDummyChipSelector();
-                            break;
-                        case 5: // Info
-                            showDummyChipInfo();
-                            break;
+                        case 0: showDummyChipSelector(); break;
+                        case 1: runQuickTest(""); break;
+                        case 2: runQuickTest("-r"); break;
+                        case 3: runQuickTest("-w"); break;
+                        case 4: runQuickTest("-v"); break;
+                        case 5: runQuickTest("--erase"); break;
+                        case 6: new MaterialAlertDialogBuilder(this).setTitle(R.string.str_dummy_info_title)
+                                .setMessage(R.string.str_dummy_info_msg).setPositiveButton(R.string.str_close, null).show();
+                                break;
                     }
-                })
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private String buildDummyCmd(String chipName, int size, String chipFlag, String action) {
-        String cmd;
-        if ("VARIABLE_SIZE".equals(chipName)) {
-            cmd = "flashrom -p dummy:emulate=VARIABLE_SIZE,size=" + size + ",image=bios_test.bin " + action;
-        } else if (chipFlag != null) {
-            cmd = "flashrom -p dummy:emulate=" + chipName + ",image=bios_test.bin -c " + chipFlag + " " + action;
-        } else {
-            cmd = "flashrom -p dummy:emulate=" + chipName + ",image=bios_test.bin " + action;
-        }
-        return cmd.trim();
+                }).setNegativeButton(R.string.str_cancelar, null).show();
     }
 
     private void showDummyChipSelector() {
-        String[] labels = new String[DUMMY_CHIPS.length];
-        for (int i = 0; i < DUMMY_CHIPS.length; i++) {
-            labels[i] = DUMMY_CHIPS[i][0];
-        }
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.str_dummy_chip_emulate)
-                .setItems(labels, (dialog, which) -> {
+        FlashromDummy[] chips = FlashromDummy.values();
+        String[] labels = new String[chips.length];
+        for (int i = 0; i < chips.length; i++) labels[i] = chips[i].label(quickTestDir());
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.str_dummy_chip_emulate)
+                .setSingleChoiceItems(labels, selectedDummyChipIndex, (dialog, which) -> {
                     selectedDummyChipIndex = which;
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(KEY_DUMMY_CHIP_INDEX, which).apply();
-                    
-                    String chipName = DUMMY_CHIPS[which][1];
-                    int size = Integer.parseInt(DUMMY_CHIPS[which][2]);
-                    String chipFlag = DUMMY_CHIPS[which].length > 3 ? DUMMY_CHIPS[which][3] : null;
-                    ensureDummyTestFile(size);
-
-                    String cmd = buildDummyCmd(chipName, size, chipFlag, "-r read_test.bin");
-                    log(getString(R.string.str_dummy_chip_selected, DUMMY_CHIPS[which][0]
-                            + (chipFlag != null ? " -c " + chipFlag : "")));
-                    executeCustomFlashromCommand(cmd);
-                })
-                .setNegativeButton(R.string.str_cancelar, null)
-                .show();
-    }
-
-    private void showDummyChipInfo() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.str_dummy_info_title)
-                .setMessage(R.string.str_dummy_info_msg)
-                .setPositiveButton(R.string.str_close, null)
-                .show();
-    }
-
-    private void ensureDummyTestFile(int sizeBytes) {
-        File testFile = new File(getFilesDir(), "bios_test.bin");
-        if (testFile.exists() && testFile.length() == sizeBytes) {
-            return; // Ya existe con el tamaño correcto
-        }
-        try (FileOutputStream fos = new FileOutputStream(testFile)) {
-            byte[] buffer = new byte[8192];
-            java.util.Arrays.fill(buffer, (byte) 0xFF);
-            int remaining = sizeBytes;
-            while (remaining > 0) {
-                int toWrite = Math.min(buffer.length, remaining);
-                fos.write(buffer, 0, toWrite);
-                remaining -= toWrite;
-            }
-            log(getString(R.string.str_log_test_file_created, (sizeBytes / 1024)));
-        } catch (Exception e) {
-            log(getString(R.string.str_log_err_creating_test_file, e.getMessage()));
-        }
+                    log(getString(R.string.str_dummy_chip_selected, labels[which]));
+                    dialog.dismiss();
+                    runQuickTest("-r");
+                }).setNegativeButton(R.string.str_cancelar, null).show();
     }
 
     private void updateChipSelectorUI() {
         if (tvSelectedChip == null) return;
+        if (isDummyProgrammer() && !isUnifiedNonFlashromMode()) {
+            tvSelectedChip.setText("dummy · " + lastReadFile);
+            btnClearChip.setVisibility(View.GONE);
+            tvChipSummary.setVisibility(View.GONE);
+            return;
+        }
         if (selectedChip == null || selectedChip.trim().isEmpty()) {
-            tvSelectedChip.setText(R.string.str_chip_auto);
+            tvSelectedChip.setText(!isUnifiedNonFlashromMode() || selectedFamily == MemoryFamily.ESP_FIRMWARE
+                    ? R.string.str_chip_auto : R.string.select_manual_chip);
             tvSelectedChip.setTextColor(getColor(R.color.secondary));
             if (btnClearChip != null) btnClearChip.setVisibility(View.GONE);
             if (tvChipSummary != null) tvChipSummary.setVisibility(View.GONE);
@@ -3359,6 +3314,9 @@ public class MainActivity extends AppCompatActivity {
                             extra.isEmpty() ? selectedChipProfile.family.id : extra,
                             selectedChipProfile.pin1Note.isEmpty() ? selectedChipProfile.datasheet : selectedChipProfile.pin1Note));
                     tvChipSummary.setVisibility(View.VISIBLE);
+                } else if (chipSummary != null) {
+                    tvChipSummary.setText(chipSummary);
+                    tvChipSummary.setVisibility(View.VISIBLE);
                 } else {
                     tvChipSummary.setVisibility(View.GONE);
                 }
@@ -3368,16 +3326,28 @@ public class MainActivity extends AppCompatActivity {
 
     private void setSelectedChip(String chip) {
         if (chip == null) chip = "";
-        selectedChip = chip.trim();
-        selectedChipProfile = (chipCatalog != null && !selectedChip.isEmpty())
-                ? chipCatalog.findExact(selectedChip, selectedFamily) : null;
+        String value = chip.trim();
+        ChipCatalog.ChipProfile match = chipCatalog != null && !value.isEmpty()
+                ? chipCatalog.findExact(value, selectedFamily) : null;
+        if (!value.isEmpty() && isUnifiedNonFlashromMode() && selectedFamily != MemoryFamily.MINIPRO_UNIVERSAL
+                && selectedFamily != MemoryFamily.AVR_MCU) {
+            CapabilityRegistry.CapabilityEntry route = ProgrammerRouter.route(usbController.getCurrentDeviceProfile(), selectedFamily);
+            if (match == null || (route != null && match.getEngine(route.engineId) == null)) {
+                log(getString(R.string.v2_incompatible_operation));
+                Toast.makeText(this, R.string.v2_incompatible_operation, Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
+        chipSummary = null;
+        selectedChip = value;
+        selectedChipProfile = match;
         if (selectedChipProfile != null) {
             ChipCatalog.recordRecent(this, selectedChipProfile.family, selectedChipProfile.id);
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putString(KEY_SELECTED_CHIP, selectedChip)
+                .putString(KEY_SELECTED_CHIP, isUnifiedNonFlashromMode() ? "" : selectedChip)
                 .apply();
-        updateChipSelectorUI();
+        refreshUnifiedWorkbenchUI();
         updateActiveFileUI();
         if (!selectedChip.isEmpty()) {
             log("[CHIP] " + getString(R.string.str_chip_set_toast, selectedChip));
@@ -3394,7 +3364,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showChipSelectionDialog() {
-        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+        if (loadingDummy || OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
             log(getString(R.string.v2_operation_locked));
             return;
         }
@@ -3402,163 +3372,53 @@ public class MainActivity extends AppCompatActivity {
             showMiniproCatalogSearchDialog();
             return;
         }
-        if (chipCatalog != null && isUnifiedNonFlashromMode()) {
+        MemoryFamily family = selectedFamily;
+        if (!isUnifiedNonFlashromMode() && isDummyProgrammer()) {
+            showWorkspaceFilesDialog(getFilesDir());
+        } else if (!isUnifiedNonFlashromMode() || family == MemoryFamily.AVR_MCU) {
+            boolean avr = family == MemoryFamily.AVR_MCU;
+            CatalogPicker.nativeChips(this, executor, avr, lastDetectedChips,
+                    (name, summary) -> {
+                        if (family == selectedFamily) setSelectedChip(name);
+                    });
+        } else if (chipCatalog != null) {
             showUnifiedCatalogSearchDialog();
-            return;
+        } else {
+            Toast.makeText(this, R.string.catalog_failed, Toast.LENGTH_LONG).show();
         }
-        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
-        builder.setTitle(R.string.str_dialog_set_chip_title);
-
-        int density = (int) getResources().getDisplayMetrics().density;
-        int pad = 18 * density;
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(pad, pad / 2, pad, pad / 2);
-
-        TextView tvMsg = new TextView(this);
-        tvMsg.setText(R.string.str_dialog_set_chip_msg);
-        tvMsg.setTextColor(getColor(R.color.text_secondary));
-        tvMsg.setTextSize(13);
-        tvMsg.setLineSpacing(2f * density, 1f);
-        tvMsg.setPadding(0, 0, 0, 10 * density);
-        layout.addView(tvMsg);
-
-        final EditText input = new EditText(this);
-        input.setHint(R.string.str_chip_model_hint);
-        input.setText(selectedChip);
-        input.setTextColor(getColor(R.color.text_primary));
-        input.setHintTextColor(getColor(R.color.text_secondary));
-        input.setTextSize(16);
-        input.setTypeface(Typeface.MONOSPACE);
-        input.setSingleLine(true);
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        input.setBackgroundResource(R.drawable.bg_input_field);
-        int padInner = 12 * density;
-        input.setPadding(padInner, padInner, padInner, padInner);
-        layout.addView(input);
-
-        TextView tvDetected = new TextView(this);
-        tvDetected.setText(R.string.str_detected_chips_label);
-        tvDetected.setTextColor(getColor(R.color.secondary));
-        tvDetected.setTextSize(12);
-        tvDetected.setTypeface(null, Typeface.BOLD);
-        tvDetected.setPadding(0, 14 * density, 0, 6 * density);
-        layout.addView(tvDetected);
-
-        // Opción rápida para volver a detección automática
-        com.google.android.material.button.MaterialButton autoBtn =
-                createChipPillButton(getString(R.string.str_chip_auto), true);
-        autoBtn.setOnClickListener(v -> {
-            input.setText("");
-            input.setSelection(0);
-        });
-        LinearLayout.LayoutParams autoLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        autoLp.bottomMargin = 4 * density;
-        layout.addView(autoBtn, autoLp);
-
-        for (String chip : lastDetectedChips) {
-            com.google.android.material.button.MaterialButton chipBtn =
-                    createChipPillButton(chip, false);
-            chipBtn.setOnClickListener(v -> {
-                input.setText(chip);
-                input.setSelection(input.getText().length());
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = 4 * density;
-            layout.addView(chipBtn, lp);
-        }
-
-        builder.setView(layout);
-        builder.setPositiveButton(R.string.str_chip_dialog_save, (dialog, which) -> {
-            String entered = input.getText() == null ? "" : input.getText().toString().trim();
-            setSelectedChip(entered);
-        });
-
-        if (selectedChip != null && !selectedChip.isEmpty()) {
-            builder.setNeutralButton(R.string.str_btn_auto_chip, (dialog, which) -> clearSelectedChip());
-        }
-
-        builder.setNegativeButton(R.string.str_cancelar, null);
-        builder.show();
     }
 
-    private com.google.android.material.button.MaterialButton createChipPillButton(
-            String text, boolean accent) {
-        int density = (int) getResources().getDisplayMetrics().density;
-        com.google.android.material.button.MaterialButton button =
-                new com.google.android.material.button.MaterialButton(this);
-        button.setText(text);
-        button.setAllCaps(false);
-        button.setTextSize(12);
-        button.setTextColor(accent ? getColor(R.color.secondary) : getColor(R.color.text_primary));
-        button.setTypeface(Typeface.MONOSPACE);
-        button.setCornerRadius(15 * density);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                accent ? getColor(R.color.neutral_bg) : getColor(R.color.surface_input)));
-        button.setStrokeColor(android.content.res.ColorStateList.valueOf(
-                accent ? getColor(R.color.secondary_variant) : getColor(R.color.stroke_subtle)));
-        button.setStrokeWidth(density);
-        button.setInsetTop(0);
-        button.setInsetBottom(0);
-        button.setMinHeight(0);
-        button.setMinimumHeight(34 * density);
-        button.setPadding(16 * density, 0, 16 * density, 0);
-        button.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-        return button;
-    }
-
-    private void showCustomChipInputDialog(String[] pendingArgs) {
-        AlertDialog.Builder builder = new MaterialAlertDialogBuilder(this);
-        builder.setTitle(R.string.str_dialog_set_chip_title);
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (18 * getResources().getDisplayMetrics().density);
-        layout.setPadding(pad, pad / 2, pad, pad / 2);
-
-        TextView tvMsg = new TextView(this);
-        tvMsg.setText(R.string.str_dialog_set_chip_msg);
-        tvMsg.setTextColor(getColor(R.color.text_secondary));
-        tvMsg.setTextSize(13);
-        tvMsg.setPadding(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
-        layout.addView(tvMsg);
-
-        final EditText input = new EditText(this);
-        input.setHint(R.string.str_chip_model_hint);
-        input.setTextColor(getColor(R.color.text_primary));
-        input.setHintTextColor(getColor(R.color.text_secondary));
-        input.setTextSize(16);
-        input.setTypeface(Typeface.MONOSPACE);
-        input.setSingleLine(true);
-        input.setBackgroundResource(R.drawable.bg_input_field);
-        int padInner = (int) (12 * getResources().getDisplayMetrics().density);
-        input.setPadding(padInner, padInner, padInner, padInner);
-        layout.addView(input);
-
-        builder.setView(layout);
-
-        builder.setPositiveButton(R.string.str_ok, (dialog, which) -> {
-            String entered = input.getText() == null ? "" : input.getText().toString().trim();
-            if (!entered.isEmpty()) {
-                setSelectedChip(entered);
-                retryOperationWithChip(pendingArgs, entered);
-            }
+    private void rememberDetectedVariants(OperationRequest request, String[] args, String output) {
+        if (output == null || output.isEmpty()) return;
+        List<String> detected;
+        MemoryFamily family;
+        boolean open;
+        if (request == null) {
+            String programmer = ProgrammerRouter.flashromProgrammer(args);
+            if (programmer == null || programmer.startsWith("dummy")) return;
+            family = MemoryFamily.SPI_NOR;
+            detected = FlashromExecutor.parseOutputForAmbiguity(output).detectedChips;
+            open = false;
+        } else if (CapabilityRegistry.ENGINE_MINIPRO.equals(request.engineId)
+                && (request.operationType == OperationType.PROBE || request.customArgs.contains("-a"))) {
+            family = MemoryFamily.MINIPRO_UNIVERSAL;
+            detected = NativeCatalog.miniProVariants(output);
+            open = true;
+        } else if (CapabilityRegistry.ENGINE_ESPFLASHER.equals(request.engineId)
+                && request.operationType == OperationType.PROBE) {
+            String chip = EspFlasherBackend.parseIdentifiedChip(output);
+            if (chip == null) return;
+            family = MemoryFamily.ESP_FIRMWARE;
+            detected = java.util.Collections.singletonList(chip);
+            open = false;
+        } else return;
+        if (detected.isEmpty()) return;
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || selectedFamily != family) return;
+            lastDetectedChips.clear();
+            lastDetectedChips.addAll(detected);
+            if (open && !modes.isLogic()) showMiniproCatalogSearchDialog();
         });
-        builder.setNegativeButton(R.string.str_cancelar, null);
-        builder.show();
-    }
-
-    private void retryOperationWithChip(String[] args, String chip) {
-        if (args == null || args.length == 0 || chip == null || chip.trim().isEmpty()) {
-            return;
-        }
-        File workDir = operationWorkingDir;
-        executeFlashromTaskInDir(workDir != null && workDir.isDirectory() ? workDir : getFilesDir(),
-                FlashromExecutor.withChipArgument(args, chip));
     }
 
     private void releaseWakeLockAndScreenOn() {
@@ -3667,7 +3527,7 @@ public class MainActivity extends AppCompatActivity {
                         nativeAd.destroy();
                         return;
                     }
-                    if (mostrarPublicidad != null && mostrarPublicidad.isAdDisabled()) {
+                    if (!ConsentManager.canRequestAds() || (mostrarPublicidad != null && mostrarPublicidad.isAdDisabled())) {
                         nativeAd.destroy();
                         destroyNativeAd();
                         return;
@@ -3792,6 +3652,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String currentDeviceDisplayName() {
+        if (!isUnifiedNonFlashromMode() && isDummyProgrammer()) return "Flashrom · dummy";
         DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
         if (profile != null) {
             if (!detectedMiniproModel.isEmpty()) {
@@ -3835,9 +3696,10 @@ public class MainActivity extends AppCompatActivity {
             modes.serial(profile);
             return;
         }
-        if (profile != null && !profile.supportedFunctions.isEmpty() && !profile.supportedFamilies.isEmpty()) {
-            switchModeAndInvalidate(profile.supportsFunction(selectedFunction) ? selectedFunction : profile.supportedFunctions.get(0),
-                    profile.supportsFamily(selectedFamily) ? selectedFamily : profile.supportedFamilies.get(0), false);
+        if (profile != null && !profile.supportedFamilies.isEmpty()) {
+            MemoryFamily family = profile.supportsFamily(selectedFamily) ? selectedFamily : profile.supportedFamilies.get(0);
+            CapabilityRegistry.CapabilityEntry entry = ProgrammerRouter.route(profile, family);
+            if (entry != null) switchModeAndInvalidate(entry.function, family, false);
         }
         refreshUnifiedWorkbenchUI();
     }
@@ -3854,22 +3716,43 @@ public class MainActivity extends AppCompatActivity {
                 usbController.closePtyBridge();
             }
             selectedChip = "";
+            chipSummary = null;
             selectedChipProfile = null;
+            lastDetectedChips.clear();
+            invalidateOptionsMenu();
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_SELECTED_CHIP, "").apply();
             updateChipSelectorUI();
             if (announce) {
                 log(getString(R.string.v2_mode_switched_reset,
-                        modes.functionDisplayName(selectedFunction), modes.familyDisplayName(selectedFamily)));
+                        modes.engineName(usbController.getCurrentDeviceProfile(), selectedFamily), modes.familyDisplayName(selectedFamily)));
             }
         }
         refreshUnifiedWorkbenchUI();
     }
 
+    private void refreshVerificationOptions() {
+        boolean flashrom = !isUnifiedNonFlashromMode();
+        boolean canToggle = flashrom || selectedFamily == MemoryFamily.AVR_MCU
+                || selectedFamily == MemoryFamily.ESP_FIRMWARE
+                || (selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL && !modes.isLogic());
+        findViewById(R.id.verificationOptions).setVisibility(canToggle && layoutControls.getVisibility() == View.VISIBLE
+                ? View.VISIBLE : View.GONE);
+        cbVerifyRead.setVisibility(flashrom ? View.VISIBLE : View.GONE);
+    }
+
     private void refreshUnifiedWorkbenchUI() {
-        boolean selectable = !OperationCoordinator.getInstance().isBusy();
+        boolean selectable = !loadingDummy && !OperationCoordinator.getInstance().isBusy()
+                && (flashromExecutor == null || !flashromExecutor.isRunning());
+        refreshVerificationOptions();
+        cbVerifyWrite.setEnabled(selectable);
+        cbVerifyRead.setEnabled(selectable);
+        btnSetChip.setEnabled(selectable);
+        btnClearChip.setEnabled(selectable);
+        updateChipSelectorUI();
         if (btnSelectFunction != null) {
             btnSelectFunction.setEnabled(selectable);
-            btnSelectFunction.setText(modes.functionDisplayName(selectedFunction));
+            btnSelectFunction.setText(modes.engineName(usbController != null ? usbController.getCurrentDeviceProfile() : null,
+                    selectedFamily) + (!isUnifiedNonFlashromMode() && isDummyProgrammer() ? " · dummy" : ""));
         }
         if (btnSelectFamily != null) {
             btnSelectFamily.setEnabled(selectable);
@@ -3877,14 +3760,14 @@ public class MainActivity extends AppCompatActivity {
         }
         DeviceProfile profile = usbController != null ? usbController.getCurrentDeviceProfile() : null;
         boolean usbConnected = usbController != null && usbController.isConnected();
-        boolean localOrDummy = isDummyProgrammer() || isLocalProgrammer();
+        boolean localOrDummy = !isUnifiedNonFlashromMode() && (isDummyProgrammer() || isLocalProgrammer());
         boolean bootloader = profile != null && profile.isBootloaderMode;
         boolean miniproT56T76Blocked = selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL
                 && MiniproCatalog.programmerNeedsAlgorithmXml(detectedMiniproModel)
                 && !MiniproBackend.hasAlgorithmXml(AssetHelper.getMiniproShareDir(this));
 
         boolean unified = isUnifiedNonFlashromMode();
-        boolean canOperate = !bootloader && (unified ? usbConnected : (usbConnected || localOrDummy)
+        boolean canOperate = selectable && (!bootloader || localOrDummy) && (unified ? usbConnected : (usbConnected || localOrDummy)
                 && ProgrammerRouter.compatibleFlashrom(profile, selectedProgrammer))
                 && !OperationCoordinator.getInstance().isBusy();
         boolean waitingForProbe = selectedFamily == MemoryFamily.MINIPRO_UNIVERSAL && detectedMiniproModel.isEmpty();
@@ -3935,8 +3818,9 @@ public class MainActivity extends AppCompatActivity {
     private void showUnifiedCatalogSearchDialog() {
         MemoryFamily family = selectedFamily;
         CapabilityRegistry.CapabilityEntry route = ProgrammerRouter.route(usbController.getCurrentDeviceProfile(), family);
-        CatalogPicker.memory(this, executor, modes.familyDisplayName(family), chipCatalog, family,
-                route == null ? null : route.engineId, (name, summary) -> {
+        CatalogPicker.memory(this, executor, modes.engineName(usbController.getCurrentDeviceProfile(), family)
+                + " · " + modes.familyDisplayName(family), chipCatalog, family,
+                route == null ? null : route.engineId, lastDetectedChips, (name, summary) -> {
                     if (family == selectedFamily) setSelectedChip(name);
                 });
     }
@@ -3969,11 +3853,12 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(this, R.string.v2_minipro_catalog_error, Toast.LENGTH_LONG).show();
                     return;
                 }
-                CatalogPicker.minipro(this, executor, xml, model, logic, (name, summary) -> {
+                CatalogPicker.minipro(this, executor, xml, model, logic, lastDetectedChips, (name, summary) -> {
                     if (selectedFamily != MemoryFamily.MINIPRO_UNIVERSAL || logic != modes.isLogic()
                             || (usbController.isConnected() && !model.equals(detectedMiniproModel))) return;
                     setSelectedChip(name);
-                    if (tvChipSummary != null) {
+                    if (tvChipSummary != null && summary != null && !name.isEmpty()) {
+                        chipSummary = summary;
                         tvChipSummary.setText(summary);
                         tvChipSummary.setVisibility(View.VISIBLE);
                     }
@@ -3983,7 +3868,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void runMiniproHardwareProbe() {
-        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+        if (loadingDummy || OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
             return;
         }
         MiniproBackend backend = new MiniproBackend();
@@ -4006,7 +3891,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void dispatchUnifiedOperation(OperationType op) {
-        if (OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
+        dispatchUnifiedOperation(op, null);
+    }
+
+    private void dispatchUnifiedOperation(OperationType op, File requestedFile) {
+        if (loadingDummy || OperationCoordinator.getInstance().isBusy() || flashromExecutor.isRunning()) {
             Toast.makeText(this, R.string.v2_operation_locked, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -4043,7 +3932,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (CapabilityRegistry.ENGINE_ARDUINO_I2C.equals(engineId)
                 || CapabilityRegistry.ENGINE_BUSPIRATE_I2C.equals(engineId)) {
-            executeDirectSerialI2cOperation(engineId, op);
+            executeDirectSerialI2cOperation(engineId, op, requestedFile);
             return;
         }
 
@@ -4052,12 +3941,12 @@ public class MainActivity extends AppCompatActivity {
         String i2cAddr = prefs.getString(ProgrammerSettingsActivity.KEY_I2C_BASE_ADDR, "0x50");
         boolean rawOob = prefs.getBoolean(ProgrammerSettingsActivity.KEY_NAND_RAW_OOB, false);
 
-        File targetFile = null;
-        if (op == OperationType.READ) {
+        File targetFile = requestedFile;
+        if (op == OperationType.READ && requestedFile == null) {
             String outName = (selectedChip != null && !selectedChip.isEmpty()
                     ? sanitizeWorkspaceName(selectedChip.toLowerCase(Locale.US)) : "dump") + ".bin";
             targetFile = nextReadFile(outName);
-        } else if (op == OperationType.WRITE || op == OperationType.VERIFY) {
+        } else if (requestedFile == null && (op == OperationType.WRITE || op == OperationType.VERIFY)) {
             targetFile = requireActiveWorkspaceFile();
             if (targetFile == null) return;
         }
@@ -4070,6 +3959,11 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        if (selectedChipProfile == null && selectedFamily != MemoryFamily.MINIPRO_UNIVERSAL
+                && selectedFamily != MemoryFamily.AVR_MCU && selectedFamily != MemoryFamily.ESP_FIRMWARE) {
+            showChipSelectionDialog();
+            return;
+        }
         String progSpec = profile.id;
         if (CapabilityRegistry.ENGINE_MINIPRO.equals(engineId)) progSpec = detectedMiniproModel;
         if (CapabilityRegistry.ENGINE_AVRDUDE.equals(engineId)
@@ -4224,7 +4118,7 @@ public class MainActivity extends AppCompatActivity {
         if (!isDestroyed()) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
-    private void executeDirectSerialI2cOperation(String engineId, OperationType op) {
+    private void executeDirectSerialI2cOperation(String engineId, OperationType op, File requestedFile) {
         if (selectedChipProfile == null && op != OperationType.PROBE) {
             showChipSelectionDialog();
             return;
@@ -4243,7 +4137,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         File outFile = op == OperationType.READ
-                ? nextReadFile(sanitizeWorkspaceName(req.chipProfile.model) + ".bin") : null;
+                ? (requestedFile == null ? nextReadFile(sanitizeWorkspaceName(req.chipProfile.model) + ".bin") : requestedFile)
+                : null;
         FlashromOperationService.start(this, engineId);
         executor.execute(() -> {
             long start = System.currentTimeMillis();

@@ -1,14 +1,14 @@
 <div align="center">
 
-# Flash SPI Tool v2.0.1
+# Flash SPI Tool v2.1.0
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.0.1%20(Build%20127)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.0.1)
+[![Release](https://img.shields.io/badge/Release-v2.1.0%20(Build%20128)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.1.0)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
-[![ABI](https://img.shields.io/badge/ABI-ARM32%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64-0091EA?logo=android&logoColor=white)](https://developer.android.com/ndk/guides/abis)
+[![ABI](https://img.shields.io/badge/ABI-ARM32%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64%20%7C%20RISC--V%2064-0091EA?logo=android&logoColor=white)](https://developer.android.com/ndk/guides/abis)
 [![NDK](https://img.shields.io/badge/NDK-r30--beta1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.1-02303A?logo=gradle&logoColor=white)](https://gradle.org/)
@@ -38,18 +38,18 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.0.1`
-> - **Código de Versión (`versionCode`):** `127`
-> - **Novedades** · Selección del motor según el adaptador, la familia y el chip. El catálogo de MiniPro funciona sin USB. La terminal incluye ejemplos de las ocho herramientas y la programación AVR permite elegir Flash o EEPROM. Consulta las [notas de v2.0.1](./RELEASE_NOTES_v2.0.1.md).
+> - **Versión de la App:** `v2.1.0`
+> - **Código de Versión (`versionCode`):** `128`
+> - **Novedades** · Cinco arquitecturas 100 % alineadas a 16 KiB (ARM32, ARM64, x86, x86_64 y RISC-V 64 en GitHub; las cuatro ABI de teléfono en Google Play), verificación independiente de lectura y escritura en Flashrom, catálogo real de chips con búsqueda y entrada manual para todos los motores, aislamiento de `dummy` y pruebas rápidas, y mejoras en anuncios y controles Pro. Consulta las [notas de v2.1.0](./RELEASE_NOTES_v2.1.0.md).
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitectura de Procesador:** Android ARM e Intel de 32 y 64 bits en `main`. [RISC-V 64 y guía de compilación](GUIA_ARQUITECTURAS_NDK.md). Todos los ejecutables nativos usan alineación ELF de páginas de 16 KiB y cero `RPATH`/`RUNPATH`.
+> - **Arquitectura de Procesador:** Android ARM32, ARM64, x86, x86_64 y RISC-V 64 en `main` ([guía de compilación NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 22 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
 
-## Plan e informe de v2.0.0
+## Plan de trabajo y arquitecturas
 
-El [plan e informe de implementación de v2.0.0](./PLAN_V2.0.0.md) documenta la arquitectura multimotor, la matriz de soporte (**Validado** vs **Experimental**) y todas las evidencias de compilación y pruebas. La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
+El [plan de trabajo de v2.1.0](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -93,9 +93,9 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.0.1
+### Qué programadores y motores incluye v2.1.0
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.0.1 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.1.0 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
 | **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
@@ -136,19 +136,17 @@ La terminal conserva los parámetros nativos, las comillas y las rutas del espac
 
 ### Recompilar los motores nativos en Android
 
-La rama `main` incluye los ocho motores para `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`. La [guía del NDK](GUIA_ARQUITECTURAS_NDK.md) explica cómo regenerar Intel y preparar RISC-V 64 de forma experimental. Si solo vas a generar la aplicación, ejecuta `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK instalado por `setup-sdk.sh`.
+La rama `main` incluye los ocho motores compilados de forma uniforme con NDK r30 para las cinco arquitecturas (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64` y `riscv64`), con alineación estricta de páginas de 16 KiB y paridad exacta de bibliotecas. La [guía del NDK](GUIA_ARQUITECTURAS_NDK.md) explica cómo regenerar motores y generar el AAB de 4 ABI para Google Play (`-PincludeRiscv=false`) o el APK/AAB de 5 ABI para GitHub. Si solo vas a generar la aplicación, ejecuta `./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease` con el SDK instalado por `setup-sdk.sh`.
 
-Para regenerar los motores de las cuatro ABI según la guía del NDK desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf`, `flex`, `bison`, `cmake`, `ninja` y `python3`:
+Para regenerar los motores de las cinco ABI desde Linux x86-64, instala `curl`, `tar`, `coreutils`, `binutils`, `patch`, `patchelf`, `flex`, `bison`, `m4`, `meson`, `cmake`, `ninja`, `pkg-config` y `python3`:
 
 ```bash
 export ANDROID_NDK_HOME=/tmp/android-sdk/ndk/30.0.14904198
-# Opcional para regenerar la libusb ARMv7 parcheada:
-bash build_libusb_custom.sh --ndk-armv7
-# Recompilar todos los motores v2.0.0 (catálogos C, eeprom24, memtool, avrdude 8.3, espflasher 2.2.0):
+# Recompilar los 8 motores en las 5 ABI (ARM32, ARM64, x86, x86_64, riscv64) con alineación 16 KiB:
 bash build_all_engines_android.sh
 ```
 
-Cada script comprueba el SHA-256 de sus fuentes, enlaza contra `libusb_1_0.so` (y `libftdi1_2.so` cuando aplica) y valida clase ELF, PIE, API 24, alineación `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts individuales (`build_eeprom_android.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/minipro/import.sh`) y los scripts de Termux (`build_ch347eeprom_custom.sh`, `build_ft232heeprom_custom.sh`).
+Cada script comprueba el SHA-256 de sus fuentes, aplica el parche `ANDROID_USB_FD` en `libusb_1_0.so`, enlaza contra `libftdi1_2.so` y la `libz.so` del sistema Android, y valida clase ELF, PIE, API mínima, alineación estricta `0x4000` (16 KiB) y ausencia de `RPATH`/`RUNPATH`. También se conservan los scripts por motor (`tools/eeprom24/build.sh`, `tools/memtool/build.sh`, `tools/avrdude/build.sh`, `tools/espflasher/build.sh`, `tools/ndk/build_crashlytics_riscv64.sh`).
 
 Consulta la [guía de validación USB e I2C](./GUIA_USO_EMULADOR.md#integración-i2c-en-android) para distinguir las pruebas con el emulador de las que requieren hardware.
 
@@ -338,7 +336,7 @@ Una vez configurado el SDK, compila la aplicación utilizando el Gradle Wrapper 
   ./gradlew :app:assembleRelease :app:bundleRelease
   ```
 
-La biblioteca PCI de las dos arquitecturas ARM se incluye en el repositorio. Para regenerarla con el NDK de Linux, exporta `ANDROID_NDK_HOME` y ejecuta `bash build_pciutils_custom.sh --ndk`. El [parche de compatibilidad](./tools/pciutils/android-api24.patch) conserva la expansión de comodines en versiones que la admiten.
+La biblioteca PCI de las cinco arquitecturas se incluye en el repositorio. Para regenerarla con el NDK de Linux, exporta `ANDROID_NDK_HOME` y ejecuta `bash build_extra_abis.sh armeabi-v7a arm64-v8a x86 x86_64 riscv64`. El [parche de compatibilidad](./tools/pciutils/android-api24.patch) conserva la expansión de comodines en versiones que la admiten.
 
 ### 3. Ubicación del APK Generado
 Para mantener el árbol de trabajo limpio, Gradle redirige todos los artefactos de salida hacia `/tmp/`:
@@ -436,7 +434,8 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Uso del Emulador Flashrom**](./GUIA_USO_EMULADOR.md) | Manual interactivo para ejecutar la suite de emulación de hardware sin dispositivos físicos conectados. | Pruebas locales y CI/CD. |
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
-| [**Notas de lanzamiento v2.0.1**](./RELEASE_NOTES_v2.0.1.md) | Compatibilidad USB, catálogo MiniPro, terminal, AVR, ESP y pruebas ARM. |
+| [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
+| [**Notas de lanzamiento v2.1.0**](./RELEASE_NOTES_v2.1.0.md) | Soporte 5 ABI a 16 KiB, verificación de lectura/escritura, catálogo real en todos los motores, aislamiento de `dummy` y mejoras UI/Pro. | Resumen bilingüe de cambios de la versión vigente. |
 
 ---
 
@@ -482,8 +481,9 @@ Las dependencias y versiones oficiales del proyecto se gestionan centralizadamen
 - **[pciutils](https://github.com/pciutils/pciutils)** — Licencia GPL-2.0+
 - **[libftdi](https://developer.intra2net.com/git/libftdi)** — Licencia LGPL-2.1+
 - **[libjaylink](https://gitlab.zapb.de/libjaylink/libjaylink)** — Licencia GPL-2.0+
-- **[zlib](https://zlib.net/)** — Licencia zlib
-- **[OpenSSL](https://www.openssl.org/)** — Licencia Apache 2.0
+- **[zlib](https://zlib.net/)** — Licencia zlib (biblioteca del sistema Android)
+- **[AndroidX DataStore](https://android.googlesource.com/platform/frameworks/support/)** (`shared_counter` JNI para `riscv64`) — Licencia Apache 2.0 · Ver [`app/src/main/cpp/third_party/datastore/README.md`](./app/src/main/cpp/third_party/datastore/README.md)
+- **[Firebase Crashlytics NDK](https://github.com/firebase/firebase-android-sdk/tree/main/firebase-crashlytics-ndk)** (`21.1.1` + Crashpad / mini_chromium / LSS compilado para `riscv64`) — Licencias Apache 2.0 y BSD 3-Clause · Ver [`app/src/main/cpp/third_party/crashlytics-ndk/README.md`](./app/src/main/cpp/third_party/crashlytics-ndk/README.md)
 
 ### Colaboradores y Agradecimientos Especiales
 - **Jesse Li-Yates ([jegly](https://github.com/jegly))** — Autor del fork [flashrom for Android](https://github.com/jegly/flashrom-android), cuyas correcciones del diálogo de chips ambiguos, window insets, comparador HEX de 64 MB, verificador SHA-256 y `allowBackup=false` se integraron en la v1.9.31.

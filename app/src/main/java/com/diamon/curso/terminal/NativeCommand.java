@@ -1,6 +1,7 @@
 package com.diamon.curso.terminal;
 
 import com.diamon.curso.core.EepromTool;
+import com.diamon.curso.core.OperationType;
 
 import java.io.File;
 import java.util.Arrays;
@@ -9,6 +10,17 @@ import java.util.Locale;
 /** Nombres y rutas que comparten la consola y el lanzador de herramientas nativas. */
 public final class NativeCommand {
     private NativeCommand() {}
+
+    public static OperationType shortcut(String command) {
+        switch (command) {
+            case "probe": return OperationType.PROBE;
+            case "read": return OperationType.READ;
+            case "write": return OperationType.WRITE;
+            case "verify": return OperationType.VERIFY;
+            case "erase": return OperationType.ERASE;
+            default: return null;
+        }
+    }
 
     public static String engine(String token) {
         if (token == null) return null;

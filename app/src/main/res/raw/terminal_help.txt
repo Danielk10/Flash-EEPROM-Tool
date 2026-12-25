@@ -17,7 +17,10 @@ FILE COMMANDS (sandbox ~ = app workspace):
   history                      Show previous commands
   help / ?                     Display this help
 
-FLASHROM COMMANDS:
+FLASHROM AND ACTIVE ENGINE COMMANDS
+  read, write, verify, probe and erase use the selected engine.
+  Use chip <model> for I2C. The programmer <id> command selects Flashrom.
+  The dummy programmer uses a copy of the loaded file. Quick tests generate their own data.
   flashrom <args>              Run flashrom with the given arguments
   read <file>                  Read chip into the specified file
   write <file>                 Write file into the chip
@@ -37,7 +40,7 @@ MULTI-FILE / REGIONS (flashrom):
   flashrom -p <prog> -l layout.txt -x     (extract regions)
   Also: --ifd, --fmap-file <f> and --read-repeated=3 <file>
 
-CH341EEPROM / I2C EEPROM COMMANDS (24Cxx + 24LC1025, arm64-v8a / armeabi-v7a):
+CH341EEPROM / I2C EEPROM COMMANDS (24Cxx + 24LC1025, arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (experimental, GitHub)):
   ch341eeprom -h                  Show help and supported chips
   ch341eeprom -s <model> -r|-w|-V <file> / -e
                                   Read, write, verify or erase a 24C EEPROM

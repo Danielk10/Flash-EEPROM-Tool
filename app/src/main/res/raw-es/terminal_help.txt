@@ -17,7 +17,10 @@ COMANDOS DE ARCHIVOS (sandbox ~ = espacio de trabajo):
   history                      Ver comandos anteriores
   help / ?                     Mostrar esta ayuda
 
-COMANDOS DE FLASHROM:
+FLASHROM Y COMANDOS DEL MOTOR ACTIVO
+  read, write, verify, probe y erase usan el motor seleccionado.
+  En I2C usa chip <modelo>. El comando programmer <id> selecciona Flashrom.
+  El programador dummy usa una copia del archivo cargado. Las pruebas rápidas generan sus propios datos.
   flashrom <argumentos>        Ejecuta flashrom con los argumentos dados
   read <archivo>               Leer chip al archivo indicado
   write <archivo>              Escribir archivo en el chip
@@ -37,7 +40,7 @@ MULTIARCHIVO / REGIONES (flashrom):
   flashrom -p <prog> -l layout.txt -x     (extraer regiones)
   También: --ifd, --fmap-file <f> y --read-repeated=3 <file>
 
-COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, arm64-v8a / armeabi-v7a):
+COMANDOS CH341EEPROM (EEPROM I2C 24Cxx, arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (experimental, GitHub)):
   ch341eeprom -h                  Mostrar ayuda y chips soportados
   ch341eeprom -s <modelo> -r|-w|-V <archivo> / -e
                                   Leer, escribir, verificar o borrar una EEPROM 24C

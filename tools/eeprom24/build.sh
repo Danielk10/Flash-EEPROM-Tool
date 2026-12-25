@@ -3,7 +3,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 APP_PREFIX="${APP_PREFIX:-/data/data/com.diamon.curso/files/usr}"
-DESTDIR="${DESTDIR:-$HOME/fake_root}"
+DESTDIR="${DESTDIR:?Define DESTDIR con el árbol de compilación NDK de la ABI}"
 usr="$DESTDIR$APP_PREFIX"
 CC="${CC:-clang}"
 CXX="${CXX:-clang++}"
@@ -35,10 +35,6 @@ case "$name" in
     *) echo "Uso: bash build.sh ch341eeprom|ch347eeprom|ft232heeprom" >&2; exit 2 ;;
 esac
 
-if command -v pkg >/dev/null 2>&1; then
-    pkg install -y clang binutils curl tar coreutils patch patchelf
-fi
-
 # Utilizar solo las bibliotecas de Android de este proyecto.
 usb="$usr/lib/libusb-1.0.so"
 ftdi="$usr/lib/libftdi1.so"
@@ -48,11 +44,11 @@ if [[ -n "${ANDROID_ABI:-}" ]]; then
     ftdi="$jni/libftdi1_2.so"
 fi
 if [[ ! -f "$usb" || ! -f "$usr/include/libusb-1.0/libusb.h" ]]; then
-    echo "Falta libusb en $usr. Ejecuta primero bash build_libusb_custom.sh con el mismo DESTDIR." >&2
+    echo "Falta libusb en $usr. Ejecuta bash build_extra_abis.sh para compilar la ABI completa." >&2
     exit 1
 fi
 if [[ "$adapter" == ft232h && ( ! -f "$ftdi" || ! -f "$usr/include/libftdi1/ftdi.h" ) ]]; then
-    echo "Falta libftdi en $usr. Ejecuta primero bash build_libftdi_custom.sh con el mismo DESTDIR." >&2
+    echo "Falta libftdi en $usr. Ejecuta bash build_extra_abis.sh para compilar la ABI completa." >&2
     exit 1
 fi
 
@@ -115,9 +111,6 @@ if grep -E 'RPATH|RUNPATH' <<< "$dynamic"; then
 fi
 grep NEEDED <<< "$dynamic"
 grep -Fq '[libusb-1.0.so]' <<< "$dynamic"
-if [[ -x /system/bin/linker64 || -x /system/bin/linker ]]; then
-    LD_LIBRARY_PATH="$usr/lib:${PREFIX:-/data/data/com.termux/files/usr}/lib" "$bin" -h | grep 24lc1025
-fi
 mkdir -p "$usr/bin" "$usr/include"
 if [[ -n "$header" && -f "$src/$header" ]]; then
     sed -e 's/[[:space:]]*$//' -e '$ { /^$/d; }' "$src/$header" > "$usr/include/$header"

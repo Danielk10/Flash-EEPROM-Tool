@@ -280,7 +280,6 @@ public class AssetHelper {
         File usrBin = new File(filesDir, "usr/bin");
         File usrSbin = new File(filesDir, "usr/sbin");
         File usrLib = new File(filesDir, "usr/lib");
-        File pythonSitePackages = new File(usrLib, "python3.14/site-packages");
 
         if (!usrBin.exists())
             usrBin.mkdirs();
@@ -288,8 +287,6 @@ public class AssetHelper {
             usrSbin.mkdirs();
         if (!usrLib.exists())
             usrLib.mkdirs();
-        if (!pythonSitePackages.exists())
-            pythonSitePackages.mkdirs();
 
         // Ejecutables/librerías principales se resuelven desde jniLibs con nombres
         // clásicos vía symlink.
@@ -310,17 +307,6 @@ public class AssetHelper {
                 "libusb-1.0.so", "libjaylink.so"}) {
             ok &= linkRuntimeSoname(usrLib, nativeLibDir, soname);
         }
-
-        // Las variantes de Termux incluyen utilidades adicionales. Los binarios
-        // cruzados usan la zlib del sistema y solo las dependencias que enlazan.
-        for (String soname : new String[]{"libflashrom.so", "libflashrom.so.1.0.0",
-                "libpci.so", "libpci.so.3.15.0", "libftdi1.so", "libftdi1.so.2.6.0",
-                "libftdipp1.so", "libftdipp1.so.3", "libftdipp1.so.2.6.0",
-                "libcrypto.so.3", "libcrypto.so.4", "libz.so.1", "libconfuse.so", "libc++_shared.so"}) {
-            ok &= linkOptionalRuntimeSoname(usrLib, nativeLibDir, soname);
-        }
-        linkOptionalTool(new File(usrBin, "ftdi_eeprom"), new File(nativeLibDir, "libftdi_eeprom.so"));
-        linkOptionalTool(new File(pythonSitePackages, "_pyftdi1.so"), new File(nativeLibDir, "libpyftdi1.so"));
         return ok;
     }
 
@@ -336,16 +322,6 @@ public class AssetHelper {
             Log.e(TAG, "Fallo al enlazar soname runtime: " + runtimeSoname);
         }
         return result;
-    }
-
-    /** Enlaza un soname solo si la librería nativa está presente en esta ABI. */
-    private static boolean linkOptionalRuntimeSoname(File usrLib, File nativeLibDir, String runtimeSoname) {
-        File source = resolveNativeLibrary(nativeLibDir, runtimeSoname);
-        if (source == null) {
-            Log.i(TAG, "Soname opcional no presente en esta ABI: " + runtimeSoname);
-            return true;
-        }
-        return linkTool(new File(usrLib, runtimeSoname), source);
     }
 
     /** Ejecutar únicamente el ELF empaquetado para la ABI seleccionada por Android. */
@@ -543,11 +519,6 @@ public class AssetHelper {
             return ok ? target : null;
         }
         return target;
-    }
-
-    private static void linkOptionalTool(File linkPath, File target) {
-        if (!target.exists()) return;
-        linkTool(linkPath, target);
     }
 
     private static String toHex(byte[] bytes) {

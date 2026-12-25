@@ -44,6 +44,7 @@ public class FlashromExecutor {
         void log(String message);
         void onProcessOutput(String chunk);
         void onProcessStarted();
+        default void onProcessIdle() {}
         void onProcessFinished(int exitCode, String[] args);
         default void onProcessFinished(int exitCode, String[] args, String fullOutput) {
             onProcessFinished(exitCode, args);
@@ -62,7 +63,6 @@ public class FlashromExecutor {
                     "minipro", "libminipro_bin.so",
                     "avrdude", "libavrdude_bin.so",
                     "espflasher", "libespflasher_bin.so",
-                    "ftdi_eeprom", "libftdi_eeprom.so",
                     "lspci", "liblspci.so",
                     "setpci", "libsetpci.so",
                     "pcilmr", "libpcilmr.so"
@@ -76,6 +76,7 @@ public class FlashromExecutor {
     private final Callback callback;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean running;
+    private volatile boolean cancelled;
     private volatile int currentPid = -1;
 
     public FlashromExecutor(Context context, Callback callback) {
@@ -86,8 +87,14 @@ public class FlashromExecutor {
     public static class AmbiguityInfo {
         public final boolean multipleChipsFound;
         public final List<String> suggestedChips;
+        public final List<String> detectedChips;
 
         public AmbiguityInfo(boolean multipleChipsFound, List<String> suggestedChips) {
+            this(multipleChipsFound, suggestedChips, java.util.Collections.emptyList());
+        }
+
+        private AmbiguityInfo(boolean multipleChipsFound, List<String> suggestedChips, List<String> detectedChips) {
+            this.detectedChips = detectedChips;
             this.multipleChipsFound = multipleChipsFound;
             this.suggestedChips = suggestedChips != null ? suggestedChips : new ArrayList<>();
         }
@@ -228,10 +235,11 @@ public class FlashromExecutor {
             }
         }
 
-        return new AmbiguityInfo(multipleChipsFound, suggestedChips);
+        return new AmbiguityInfo(multipleChipsFound, suggestedChips, allDetectedChips);
     }
 
     public synchronized void abort() {
+        cancelled = true;
         if (!nativeLibraryLoaded) return;
         int pid = currentPid;
         if (pid > 0) {
@@ -250,7 +258,12 @@ public class FlashromExecutor {
     }
 
     /** Ejecuta la herramienta en el directorio activo de la terminal. */
-    public synchronized void execute(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
+    public void execute(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
+        execute(binary, args, currentFd, needsPty, workingDir, false);
+    }
+
+    public synchronized void execute(File binary, String[] args, int currentFd, boolean needsPty,
+                                     File workingDir, boolean verifyRead) {
         if (!nativeLibraryLoaded) {
             callback.log(context.getString(R.string.str_err_native_unavailable));
             callback.onProcessFinished(-1, args);
@@ -273,13 +286,15 @@ public class FlashromExecutor {
             callback.log(context.getString(R.string.v2_operation_locked));
             return;
         }
+        cancelled = false;
         running = true;
         try {
             executor.execute(() -> {
                 try {
-                    runProcess(binary, args, currentFd, needsPty, workDir);
+                    runProcess(binary, args, currentFd, needsPty, workDir, verifyRead);
                 } finally {
                     running = false;
+                    callback.onProcessIdle();
                 }
             });
         } catch (RuntimeException error) {
@@ -288,10 +303,22 @@ public class FlashromExecutor {
         }
     }
 
-    private void runProcess(File binary, String[] args, int currentFd, boolean needsPty, File workingDir) {
+    /** Solo los atajos de lectura simple de Flashrom solicitan esta segunda pasada. */
+    public static String[] verifyReadArgs(String[] args) {
+        String[] check = args.clone();
+        for (int i = 0; i + 1 < args.length; i++) {
+            if ("-r".equals(args[i]) || "--read".equals(args[i])) {
+                if ("-".equals(args[i + 1]) || args[i + 1].startsWith("-")) return null;
+                check[i] = "-v";
+                return check;
+            }
+        }
+        return null;
+    }
+
+    private void runProcess(File binary, String[] args, int currentFd, boolean needsPty,
+                            File workingDir, boolean verifyRead) {
         int inheritableFd = -1;
-        int childPid = -1;
-        int readFd = -1;
 
         try {
             String jniLibs = context.getApplicationInfo().nativeLibraryDir;
@@ -305,43 +332,8 @@ public class FlashromExecutor {
 
             callback.onProcessStarted();
 
-            // Start process natively to prevent ProcessBuilder from closing the file descriptor
-            String languageTag = context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
-            int[] processInfo = startNativeProcess(binary.getAbsolutePath(), args, fdToPass, ldPath,
-                    languageTag, workingDir.getAbsolutePath());
-            if (processInfo == null || processInfo[0] <= 0) {
-                callback.log(context.getString(R.string.str_log_err_start_native_process));
-                callback.onProcessFinished(-1, args);
-                return;
-            }
-
-            childPid = processInfo[0];
-            readFd = processInfo[1];
-            synchronized (this) {
-                currentPid = childPid;
-            }
-
             StringBuilder fullOutputCollector = new StringBuilder();
-
-            try (android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.adoptFd(readFd);
-                 java.io.FileInputStream fis = new java.io.FileInputStream(pfd.getFileDescriptor());
-                 InputStreamReader reader = new InputStreamReader(fis, "UTF-8")) {
-                
-                char[] buffer = new char[512];
-                int charsRead;
-                
-                while ((charsRead = reader.read(buffer)) != -1) {
-                    String chunk = new String(buffer, 0, charsRead);
-                    callback.onProcessOutput(chunk);
-                    fullOutputCollector.append(chunk);
-                }
-            }
-
-            int exitCode = waitForNativeProcess(childPid);
-            synchronized (this) {
-                currentPid = -1;
-            }
-
+            int exitCode = runChild(binary, args, fdToPass, ldPath, workingDir, fullOutputCollector);
             String fullOutput = fullOutputCollector.toString();
             if ("libflashrom_bin.so".equals(binary.getName()) || "flashrom".equals(binary.getName())) {
                 AmbiguityInfo ambiguity = parseOutputForAmbiguity(fullOutput);
@@ -349,9 +341,15 @@ public class FlashromExecutor {
                     callback.onAmbiguityDetected(args, ambiguity.suggestedChips);
                     return;
                 }
+                String[] check = verifyRead && exitCode == 0 && !cancelled ? verifyReadArgs(args) : null;
+                if (check != null) {
+                    callback.log(context.getString(R.string.flashrom_notification_verifying));
+                    exitCode = runChild(binary, check, fdToPass, ldPath, workingDir, fullOutputCollector);
+                    fullOutput = fullOutputCollector.toString();
+                }
             }
 
-            callback.onProcessFinished(exitCode, args, fullOutput);
+            callback.onProcessFinished(cancelled ? -1 : exitCode, args, fullOutput);
 
         } catch (Exception e) {
             Log.e(TAG, "Error fatal ejecutando flashrom", e);
@@ -365,6 +363,48 @@ public class FlashromExecutor {
             if (inheritableFd >= 0) {
                 closeDupedFd(inheritableFd);
                 Log.i(TAG, "FD duplicado " + inheritableFd + " cerrado");
+            }
+        }
+    }
+
+    private int runChild(File binary, String[] args, int fdToPass, String ldPath, File workingDir,
+                         StringBuilder fullOutputCollector) throws java.io.IOException {
+        try {
+            // Start process natively to prevent ProcessBuilder from closing the file descriptor
+            String languageTag = context.getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+            int[] processInfo;
+            synchronized (this) {
+                if (cancelled) return -1;
+                processInfo = startNativeProcess(binary.getAbsolutePath(), args, fdToPass, ldPath,
+                    languageTag, workingDir.getAbsolutePath());
+                if (processInfo != null && processInfo[0] > 0) currentPid = processInfo[0];
+            }
+            if (processInfo == null || processInfo[0] <= 0) {
+                callback.log(context.getString(R.string.str_log_err_start_native_process));
+                return -1;
+            }
+
+            int childPid = processInfo[0];
+            int readFd = processInfo[1];
+
+            try (android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.adoptFd(readFd);
+                 java.io.FileInputStream fis = new java.io.FileInputStream(pfd.getFileDescriptor());
+                 InputStreamReader reader = new InputStreamReader(fis, "UTF-8")) {
+
+                char[] buffer = new char[512];
+                int charsRead;
+
+                while ((charsRead = reader.read(buffer)) != -1) {
+                    String chunk = new String(buffer, 0, charsRead);
+                    callback.onProcessOutput(chunk);
+                    fullOutputCollector.append(chunk);
+                }
+            }
+
+            return waitForNativeProcess(childPid);
+        } finally {
+            synchronized (this) {
+                currentPid = -1;
             }
         }
     }

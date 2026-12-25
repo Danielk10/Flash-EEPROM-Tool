@@ -42,3 +42,10 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
 # Mantener la misma alineación en todas las ABI, incluido RISC-V.
 target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-Wl,-z,max-page-size=16384")
+
+if(ANDROID_ABI STREQUAL "riscv64")
+    add_library(datastore_shared_counter SHARED
+            third_party/datastore/jni/androidx_datastore_core_SharedCounter.cc
+            third_party/datastore/shared/shared_counter.cc)
+    target_link_options(datastore_shared_counter PRIVATE "-Wl,-z,max-page-size=16384")
+endif()

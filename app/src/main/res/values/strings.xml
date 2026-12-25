@@ -100,8 +100,7 @@
     <string name="str_unknown_manufacturer">Unknown manufacturer</string>
     <string name="str_close">Close</string>
     <string name="str_dummy_test_mode">Dummy Programmer Test Mode</string>
-    <string name="str_dummy_info_msg">The \'dummy\' flashrom programmer is a virtual simulator.\n\nIt does NOT use real USB hardware.\n\nValid chips to emulate (v1.7.0):\n\n• VARIABLE_SIZE — Custom size (uses size=N)\n• W25Q128.V — 16 MB\n• MX25L6405D — 8 MB\n• SST25VF032B — 4 MB\n• SST25VF040 — 512 KB\n• M25P10.RES — 128 KB\n• S25FL128L — 16 MB\n\nExample of correct command:\nflashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r read_test.bin\n\n⚠ DO NOT use real chip names (e.g., W25Q128) in emulate if they differ. Only the ones listed above are valid.\n\nFor real hardware, use the appropriate programmer:\n• CH341A → ch341a_spi\n• FT2232H → ft2232_spi\n• ST-Link → stlinkv3_spi</string>
-    <string name="str_log_test_file_created">Test file created: bios_test.bin (%1$d KB)</string>
+    <string name="str_dummy_info_msg">The dummy programmer uses a copy of the loaded file. Quick tests generate their own data.\n\nThe \'dummy\' flashrom programmer is a virtual simulator.\n\nIt does NOT use real USB hardware.\n\nValid chips to emulate:\n\n• VARIABLE_SIZE — Custom size (uses size=N)\n• W25Q128FV — 16 MB\n• MX25L6436 — 8 MB\n• SST25VF032B — 4 MB\n• SST25VF040.REMS — 512 KB\n• M25P10.RES — 128 KB\n• S25FL128L — 16 MB\n\nExample of correct command:\nflashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r read_test.bin\n\n⚠ DO NOT use real chip names (e.g., W25Q128) in emulate if they differ. Only the ones listed above are valid.\n\nFor real hardware, use the appropriate programmer:\n• CH341A → ch341a_spi\n• FT2232H → ft2232_spi\n• ST-Link → stlinkv3_spi</string>
     <string name="str_pinout_ch341a_header">CH341A Mini Programmer — SPI Header</string>
     <string name="str_pinout_soic8_header">SOIC8 / DIP8 Flash Chip — Connection to CH341A</string>
     <string name="str_pinout_arduino_header">Arduino UNO serprog — Connection to Flash SPI</string>
@@ -123,7 +122,6 @@
     <string name="str_pinout_lpc_desc_frame">LFRAME# = LPC cycle start active low</string>
     <string name="str_pinout_lpc_desc_clk">LCLK    = Clock typically 33 MHz</string>
     <string name="str_err_flashrom_running">A flashrom operation is already running. Please abort or wait for it to finish.</string>
-    <string name="str_err_missing_flashrom_prefix">Error: The command must start with \'flashrom\'. E.g.: flashrom -p ch341a_spi -r bios.bin</string>
     <string name="str_log_starting_pty">Starting PTY↔USB bridge for %1$s...</string>
     <string name="str_log_forwarding_active">Forwarding threads active.</string>
     <string name="str_log_pty_bridge_ready">PTY↔USB bridge active — bridge ready.</string>
@@ -141,7 +139,7 @@
     <string name="str_err_critical_flashrom_missing">Critical failure: \'flashrom\' binary not found. (%1$s)</string>
     <string name="str_err_logical_usb_lost">Logical error: USB FD lost.</string>
     <string name="str_log_verify_disabled">Verification disabled: Skipping verification step (-n)</string>
-    <string name="str_verificar_escritura">Verify Write</string>
+    <string name="str_verificar_escritura">Verify write</string>
     <string name="str_export_dir_saved">Working folder configured and saved.</string>
     <string name="str_export_dir_limited">Folder configured (no extended persistence).</string>
     <string name="str_no_log_to_copy">No text in the log to copy.</string>
@@ -151,12 +149,12 @@
     <string name="str_export_error_log">Error exporting files. Storage permissions might be missing.</string>
     <string name="str_error_copying_asset">Error copying %1$s: %2$s</string>
     <string name="str_dummy_opt_read">Read emulated chip</string>
-    <string name="str_dummy_opt_write">Write and verify</string>
+    <string name="str_dummy_opt_write">Write test pattern</string>
     <string name="str_dummy_opt_erase">Erase emulated chip</string>
     <string name="str_dummy_opt_probe">Identify emulated chip</string>
     <string name="str_dummy_opt_select">Select predefined chip</string>
     <string name="str_dummy_opt_info">Valid emulation chips</string>
-    <string name="str_about_html"><![CDATA[<h3>Overview</h3><p><b>Flash SPI Tool</b> is a professional Android utility for reading, verifying, erasing and writing flash memory with the native <b>flashrom</b> engine over USB OTG, without root access.</p><h3>Supported Memories</h3><p><b>SPI flash (25xx series):</b> Winbond W25Q/W25X, Macronix MX25L, GigaDevice GD25Q, Spansion/Cypress S25FL, EON EN25 and compatible chips.<br/><b>Other buses:</b> LPC, FWH and MTD devices supported by flashrom.</p><h3>24C I2C EEPROM Support (ch341eeprom)</h3><p><b>24C series EEPROMs</b> (24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512 and 24C1024) use the <b>I2C</b> protocol (SDA/SCL) and are programmed through the bundled <b>ch341eeprom</b> tool over the same CH341A USB programmer (available from the terminal, e.g. <b>ch341eeprom -s 24c256 -r dump.bin</b>). arm64-v8a / armeabi-v7a.</p><p><b>Experimental I2C tools</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A Quick Checklist</h3><p><b>Programmer mode:</b> jumper on pins 1–2 (USB VID 0x1A86, PID 0x5512) for 25xx SPI flash with <b>flashrom -p ch341a_spi</b> and for 24C I2C EEPROM with <b>ch341eeprom</b>.<br/><b>Serial TTL/UART mode:</b> jumper on pins 2–3 (PID 0x5523) is not used for flash programming.<br/><b>ZIF socket:</b> insert 25xx SPI chips in the <b>25 SPI FLASH</b> section and 24C EEPROMs in the <b>24Cxx</b> section.</p><h3>License and Open Source Components</h3><p><b>Project license:</b> GNU GPLv3.<br/><b>Core libraries:</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>Contributors:</b><br/>• <b>fsvip</b> — CH347F/CH347 hardware specifications and testing<br/>• <b>mingming987</b> — FT232H (FT2232) hardware testing and multi-chip ambiguity reports</p><h3>More Apps on Google Play</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — PIC programmer for Android with the P018A protocol<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — C compiler GUI for PIC microcontrollers<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — EEPROM and flash memory programmer for Android</p><h3>Additional engines and licenses</h3><p>Select a programmer and a memory family. Operations depend on the device, chip and firmware. Check the backup before writing.</p><p><a href="https://gitlab.com/DavidGriffith/minipro">MiniPro 0.7.4</a> · GPL-3.0-or-later<br/>Universal programmers, SPI and I²C memories</p><p><a href="https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/memtool">memtool</a> · GPL-3.0-or-later<br/>SPI EEPROM, Microwire, DataFlash and SPI NAND</p><p><a href="https://github.com/avrdudes/avrdude">AVRDUDE 8.3</a> · GPL-2.0-or-later<br/>AVR microcontrollers</p><p><a href="https://github.com/espressif/esp-serial-flasher">ESP Serial Flasher 2.2.0</a> · Apache-2.0<br/>Firmware for Espressif boards</p>]]></string>
+    <string name="str_about_html"><![CDATA[<h3>Overview</h3><p><b>Flash SPI Tool</b> is a professional Android utility for reading, verifying, erasing and writing flash memory with the native <b>flashrom</b> engine over USB OTG, without root access.</p><h3>Supported Memories</h3><p><b>SPI flash (25xx series):</b> Winbond W25Q/W25X, Macronix MX25L, GigaDevice GD25Q, Spansion/Cypress S25FL, EON EN25 and compatible chips.<br/><b>Other buses:</b> LPC, FWH and MTD devices supported by flashrom.</p><h3>24C I2C EEPROM Support (ch341eeprom)</h3><p><b>24C series EEPROMs</b> (24C01, 24C02, 24C04, 24C08, 24C16, 24C32, 24C64, 24C128, 24C256, 24C512 and 24C1024) use the <b>I2C</b> protocol (SDA/SCL) and are programmed through the bundled <b>ch341eeprom</b> tool over the same CH341A USB programmer (available from the terminal, e.g. <b>ch341eeprom -s 24c256 -r dump.bin</b>). arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (experimental, GitHub).</p><p><b>AndroidX DataStore</b> · SharedCounter · Android Open Source Project · Apache 2.0</p><p><b>Experimental I2C tools</b><br/>CH347T · <b>ch347eeprom -h</b><br/>FT232H · <b>ft232heeprom -h</b></p><h3>CH341A Quick Checklist</h3><p><b>Programmer mode:</b> jumper on pins 1–2 (USB VID 0x1A86, PID 0x5512) for 25xx SPI flash with <b>flashrom -p ch341a_spi</b> and for 24C I2C EEPROM with <b>ch341eeprom</b>.<br/><b>Serial TTL/UART mode:</b> jumper on pins 2–3 (PID 0x5523) is not used for flash programming.<br/><b>ZIF socket:</b> insert 25xx SPI chips in the <b>25 SPI FLASH</b> section and 24C EEPROMs in the <b>24Cxx</b> section.</p><h3>License and Open Source Components</h3><p><b>Project license:</b> GNU GPLv3.<br/><b>Core libraries:</b><br/>• <a href="https://github.com/flashrom/flashrom">flashrom</a> (GPL-2.0)<br/>• <a href="https://github.com/command-tab/ch341eeprom">ch341eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/minkione/ch347eeprom">ch347eeprom</a> (GPL-3.0)<br/>• <a href="https://github.com/bigbigmdm/IMSProg">IMSProg FT232H</a> (GPL-3.0)<br/>• <a href="https://github.com/mik3y/usb-serial-for-android">usb-serial-for-android</a> (MIT)<br/>• <a href="https://github.com/libusb/libusb">libusb</a> (LGPL-2.1+)<br/>• <a href="https://github.com/pciutils/pciutils">pciutils</a> (GPL-2.0+)<br/>• <a href="https://developer.intra2net.com/git/libftdi">libftdi</a> (LGPL-2.1+)<br/>• <a href="https://gitlab.zapb.de/libjaylink/libjaylink">libjaylink</a> (GPL-2.0+)</p><p><b>Contributors:</b><br/>• <b>fsvip</b> — CH347F/CH347 hardware specifications and testing<br/>• <b>mingming987</b> — FT232H (FT2232) hardware testing and multi-chip ambiguity reports</p><h3>More Apps on Google Play</h3><p>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a> — PIC programmer for Android with the P018A protocol<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.ptc">C PIC Compiler</a> — C compiler GUI for PIC microcontrollers<br/>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a> — EEPROM and flash memory programmer for Android</p><h3>Additional engines and licenses</h3><p>Select a programmer and a memory family. Operations depend on the device, chip and firmware. Check the backup before writing.</p><p><a href="https://gitlab.com/DavidGriffith/minipro">MiniPro 0.7.4</a> · GPL-3.0-or-later<br/>Universal programmers, SPI and I²C memories</p><p><a href="https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/memtool">memtool</a> · GPL-3.0-or-later<br/>SPI EEPROM, Microwire, DataFlash and SPI NAND</p><p><a href="https://github.com/avrdudes/avrdude">AVRDUDE 8.3</a> · GPL-2.0-or-later<br/>AVR microcontrollers</p><p><a href="https://github.com/espressif/esp-serial-flasher">ESP Serial Flasher 2.2.0</a> · Apache-2.0<br/>Firmware for Espressif boards</p>]]></string>
     <string name="donate_thank_you_title">Thank You So Much! ❤️</string>
     <string name="donate_thank_you_message">Your support means a lot! Thank you for backing Flash SPI Tool.</string>
     <string name="str_hint_programmer_param">Example: ch341a_spi or ft2232_spi:type=2232H</string>
@@ -213,9 +211,7 @@
     <string name="str_log_prog_modified_settings">Programmer modified via Settings: %1$s</string>
     <string name="str_log_dummy_mode_active">Dummy Mode active: Buttons are enabled without requiring USB.</string>
     <string name="str_log_warn_fallback_jnilibs">[WARN] flashrom in files/usr/sbin not found; using fallback jniLibs.</string>
-    <string name="str_log_err_no_bios_loaded">Error: No bios.bin loaded. Use \'Load ROM\' first.</string>
-    <string name="str_log_warn_dummy_size_mismatch">Notice: File bios.bin (%1$d bytes) does not match selected dummy chip (%2$d bytes). Forcing emulation to VARIABLE_SIZE to prevent flashrom error.</string>
-    <string name="str_log_generating_test_file">No bios.bin loaded. Generating/using test file...</string>
+    <string name="str_log_warn_dummy_size_mismatch">File size (%1$d bytes) does not match the simulated chip (%2$d bytes).</string>
     <string name="str_log_err_creating_test_file">Error creating test file: %1$s</string>
     <string name="str_serprog_transport_title">Serial Transport Mode (Serprog)</string>
     <string name="str_transport_socket_desc">Local TCP Socket (127.0.0.1) - Recommended (High speed, zero latency)</string>
@@ -228,9 +224,8 @@
     <string name="pro_feature_live_hex_editor">Live Hexadecimal Editor: 8/16/32-bit Patching, Undo/Redo, Save &amp; Flash</string>
     <string name="pro_feature_intel_gbe_mac">Intel GbE LAN MAC Injector with 0xBABA Checksum</string>
     <string name="pro_feature_msdm_extractor">Windows OEM Digital License Key Extractor from MSDM ACPI</string>
-    <string name="pro_feature_spi_registers">1-Click SPI Status Register Unlock for SR1, SR2 and SR3</string>
+    <string name="pro_feature_spi_registers">Flashrom write protection settings</string>
     <string name="pro_feature_sha256_compare">Multi-Dump SHA-256 Verification for Stable Reads</string>
-    <string name="pro_feature_quad_enable">Quad Enable (Bit QE) Configuration and Verification in SR2</string>
     <string name="pro_feature_zero_ads">Ad-free for life</string>
     <string name="pro_price_fallback">$5.00</string>
     <string name="pro_btn_watch_rewarded_video">🎬 Watch Video - 15 min Free Pass</string>
@@ -307,8 +302,7 @@
     <string name="str_toast_changes_saved">Changes saved to %1$s</string>
     <string name="str_toast_save_error">Error saving: %1$s</string>
     <string name="menu_emergency_rollback">Emergency Rollback</string>
-    <string name="menu_unlock_status_registers">Unlock SPI Registers (SR1, SR2, SR3)</string>
-    <string name="menu_quad_enable">Enable and Verify Quad Enable (Bit QE)</string>
+    <string name="menu_unlock_status_registers">Disable write protection</string>
     <string name="str_log_hex_flash_requested">[HEX EDITOR] 🔥 SPI chip write requested from Hex Viewer.</string>
     <string name="str_log_vault_snapshot_saved">[SAFETY VAULT] 🛡️ Automatic pre-flash snapshot saved: %1$s</string>
     <string name="str_log_vault_snapshot_error">[SAFETY VAULT] ⚠️ Error creating snapshot: %1$s</string>
@@ -319,16 +313,9 @@
     <string name="str_log_rollback_restored">[ROLLBACK] 🔄 Dump restored to bios.bin: %1$s</string>
     <string name="str_log_rollback_error">[ROLLBACK] ❌ Error restoring emergency backup.</string>
     <string name="str_toast_rollback_restored">bios.bin restored from safety vault.</string>
-    <string name="str_dialog_unlock_sr_title">🔓 Unlock Status Registers (SR1/SR2/SR3)</string>
-    <string name="str_dialog_unlock_sr_msg">Many SPI flash chips (Winbond, Macronix, Micron, GigaDevice) fail to erase or write because write protection bits (BP0..BP3, SRP0, SEC, TB) are active.\n\nThis action will run flashrom with --wp-disable to unlock all hardware and software protected blocks.\n\nDo you want to proceed with unlocking now?</string>
+    <string name="str_dialog_unlock_sr_title">Disable write protection?</string>
+    <string name="str_dialog_unlock_sr_msg">Flashrom will run --wp-disable on the selected chip. Support depends on the chip and programmer.</string>
     <string name="str_btn_unlock_chip">🔓 Unlock Chip</string>
-    <string name="str_log_unlocking_sr">[HARDWARE SPI] 🔓 Unlocking status registers (flashrom --wp-disable)...</string>
-    <string name="str_dialog_quad_enable_title">⚡ Quad Enable Configuration (Bit QE)</string>
-    <string name="str_dialog_quad_enable_msg">Motherboards and GPU boards that boot in Quad-SPI mode (4 IO lines) will fail to post video if the QE bit in status register SR2 of the SPI chip is cleared or disabled.\n\nSelect an action:</string>
-    <string name="str_btn_enable_qe">Enable / Unlock QE</string>
-    <string name="str_log_configuring_spi_sr">[HARDWARE SPI] ⚡ Configuring and unlocking SPI registers...</string>
-    <string name="str_btn_check_wp_status">Check WP Status</string>
-    <string name="str_log_querying_wp_status">[HARDWARE SPI] 🔍 Checking status and protection registers (flashrom --wp-status)...</string>
     <string name="menu_verify_integrity">Verify Integrity MD5 and SHA-256</string>
     <string name="str_diff_summary_hashes">File A: %1$s (%2$d B) | MD5: %3$s\nFile B: %4$s (%5$d B) | MD5: %6$s</string>
     <string name="str_diff_different_sizes">Different sizes and hashes\nFile A: %1$d B · MD5 %5$s\nFile B: %2$d B · MD5 %6$s\nDifferences: %3$d bytes (%4$.1f%%)</string>
@@ -337,15 +324,9 @@
     <string name="str_chip_model_label">Chip:</string>
     <string name="str_chip_auto">Auto-detect</string>
     <string name="str_btn_set_chip">Select</string>
-    <string name="str_clear_chip">Reset chip model to auto-detect</string>
-    <string name="str_dialog_set_chip_title">Flash chip model</string>
-    <string name="str_dialog_set_chip_msg">Specify the exact chip model for flashrom. Leave empty for automatic detection.</string>
-    <string name="str_chip_model_hint">e.g. W25Q64JV-.Q</string>
-    <string name="str_btn_auto_chip">Reset to Auto</string>
+    <string name="str_clear_chip">Clear chip selection</string>
     <string name="str_chip_set_toast">Chip model set: %1$s</string>
-    <string name="str_chip_cleared_toast">Chip model reset to Auto</string>
-    <string name="str_detected_chips_label">Recently detected chips:</string>
-    <string name="str_custom_chip_option">✏️ Enter custom chip model...</string>
+    <string name="str_chip_cleared_toast">Chip selection cleared</string>
     <string name="str_spi_speed_title">SPI clock frequency (CH347T/F)</string>
     <string name="str_spi_speed_warning">Applied automatically to GUI commands. 30/60 MHz may be unstable depending on the chip, cable quality and wiring; use 15 MHz if errors occur.</string>
     <string name="str_spi_speed_15">15 MHz (default, safe)</string>
@@ -462,7 +443,6 @@
     <string name="hex_editor_out_of_range">Value out of range for the selected width.</string>
     <string name="hex_editor_apply_desc">Edit %1$d-bit %2$s at 0x%3$08X</string>
     <string name="hex_editor_selected_mode">Selected: %1$d-bit %2$s</string>
-    <string name="str_chip_dialog_save">Save</string>
     <string name="terminal_controls_show">Show controls</string>
     <string name="terminal_controls_hide">Hide controls</string>
     <string name="str_active_file_format">%1$s · %2$s</string>
@@ -517,11 +497,9 @@
     <string name="v2_op_phase_erasing">Erasing…</string>
     <string name="v2_op_done_ok">Completed successfully</string>
     <string name="v2_op_done_fail">Finished with error (code %1$d)</string>
-    <string name="v2_func_external_memory">External memory</string>
+    <string name="v2_func_external_memory">SPI / I²C / Microwire</string>
     <string name="v2_func_avr_mcu">AVR MCU</string>
     <string name="v2_func_espressif">Espressif board</string>
-    <string name="v2_func_universal_minipro">Universal (MiniPro)</string>
-    <string name="v2_func_flashrom_direct">Flashrom direct</string>
     <string name="v2_family_spi_nor">SPI NOR Flash (25Q/25L)</string>
     <string name="v2_family_i2c_24c">I2C EEPROM (24Cxx / 24LC1025)</string>
     <string name="v2_family_spi_eeprom">SPI EEPROM (25LC / 95xxx)</string>
@@ -532,7 +510,7 @@
     <string name="v2_family_esp">Espressif (ESP8266 / ESP32)</string>
     <string name="v2_family_minipro_ic">MiniPro Catalog (Memory / MCU)</string>
     <string name="v2_family_minipro_logic">MiniPro Logic IC Test (-T)</string>
-    <string name="v2_select_function_title">Select operating function</string>
+    <string name="v2_select_function_title">Select tool and target</string>
     <string name="v2_select_family_title">Select target family</string>
     <string name="v2_select_chip_search_hint">Search model, alias or family…</string>
     <string name="v2_chip_summary_fmt">%1$s · %2$s · %3$s</string>
@@ -579,4 +557,15 @@
     <string name="terminal_prompt_path" translatable="false">%1$s %2$s</string>
     <string name="v2_engine_phase" translatable="false">%1$s · %2$s</string>
     <string name="v2_phase_percent" translatable="false">%1$s (%2$d%%)</string>
+    <string name="verify_read">Verify read</string>
+    <string name="select_manual_chip">Select a chip</string>
+    <string name="engine_catalog">Chip catalog · %1$s</string>
+    <string name="catalog_empty">No matches</string>
+    <string name="catalog_failed">Could not load the chip catalog.</string>
+    <string name="wp_status_title">Read write protection status</string>
+    <string name="dummy_invalid_size">Load a file with a size in whole KiB.</string>
+    <string name="dummy_verify_pattern">Verify test pattern</string>
+    <string name="use_typed_chip">Use typed model</string>
+    <string name="search_or_type_chip">Search or type the exact model</string>
+    <string name="detected_variant">Detected · %1$s</string>
 </resources>

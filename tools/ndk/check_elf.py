@@ -21,13 +21,16 @@ def inspect(directory, abi):
     available = {f.name for f in directory.glob("*.so")}
     required = {"lib" + engine + ".so" for engine in ENGINES}
     required.update(("libcurso.so", "libusb_1_0.so", "libftdi1_2.so"))
+    if abi == "riscv64":
+        required.add("libdatastore_shared_counter.so")
     if missing := required - available:
         raise ValueError(f"{abi}: faltan {missing}")
     if b"ANDROID_USB_FD" not in (directory / "libusb_1_0.so").read_bytes():
         raise ValueError(f"{abi}: libusb sin parche")
+    to_check = set(available)
     visited = set()
-    while required:
-        name = required.pop()
+    while to_check:
+        name = to_check.pop()
         if name in visited:
             continue
         visited.add(name)
@@ -51,14 +54,17 @@ def inspect(directory, abi):
                 candidate = "libusb_1_0.so"
             if candidate not in available:
                 raise ValueError(f"{abi}/{name}: falta {dependency}")
-            required.add(candidate)
-    print(f"{abi}: {len(ENGINES)} motores, JNI y dependencias correctos")
+            to_check.add(candidate)
+    print(f"{abi}: {len(ENGINES)} motores, JNI y {len(available)} bibliotecas 16 KiB correctos")
+    return available
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path, help="APK, AAB o directorio experimental riscv64")
-    path = parser.parse_args().path
+    parser.add_argument("--without-riscv", action="store_true", help="Validar el paquete de cuatro ABI")
+    options = parser.parse_args()
+    path = options.path
     if path.is_dir():
         inspect(path, path.name)
         return
@@ -69,11 +75,16 @@ def main():
             if item.startswith(prefix) and item.endswith(".so"):
                 abis.add(item[len(prefix):].split("/")[0])
                 archive.extract(item, temp)
-        expected = set(MACHINES) - {"riscv64"}
+        expected = set(MACHINES) - ({"riscv64"} if options.without_riscv else set())
         if abis != expected:
             raise ValueError(f"ABI en {path}: {abis}, esperadas {expected}")
+        per_abi = {}
         for abi in sorted(abis):
-            inspect(Path(temp) / prefix / abi, abi)
+            per_abi[abi] = inspect(Path(temp) / prefix / abi, abi)
+        reference = next(iter(per_abi.values()))
+        for abi, libs in per_abi.items():
+            if libs != reference:
+                raise ValueError(f"Paridad ABI rota en {abi}: faltan {reference - libs}, sobran {libs - reference}")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,10 @@
   history                      顯示先前指令
   help / ?                     顯示此說明
 
-FLASHROM 指令：
+FLASHROM 和目前引擎指令
+  read、write、verify、probe 和 erase 使用目前的引擎。
+  I2C 請使用 chip <型號>。programmer <id> 切換到 Flashrom。
+  dummy 燒錄器使用已載入檔案的副本。快速測試會自行產生資料。
   flashrom <參數>              以指定參數執行 flashrom
   read <檔案>                  讀取晶片至指定檔案
   write <檔案>                 將檔案寫入晶片
@@ -37,7 +40,7 @@ MULTI-FILE / REGIONS (flashrom):
   flashrom -p <prog> -l layout.txt -x     (extraer regiones)
   También: --ifd, --fmap-file <f> y --read-repeated=3 <file>
 
-CH341EEPROM 指令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a）：
+CH341EEPROM 指令（24Cxx I2C EEPROM，arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 (實驗性, GitHub)）：
   ch341eeprom -h                          顯示說明與支援的晶片
   ch341eeprom -s <型號> -r|-w|-V <檔案> / -e
                                   讀取、寫入、驗證或抹除 24C EEPROM

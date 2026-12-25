@@ -38,18 +38,6 @@ public final class ModePicker {
     public String avrRegion() { return avrEeprom ? "eeprom" : "flash"; }
     public String avrProgrammer() { return serialAvrProgrammer; }
 
-    public String functionDisplayName(DeviceFunction fn) {
-        if (fn == null) return activity.getString(R.string.v2_func_external_memory);
-        switch (fn) {
-            case AVR_MCU: return activity.getString(R.string.v2_func_avr_mcu);
-            case ESPRESSIF_BOARD: return activity.getString(R.string.v2_func_espressif);
-            case UNIVERSAL_PROGRAMMER: return activity.getString(R.string.v2_func_universal_minipro);
-            case FLASHROM_DIRECT: return activity.getString(R.string.v2_func_flashrom_direct);
-            case EXTERNAL_MEMORY:
-            default: return activity.getString(R.string.v2_func_external_memory);
-        }
-    }
-
     public String familyDisplayName(MemoryFamily fam) {
         if (fam == null) return activity.getString(R.string.v2_family_spi_nor);
         switch (fam) {
@@ -72,34 +60,58 @@ public final class ModePicker {
         }
     }
 
-    public void function(DeviceProfile profile) {
-        final List<DeviceFunction> options = new ArrayList<>();
-        if (profile != null && !profile.supportedFunctions.isEmpty()) {
-            options.addAll(profile.supportedFunctions);
-        } else {
-            options.add(DeviceFunction.EXTERNAL_MEMORY);
-            options.add(DeviceFunction.AVR_MCU);
-            options.add(DeviceFunction.ESPRESSIF_BOARD);
-            options.add(DeviceFunction.UNIVERSAL_PROGRAMMER);
-            options.add(DeviceFunction.FLASHROM_DIRECT);
+    public String engineName(DeviceProfile profile, MemoryFamily family) {
+        switch (family) {
+            case SPI_NOR:
+            case LOCAL_BUS: return "Flashrom";
+            case AVR_MCU: return "AVRDUDE";
+            case MINIPRO_UNIVERSAL: return "MiniPro";
+            case ESP_FIRMWARE: return "ESP Serial Flasher";
+            case I2C_EEPROM:
+                CapabilityRegistry.CapabilityEntry route = profile == null ? null
+                        : CapabilityRegistry.findCapability(profile.id, family);
+                if (route == null) return "EEPROM 24xx";
+                if (CapabilityRegistry.ENGINE_ARDUINO_I2C.equals(route.engineId)) return "Arduino I²C";
+                if (CapabilityRegistry.ENGINE_BUSPIRATE_I2C.equals(route.engineId)) return "Bus Pirate I²C";
+                return route.engineId;
+            default: return "memtool";
         }
-        String[] labels = new String[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            labels[i] = functionDisplayName(options.get(i));
+    }
+
+    public void function(DeviceProfile profile) {
+        if (profile != null && "serial_generic".equals(profile.id)) {
+            serial(profile);
+            return;
+        }
+        List<MemoryFamily> families = new ArrayList<>();
+        List<DeviceFunction> functions = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        if (profile != null) {
+            for (CapabilityRegistry.CapabilityEntry entry : CapabilityRegistry.getCapabilities(profile.id)) {
+                if (!profile.supportsFamily(entry.family) || families.contains(entry.family)) continue;
+                families.add(entry.family);
+                functions.add(entry.function);
+            }
+        }
+        if (profile == null || families.isEmpty()) {
+            for (MemoryFamily family : MemoryFamily.values()) {
+                if (family == MemoryFamily.LOCAL_BUS) continue;
+                families.add(family);
+                switch (family) {
+                    case AVR_MCU: functions.add(DeviceFunction.AVR_MCU); break;
+                    case ESP_FIRMWARE: functions.add(DeviceFunction.ESPRESSIF_BOARD); break;
+                    case MINIPRO_UNIVERSAL: functions.add(DeviceFunction.UNIVERSAL_PROGRAMMER); break;
+                    default: functions.add(DeviceFunction.EXTERNAL_MEMORY);
+                }
+            }
+        }
+        for (MemoryFamily family : families) {
+            labels.add(engineName(profile, family) + " · " + familyDisplayName(family));
         }
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.v2_select_function_title)
-                .setItems(labels, (dialog, which) -> {
-                    DeviceFunction chosen = options.get(which);
-                    MemoryFamily defaultFam;
-                    switch (chosen) {
-                        case AVR_MCU: defaultFam = MemoryFamily.AVR_MCU; break;
-                        case ESPRESSIF_BOARD: defaultFam = MemoryFamily.ESP_FIRMWARE; break;
-                        case UNIVERSAL_PROGRAMMER: defaultFam = MemoryFamily.MINIPRO_UNIVERSAL; break;
-                        default: defaultFam = MemoryFamily.SPI_NOR; break;
-                    }
-                    listener.choose(chosen, defaultFam);
-                })
+                .setItems(labels.toArray(new String[0]), (dialog, index) ->
+                        listener.choose(functions.get(index), families.get(index)))
                 .setNegativeButton(R.string.str_cancelar, null)
                 .show();
     }
@@ -168,7 +180,7 @@ public final class ModePicker {
                         ? activity.getString(R.string.v2_badge_simulated)
                         : activity.getString(R.string.v2_badge_experimental))) + "]";
             }
-            labels[i] = familyDisplayName(f) + badge;
+            labels[i] = engineName(profile, f) + " · " + familyDisplayName(f) + badge;
         }
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.v2_select_family_title)
@@ -179,10 +191,10 @@ public final class ModePicker {
 
     public void serial(DeviceProfile profile) {
         String[] choices = {
-                activity.getString(R.string.v2_func_external_memory) + " · " + activity.getString(R.string.v2_family_spi_nor) + " (serprog)",
-                activity.getString(R.string.v2_func_external_memory) + " · " + activity.getString(R.string.v2_family_i2c_24c) + " (Arduino I2C)",
-                activity.getString(R.string.v2_func_avr_mcu) + " (Arduino)",
-                activity.getString(R.string.v2_func_avr_mcu) + " (Arduino ISP / STK500v1)",
+                "Flashrom · " + activity.getString(R.string.v2_family_spi_nor) + " (serprog)",
+                activity.getString(R.string.v2_family_i2c_24c) + " (Arduino I2C)",
+                "AVRDUDE · " + activity.getString(R.string.v2_func_avr_mcu) + " (Arduino)",
+                "AVRDUDE · " + activity.getString(R.string.v2_func_avr_mcu) + " (Arduino ISP / STK500v1)",
                 activity.getString(R.string.v2_func_espressif) + " (ESP Serial Flasher 2.2.0)"
         };
         List<Integer> available = new ArrayList<>();

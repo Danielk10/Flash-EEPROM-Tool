@@ -130,7 +130,6 @@ public class ProAccessDialog {
                 activity.getString(R.string.pro_feature_intel_gbe_mac),
                 activity.getString(R.string.pro_feature_msdm_extractor),
                 activity.getString(R.string.pro_feature_spi_registers),
-                activity.getString(R.string.pro_feature_quad_enable),
                 activity.getString(R.string.pro_feature_zero_ads)
         };
 

@@ -7,7 +7,12 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.Toast;
+import android.widget.TextView;
+import android.view.View;
+import android.view.ViewGroup;
+import com.diamon.curso.core.catalog.NativeCatalog;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -51,8 +56,45 @@ public final class CatalogPicker {
         @Override public String toString() { return label; }
     }
 
+    public static void nativeChips(Activity activity, Executor executor, boolean avr,
+                                   List<String> detected, Selection selection) {
+        String engine = avr ? "AVRDUDE" : "Flashrom";
+        show(activity, executor, activity.getString(R.string.engine_catalog, engine), new Search() {
+            private List<NativeCatalog.Entry> entries;
+
+            @Override public synchronized List<Row> find(String query) throws IOException {
+                if (entries == null) entries = loadEntries(activity, avr);
+                List<Row> rows = new ArrayList<>();
+                for (NativeCatalog.Entry entry : entries) {
+                    if (entry.matches(query)) rows.add(new Row(entry.id, entry.label, null));
+                }
+                return rows;
+            }
+        }, selection, detected, !avr);
+    }
+
+    private static List<NativeCatalog.Entry> loadEntries(Activity activity, boolean avr) throws IOException {
+        if (avr) {
+            try (InputStreamReader config = new InputStreamReader(
+                    activity.getAssets().open("avrdude/avrdude.conf"), StandardCharsets.UTF_8)) {
+                return NativeCatalog.avrdude(config);
+            }
+        }
+        String libs = activity.getApplicationInfo().nativeLibraryDir;
+        ProcessBuilder builder = new ProcessBuilder(new File(libs, "libflashrom_bin.so").getPath(), "-L");
+        builder.environment().put("LD_LIBRARY_PATH", libs + ":" + new File(activity.getFilesDir(), "usr/lib"));
+        builder.environment().remove("ANDROID_USB_FD");
+        builder.environment().put("LC_ALL", "C");
+        Process process = builder.redirectErrorStream(true).start();
+        try (InputStreamReader reader = new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8)) {
+            return NativeCatalog.flashrom(reader);
+        } finally {
+            process.destroy();
+        }
+    }
+
     public static void memory(Activity activity, Executor executor, String title, ChipCatalog catalog,
-                              MemoryFamily family, String engine, Selection selection) {
+                              MemoryFamily family, String engine, List<String> detected, Selection selection) {
         show(activity, executor, title, query -> {
             List<ChipCatalog.ChipProfile> matches = catalog.search(query, family, null, null, null);
             List<String> recent = ChipCatalog.getRecentIds(activity, family);
@@ -66,11 +108,11 @@ public final class CatalogPicker {
                 else rows.add(row);
             }
             return rows;
-        }, selection);
+        }, selection, detected, family == MemoryFamily.ESP_FIRMWARE);
     }
 
     public static void minipro(Activity activity, Executor executor, File xml, String model,
-                              boolean logic, Selection selection) {
+                              boolean logic, List<String> detected, Selection selection) {
         show(activity, executor, "MiniPro · " + model, query -> {
             List<MiniproCatalog.ChipInfo> chips;
             try (FileInputStream stream = new FileInputStream(xml)) {
@@ -82,10 +124,11 @@ public final class CatalogPicker {
                 rows.add(new Row(chip.name, chip.summary(), chip.summary() + " · " + chip.adapterHint));
             }
             return rows;
-        }, selection);
+        }, selection, detected, !logic);
     }
 
-    private static void show(Activity activity, Executor executor, String title, Search source, Selection listener) {
+    private static void show(Activity activity, Executor executor, String title, Search source, Selection listener,
+                             List<String> detected, boolean automatic) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         float density = activity.getResources().getDisplayMetrics().density;
         int padding = Math.round(14 * density);
@@ -93,7 +136,7 @@ public final class CatalogPicker {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(padding, padding, padding, 0);
         EditText filter = new EditText(activity);
-        filter.setHint(R.string.v2_select_chip_search_hint);
+        filter.setHint(R.string.search_or_type_chip);
         filter.setSingleLine(true);
         filter.setTextColor(activity.getColor(R.color.text_primary));
         filter.setHintTextColor(activity.getColor(R.color.text_secondary));
@@ -102,10 +145,29 @@ public final class CatalogPicker {
         root.addView(filter);
         ListView list = new ListView(activity);
         root.addView(list, LinearLayout.LayoutParams.MATCH_PARENT, Math.round(300 * density));
-        ArrayAdapter<Row> adapter = new ArrayAdapter<>(activity, android.R.layout.simple_list_item_1);
+        TextView status = new TextView(activity);
+        status.setTextColor(activity.getColor(R.color.text_secondary));
+        root.addView(status);
+        list.setEmptyView(status);
+        status.setMinHeight(Math.round(48 * density));
+        ArrayAdapter<Row> adapter = new ArrayAdapter<Row>(activity, android.R.layout.simple_list_item_1) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                TextView row = (TextView) super.getView(position, convertView, parent);
+                row.setTextColor(activity.getColor(R.color.text_primary));
+                row.setSingleLine(false);
+                return row;
+            }
+        };
         list.setAdapter(adapter);
-        AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
-                .setTitle(title).setView(root).setNegativeButton(R.string.str_cancelar, null).show();
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
+                .setTitle(title).setView(root).setNegativeButton(R.string.str_cancelar, null);
+        List<String> suggestions = new ArrayList<>(detected);
+        if (automatic) builder.setNeutralButton(R.string.str_chip_auto, (d, w) -> listener.accept("", null));
+        builder.setPositiveButton(R.string.use_typed_chip, (d, w) ->
+                listener.accept(filter.getText().toString().trim(), null));
+        AlertDialog dialog = builder.show();
+        android.widget.Button useTyped = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        useTyped.setEnabled(false);
         list.setOnItemClickListener((parent, view, position, id) -> {
             Row row = adapter.getItem(position);
             if (row != null) listener.accept(row.model, row.details);
@@ -114,19 +176,29 @@ public final class CatalogPicker {
         Runnable refresh = () -> {
             String query = filter.getText().toString().trim();
             adapter.clear();
+            status.setText(R.string.str_preparando_depe);
+            List<String> top = new ArrayList<>();
+            for (String model : suggestions) {
+                if (model.toLowerCase(java.util.Locale.ROOT).contains(query.toLowerCase(java.util.Locale.ROOT))) {
+                    top.add(model);
+                    adapter.add(new Row(model, activity.getString(R.string.detected_variant, model), null));
+                }
+            }
             executor.execute(() -> {
                 try {
                     List<Row> rows = source.find(query);
+                    rows.removeIf(row -> top.contains(row.model));
                     activity.runOnUiThread(() -> {
                         if (dialog.isShowing() && query.equals(filter.getText().toString().trim())) {
-                            adapter.clear();
                             adapter.addAll(rows);
+                            status.setText(R.string.catalog_empty);
                         }
                     });
                 } catch (IOException e) {
                     activity.runOnUiThread(() -> {
-                        if (dialog.isShowing()) Toast.makeText(activity, R.string.v2_minipro_catalog_error,
-                                Toast.LENGTH_LONG).show();
+                        if (dialog.isShowing() && query.equals(filter.getText().toString().trim())) {
+                            status.setText(R.string.catalog_failed);
+                        }
                     });
                 }
             });
@@ -135,6 +207,9 @@ public final class CatalogPicker {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable text) {
+                adapter.clear();
+                String query = text.toString().trim();
+                useTyped.setEnabled(!query.isEmpty() && !query.startsWith("-") && query.indexOf(0) < 0);
                 filter.removeCallbacks(refresh);
                 filter.postDelayed(refresh, 180);
             }

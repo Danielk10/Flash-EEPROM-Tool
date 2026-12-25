@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compilación cruzada de los motores sin reutilizar binarios de Termux o ARM.
+# Compilación cruzada limpia de los 8 motores Android con NDK r30 (16 KiB en las 5 ABI).
 set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
 cd "$root"
@@ -146,7 +146,7 @@ EOF
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI="$abi" -DANDROID_PLATFORM="android-$api" -DCMAKE_BUILD_TYPE=MinSizeRel
         "$cmake_bin" --build "$work/jni" -j "$jobs"
-        cp "$work/jni/libcurso.so" "$out/"
+        cp "$work/jni/libcurso.so" "$work/jni/libdatastore_shared_counter.so" "$out/"
     fi
     for binary in "$out"/*.so; do
         "$tools/llvm-strip" --strip-unneeded "$binary"
@@ -167,15 +167,27 @@ EOF
     done
     if [[ "$abi" == riscv64 ]]; then python3 tools/ndk/check_elf.py "$out"; fi
     mkdir -p "$jni"
+    if [[ "$abi" != riscv64 ]]; then
+        rm -f "$jni"/*.so
+    fi
     install -m 0755 "$out"/*.so "$jni/"
     echo "$abi -> $jni"
 )
 
-if (( $# == 0 )); then set -- x86 x86_64; fi
+if (( $# == 0 )); then set -- armeabi-v7a arm64-v8a x86 x86_64; fi
 for arch in "$@"; do
     case "$arch" in
-        x86|x86_64) build_abi "$arch" ;;
-        riscv64) JNI_OUTPUT="$NATIVE_BUILD_DIR/experimental" build_abi "$arch" ;;
-        *) echo 'Uso: bash build_extra_abis.sh [x86 x86_64 riscv64]' >&2; exit 2 ;;
+        armeabi-v7a|arm64-v8a|x86|x86_64) build_abi "$arch" ;;
+        riscv64)
+            JNI_OUTPUT="$NATIVE_BUILD_DIR/experimental" build_abi "$arch"
+            # Gradle reconstruye las dos bibliotecas JNI del proyecto.
+            abiDir="${JNI_OUTPUT:-$root/app/src/main/jniLibs}/riscv64"
+            mkdir -p "$abiDir"
+            for binary in "$NATIVE_BUILD_DIR/experimental/riscv64/"*.so; do
+                case "${binary##*/}" in libcurso.so|libdatastore_shared_counter.so) continue ;; esac
+                install -m 0755 "$binary" "$abiDir/"
+            done
+            ;;
+        *) echo 'Uso: bash build_extra_abis.sh [armeabi-v7a arm64-v8a x86 x86_64 riscv64]' >&2; exit 2 ;;
     esac
 done

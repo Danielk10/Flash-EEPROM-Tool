@@ -133,7 +133,7 @@ El mismo servidor CH341A atiende ahora las transferencias I2C de **`ch341eeprom`
 
 ### Preparar ch341eeprom para Linux
 
-En Linux x86-64, abre Bash en `emulador_flashrom/`. Necesitas `cc`, `g++`, `make`, `curl`, `tar`, Python 3 y las herramientas de GNU coreutils. Este ejemplo compila la misma revisión de `ch341eeprom` que usa [el script de Android](../build_ch341eeprom_custom.sh) y la enlaza con la `libusb` del emulador. El ejecutable se guarda en un directorio temporal.
+En Linux x86-64, abre Bash en `emulador_flashrom/`. Necesitas `cc`, `g++`, `make`, `curl`, `tar`, Python 3 y las herramientas de GNU coreutils. Este ejemplo compila la misma revisión de `ch341eeprom` que usa [el script de compilación NDK](../build_extra_abis.sh) y la enlaza con la `libusb` del emulador. El ejecutable se guarda en un directorio temporal.
 
 ```bash
 work=$(mktemp -d)

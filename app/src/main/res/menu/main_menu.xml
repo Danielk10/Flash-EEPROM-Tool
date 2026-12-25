@@ -63,8 +63,8 @@
                 app:showAsAction="never" />
 
             <item
-                android:id="@+id/action_quad_enable"
-                android:title="@string/menu_quad_enable"
+                android:id="@+id/action_wp_status"
+                android:title="@string/wp_status_title"
                 app:showAsAction="never" />
 
             <item

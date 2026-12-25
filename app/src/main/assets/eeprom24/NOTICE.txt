@@ -1,4 +1,4 @@
-EEPROM I2C 24Cxx | arm64-v8a / armeabi-v7a | GNU GPL v3 or later
+EEPROM I2C 24Cxx | arm64-v8a / armeabi-v7a / x86 / x86_64 / riscv64 | GNU GPL v3 or later
 
 CH341A  1a86:5512  ch341eeprom
 https://github.com/command-tab/ch341eeprom/tree/d32916e1c5622c378d8985ef9a46426ca6119f13
@@ -13,4 +13,4 @@ https://github.com/bigbigmdm/IMSProg/tree/83d142ede60b6765cee8ccc48c871a3bc00fcf
 
 Android CLI, adapters, IMSProg changes and build scripts
 https://github.com/Danielk10/Flash-EEPROM-Tool/tree/main/tools/eeprom24
-https://github.com/Danielk10/Flash-EEPROM-Tool/blob/main/build_eeprom_android.sh
+https://github.com/Danielk10/Flash-EEPROM-Tool/blob/main/build_extra_abis.sh

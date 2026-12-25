@@ -12,6 +12,8 @@ if (keystorePropertiesFile.exists()) {
     }
 }
 
+def includeRiscv = providers.gradleProperty("includeRiscv").map { it.toBoolean() }.orElse(true)
+
 android {
 
       // Redirigir la carpeta build a /tmp
@@ -25,13 +27,14 @@ android {
         applicationId "com.diamon.curso"
         minSdk 24
         targetSdk 37
-        versionCode 127
-        versionName "2.0.1"
+        versionCode 128
+        versionName "2.1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+            if (includeRiscv.get()) abiFilters "riscv64"
         }
     }
 

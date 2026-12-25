@@ -19,6 +19,7 @@ public final class ProToolPolicy {
             if ("--wp-disable".equals(arg)
                     || "--wp-enable".equals(arg)
                     || "--wp-region".equals(arg)
+                    || arg.startsWith("--wp-region=")
                     || "--wp-range".equals(arg)
                     || arg.startsWith("--wp-range=")) {
                 return true;
@@ -32,7 +33,7 @@ public final class ProToolPolicy {
         if (args == null) return false;
         for (String arg : args) {
             if (arg == null) continue;
-            if ("-w".equals(arg) || "--write".equals(arg) || arg.startsWith("--write=")) {
+            if (arg.startsWith("-w") || "--write".equals(arg) || arg.startsWith("--write=")) {
                 return true;
             }
         }
@@ -48,6 +49,7 @@ public final class ProToolPolicy {
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (arg == null) continue;
+            if (arg.startsWith("-w") && arg.length() > 2) return arg.substring(2);
             if (arg.startsWith("--write=")) {
                 String value = arg.substring("--write=".length());
                 if (!value.isEmpty() && !"-".equals(value)) return value;

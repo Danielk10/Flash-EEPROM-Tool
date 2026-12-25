@@ -1,24 +1,20 @@
-# Plan de trabajo de la interfaz y los motores
+# Plan de trabajo de la interfaz y los motores (v2.1.0)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
-Para coordinar cambios en paralelo, cada fila identifica los archivos principales. Una tarea marcada como terminada tiene una comprobación registrada al final del documento.
 
 | Área | Trabajo previsto | Estado |
 | --- | --- | --- |
-| Interfaz y anuncios | Comparar los controles de la rama estable, hacer accesible la verificación, revisar el anuncio nativo y el intersticial al regresar del visor. Revisar consentimiento y acceso Pro. Archivos en `res/layout`, `ads` y `MainActivity`. | En revisión |
-| Selección | Mostrar la función y el motor aplicables a cada dispositivo. Ofrecer catálogos reales, búsqueda, selección manual y autodetección cuando exista. Archivos en `core/catalog` y `ui/workbench`. | En curso |
-| Ejecución | Aislar la selección, los permisos Pro, la terminal y las operaciones por motor. El programador dummy se inicia con la ROM cargada. Las pruebas rápidas usan datos emulados y el mismo ejecutable, sin cambiar el programador activo. Archivos en `core`, `terminal` y `MainActivity`. | En curso |
-| Arquitecturas | Instalar el SDK. Compilar para x86 y x86_64, conservar ARM y preparar RISC-V de forma experimental. Documentar el procedimiento, las dependencias y los límites en [la guía del NDK](GUIA_ARQUITECTURAS_NDK.md). | Compilación y QEMU de las cuatro ABI terminados. RISC-V compilado e inspeccionado. |
-| Validación | Pruebas unitarias, motores en simulación, ensamblado debug y release, bundle de producción e inspección de los artefactos. Separar lo validado localmente de las pruebas pendientes en hardware. | En curso |
+| Interfaz y anuncios | Comparar los controles de la rama estable, hacer accesible la verificación de lectura y escritura, revisar el anuncio nativo y el intersticial al regresar del visor. Revisar consentimiento y acceso Pro. Archivos en `res/layout`, `ads` y `MainActivity`. | Terminado |
+| Selección | Mostrar la función y el motor aplicables a cada dispositivo («SPI / I²C / Microwire»). Ofrecer catálogos reales (`flashrom -L`, `avrdude.conf`, MiniPro XML, EEPROM), búsqueda, selección manual («Usar modelo escrito») y variantes autodetectadas. Archivos en `core/catalog` y `ui/workbench`. | Terminado |
+| Ejecución | Aislar la selección, los permisos Pro, la terminal y las operaciones por motor. El programador `dummy` usa una copia independiente del archivo cargado. Las pruebas rápidas usan datos propios y el mismo ejecutable, sin cambiar el programador activo. Archivos en `core`, `terminal` y `MainActivity`. | Terminado |
+| Arquitecturas | Instalar el SDK. Recompilar limpiamente ARM32 y ARM64 junto a x86, x86_64 y RISC-V 64 con NDK r30, 100 % alineación 16 KiB y paridad exacta (incluidos DataStore y Crashlytics NDK para `riscv64`). Documentar en [la guía del NDK](GUIA_ARQUITECTURAS_NDK.md). | Terminado |
+| Validación y entrega | Pruebas unitarias (debug y release), Android Lint, ELF/16 KiB/paridad estricta, QEMU en las cuatro ABI emuladas, publicación de 4 ABI en Google Play (28 idiomas) y lanzamiento de 5 ABI en GitHub. | Terminado |
 
-## Comprobaciones y entrega
+## Comprobaciones registradas
 
-- La casilla de la rama estable controla la verificación posterior a la escritura en Flashrom. El botón de verificación compara la memoria con un archivo.
-- Probar los cambios de dispositivo, familia y programador durante una sesión. Una orden para un motor distinto debe identificar la herramienta y comprobar la compatibilidad del dispositivo.
-- Revisar el funcionamiento sin USB, con USB, con pase temporal y con compra permanente. Probar los anuncios solo con identificadores de prueba.
-- Verificar los artefactos de cada ABI y dejar constancia de cualquier impedimento. Este ciclo prepara binarios locales, sin publicar una nueva versión en las tiendas.
-
-### Arquitecturas
-
-- Se instaló el SDK con `bash setup-sdk.sh`. Pasaron los ocho motores de `jniLibs` con Android y QEMU en ARMv7, ARM64, x86 y x86_64.
-- Los ocho motores y JNI RISC-V se compilaron para API 36 y pasaron `check_elf.py`. Su ejecución requiere una raíz Android RISC-V.
+- **Pruebas unitarias:** `testDebugUnitTest` (228/228) y `testReleaseUnitTest` (228/228) en verde, incluyendo `WorkbenchTest`.
+- **Android Lint:** `:app:lintDebug` (0 errores) y `:app:lintVitalRelease` en verde.
+- **ELF, 16 KiB y paridad:** `tools/ndk/check_elf.py` validó 22 bibliotecas por ABI con alineación estricta de 16 KiB (`0x4000`), cero excepciones de 4 KiB, cero `RPATH`/`RUNPATH` y paridad exacta en las cinco ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, `riscv64`).
+- **QEMU Android:** los ocho motores extraídos de `app-debug.apk`, `app-release.apk`, `app-release.aab` (5 ABI) y `play4.aab` (4 ABI) pasaron `emulador_flashrom/test_android_engines.sh` en `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`.
+- **Google Play y GitHub:** validado que el AAB de 5 ABI cumple la paridad de bibliotecas pero Google Play limita `riscv64` a WearOS (`403`); el AAB limpio de 4 ABI (`play4.aab`) validó y se publicó en producción con 28 idiomas, y el lanzamiento de GitHub `v2.1.0` distribuye el APK y AAB firmados de 5 ABI (con `riscv64`).
+- **Pendiente en hardware físico:** validación OTG con programadores físicos reales, pruebas de anuncios en dispositivo real y ejecución de `riscv64` en dispositivo o raíz Android RISC-V real.

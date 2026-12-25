@@ -531,7 +531,7 @@ Comprobar:
 - Documentación existente:
   - `GUIA_TECNICA_PARCHE_LIBUSB_ANDROID.md`
   - `REPORTE_PARCHE_LIBUSB_ANDROID.md`
-  - `NOMBRES_BINARIOS_VS_ANTIGUOS.md`
+  - `GUIA_ARQUITECTURAS_NDK.md`
 
 ---
 

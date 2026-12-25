@@ -46,9 +46,7 @@ for abi in ${ANDROID_ABIS:-armeabi-v7a arm64-v8a}; do
         done
     fi
     # Los mismos SONAME que publica AssetHelper en files/usr/lib.
-    for link in usb_1_0.so:usb-1.0.so ftdi1_2.so:ftdi1.so.2 z_1.so:z.so.1 crypto_3.so:crypto.so.3 \
-        crypto_4.so:crypto.so.4 flashrom_1.so:flashrom.so.1 pci_3.so:pci.so.3; do
-        [[ -f "$libs/lib${link%:*}" ]] || continue
+    for link in usb_1_0.so:usb-1.0.so ftdi1_2.so:ftdi1.so.2 flashrom_1.so:flashrom.so.1 pci_3.so:pci.so.3; do
         ln -s "$libs/lib${link%:*}" "lib${link#*:}"
     done
     run_engine() {

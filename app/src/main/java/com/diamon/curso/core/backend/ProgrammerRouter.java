@@ -50,11 +50,21 @@ public final class ProgrammerRouter {
     public static boolean compatibleFlashrom(DeviceProfile device, String programmer) {
         if (!usesUsb(programmer)) return true;
         if (device == null) return true; // Se permite elegir manualmente un adaptador desconocido.
-        return matchesEngine(device, CapabilityRegistry.ENGINE_FLASHROM)
-                && (device.transport == DeviceProfile.Transport.SERIAL_BRIDGE) == UsbController.needsPtyBridge(programmer);
+        if (!matchesEngine(device, CapabilityRegistry.ENGINE_FLASHROM)
+                || (device.transport == DeviceProfile.Transport.SERIAL_BRIDGE) != UsbController.needsPtyBridge(programmer)) {
+            return false;
+        }
+        switch (device.id) {
+            case "ch341a": case "ch347t": case "ch347f":
+            case "ft232h": case "ft2232h": case "ft4232h":
+                return device.defaultFlashromProgrammer.split(":", 2)[0].equals(programmer.split(":", 2)[0]);
+            default:
+                return true;
+        }
     }
 
     public static String flashromProgrammer(String[] args) {
+        if (args == null) return null;
         for (int i = 0; i < args.length; i++) {
             String option = args[i];
             if (("-p".equals(option) || "--programmer".equals(option)) && i + 1 < args.length) return args[i + 1];
