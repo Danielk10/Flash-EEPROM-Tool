@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.2.3)
+# Plan de trabajo de la interfaz y los motores (v2.2.4)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -25,6 +25,18 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 - En un directorio temporal se recrearon los seis archivos de una sesión con `dummy`, patrones y una lectura numerada. La limpieza borró los seis binarios, conservó la carpeta y dejó intacto `script.py` de 773 bytes.
 - En QEMU se ejecutaron los motores de ARMv7, ARM64, x86 y x86_64 con bibliotecas de Android. La comprobación ELF cubre también RISC-V de 64 bits. Queda pendiente su ejecución en un dispositivo RISC-V.
 - El paquete de GitHub incluye las cinco ABI. Para Google Play se genera el paquete con `-PincludeRiscv=false`.
+
+## Corrección urgente en la versión 2.2.4
+
+- [x] Corregir el selector de archivos del espacio de trabajo: la fila completa responde al toque para entrar en carpetas y seleccionar la ROM de grabación; la papelera individual conserva su acción de eliminación con confirmación.
+- [x] Evitar que el botón de eliminar capture el foco de la fila y añadir realimentación visual al pulsar.
+- [x] Añadir `item_workspace_file` con `descendantFocusability="blocksDescendants"` y manejador de clic en la propia fila.
+
+### Comprobaciones de la versión 2.2.4
+
+- Pruebas unitarias `testDebugUnitTest` y `testReleaseUnitTest` y Lint (`lintDebug` y `lintVitalRelease`) en verde.
+- `tools/ndk/check_elf.py` validó 27 bibliotecas por ABI con alineación de 16 KiB en el APK/AAB de 5 ABI y en el AAB de 4 ABI para Google Play.
+- Google Play producción publicó la versión 134 (4 ABI) con notas en 28 idiomas; GitHub distribuye APK y AAB de 5 ABI de la versión 2.2.4.
 
 ## Comprobaciones registradas en la versión 2.2.2
 

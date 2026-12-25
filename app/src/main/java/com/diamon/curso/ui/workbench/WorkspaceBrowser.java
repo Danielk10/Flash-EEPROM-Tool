@@ -61,7 +61,6 @@ public final class WorkspaceBrowser {
                 .create();
         Entries entries = new Entries(dialog);
         list.setAdapter(entries);
-        list.setOnItemClickListener((parent, row, position, id) -> entries.open(position));
         entries.navigate(root);
         dialog.show();
     }
@@ -203,6 +202,7 @@ public final class WorkspaceBrowser {
                 delete.setContentDescription(activity.getString(R.string.workspace_delete_named, file.getName()));
                 delete.setOnClickListener(v -> confirmDelete(file));
             }
+            row.setOnClickListener(v -> open(position));
             return row;
         }
     }
