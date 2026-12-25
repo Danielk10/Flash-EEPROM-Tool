@@ -32,6 +32,8 @@ for abi in armeabi-v7a arm64-v8a; do
     libs="$main/jniLibs/$abi"
     if [[ -n "${packaged:-}" ]]; then
         libs="${packaged}lib/$abi"
+        # unzip restaura 0644. QEMU exige el permiso que Android asigna al instalar las bibliotecas.
+        chmod u+x "$libs"/lib*.so
         for engine in flashrom_bin minipro_bin avrdude_bin espflasher_bin memtool ch341eeprom ch347eeprom ft232heeprom usb_1_0 ftdi1_2; do
             cmp "$main/jniLibs/$abi/lib$engine.so" "$libs/lib$engine.so"
         done
