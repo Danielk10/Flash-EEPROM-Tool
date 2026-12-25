@@ -2,8 +2,8 @@
 
 Este documento describe cómo instalar el SDK de Android y compilar el proyecto **Flash-SPI-Tool**.
 
-> **Versión vigente:** `v2.2.1` (`versionCode 131`). La nota de lanzamiento activa es
-> [`RELEASE_NOTES_v2.2.1.md`](./RELEASE_NOTES_v2.2.1.md); no deben quedar notas de
+> **Versión vigente:** `v2.2.2` (`versionCode 132`). La nota de lanzamiento activa es
+> [`RELEASE_NOTES_v2.2.2.md`](./RELEASE_NOTES_v2.2.2.md); no deben quedar notas de
 > versiones anteriores en el repositorio.
 
 ## 1. Instalación del SDK
@@ -60,7 +60,7 @@ Siempre que se prepare un lanzamiento o se suba una actualización a **Google Pl
 
 ### Ciclo de vida de las notas de versión
 
-- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.2.1.md`.
+- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.2.2.md`.
 - **Eliminar las notas obsoletas.** Al preparar un nuevo lanzamiento, borra las notas de versiones anteriores (`RELEASE_NOTES_v*.md`) en lugar de acumularlas.
 - **No crear históricos de notas.** El historial completo ya queda en Git, en las releases de GitHub y en Google Play; no hace falta mantener copias antiguas en el árbol de trabajo.
 - **Verificar enlaces antes de borrar.** Comprueba que `README.md` y la documentación no enlacen a la nota que vas a eliminar; actualiza esos enlaces a la nota vigente.

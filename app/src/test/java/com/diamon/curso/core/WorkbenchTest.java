@@ -3,6 +3,7 @@ package com.diamon.curso.core;
 import com.diamon.curso.core.backend.ProgrammerRouter;
 import com.diamon.curso.core.catalog.NativeCatalog;
 import com.diamon.curso.terminal.NativeCommand;
+import com.diamon.curso.utils.WorkspaceFiles;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -105,6 +106,32 @@ public class WorkbenchTest {
         assertFalse(ProgrammerRouter.usesUsb(ProgrammerRouter.flashromProgrammer(argv)));
         assertTrue(argv[1].contains("size=32768,image=" + chip.image(session)));
         assertFalse(argv[1].contains(active.getName()));
+    }
+
+    @Test public void dummyWorkspaceAndQuickTestFilesStaySeparateAndVisibleInTheFileList() throws IOException {
+        File workspace = temp.newFolder("workspace");
+        File active = new File(workspace, "real.bin");
+        byte[] bytes = new byte[32768];
+        Arrays.fill(bytes, (byte) 0xA5);
+        Files.write(active.toPath(), bytes);
+        File activeImage = FlashromDummy.VARIABLE.image(workspace, "dummy-active");
+        FlashromDummy.VARIABLE.load(workspace, "dummy-active", active);
+        assertEquals("dummy-active-VARIABLE_SIZE.bin", activeImage.getName());
+        assertArrayEquals(bytes, Files.readAllBytes(activeImage.toPath()));
+        String[] activeArgs = FlashromDummy.VARIABLE.arguments(workspace, "dummy-active", "-v", active);
+        assertTrue(activeArgs[1].contains("size=32768,image=" + activeImage));
+
+        File quickImage = FlashromDummy.VARIABLE.image(workspace);
+        File sample = FlashromDummy.VARIABLE.sample(workspace);
+        File readTest = new File(workspace, "read_test.bin");
+        String[] quickArgs = FlashromDummy.VARIABLE.arguments(workspace, "-r", readTest);
+        assertFalse(quickImage.equals(activeImage));
+        assertEquals(16777216, FlashromDummy.VARIABLE.size(workspace));
+        assertTrue(quickArgs[1].contains("size=16777216,image=" + quickImage));
+        for (File f : new File[] {active, activeImage, quickImage, sample, readTest}) {
+            assertFalse(WorkspaceFiles.isHiddenOrSystem(workspace, f));
+            assertEquals(f.getName(), WorkspaceFiles.relative(workspace, f));
+        }
     }
 
     @Test public void dummyRefusesTruncatedOrWrongSizeWithoutReplacingData() throws IOException {

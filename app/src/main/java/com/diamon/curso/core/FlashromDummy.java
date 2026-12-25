@@ -29,15 +29,28 @@ public enum FlashromDummy {
     }
 
     public File image(File directory) {
-        return new File(directory, "dummy-" + emulation + ".bin");
+        return image(directory, "dummy");
+    }
+
+    /** Imagen del chip virtual; el prefijo separa la copia activa de las pruebas del menú. */
+    public File image(File directory, String prefix) {
+        return new File(directory, prefix + "-" + emulation + ".bin");
     }
 
     public String label(File directory) {
-        return (chip == null ? emulation : chip) + " (" + size(directory) / 1024 + " KiB)";
+        return label(directory, "dummy");
+    }
+
+    public String label(File directory, String prefix) {
+        return (chip == null ? emulation : chip) + " (" + size(directory, prefix) / 1024 + " KiB)";
     }
 
     public long size(File directory) {
-        long length = image(directory).length();
+        return size(directory, "dummy");
+    }
+
+    public long size(File directory, String prefix) {
+        long length = image(directory, prefix).length();
         return this == VARIABLE && length > 0 ? length : bytes;
     }
 
@@ -48,6 +61,10 @@ public enum FlashromDummy {
 
     /** Sustituye la imagen solo después de copiar y comprobar el archivo completo. */
     public void load(File directory, File source) throws IOException {
+        load(directory, "dummy", source);
+    }
+
+    public void load(File directory, String prefix, File source) throws IOException {
         if (!accepts(source.length())) throw new IOException(source.getName());
         File temp = File.createTempFile("chip-", ".tmp", directory);
         try {
@@ -59,7 +76,7 @@ public enum FlashromDummy {
                 out.getFD().sync();
             }
             if (temp.length() != source.length() || !accepts(temp.length())
-                    || !temp.renameTo(image(directory))) throw new IOException(source.getName());
+                    || !temp.renameTo(image(directory, prefix))) throw new IOException(source.getName());
         } finally {
             if (temp.exists()) temp.delete();
         }
@@ -80,9 +97,13 @@ public enum FlashromDummy {
     }
 
     public String[] arguments(File directory, String operation, File file) {
+        return arguments(directory, "dummy", operation, file);
+    }
+
+    public String[] arguments(File directory, String prefix, String operation, File file) {
         String programmer = "dummy:emulate=" + emulation
-                + (this == VARIABLE ? ",size=" + size(directory) : "")
-                + ",image=" + image(directory).getAbsolutePath();
+                + (this == VARIABLE ? ",size=" + size(directory, prefix) : "")
+                + ",image=" + image(directory, prefix).getAbsolutePath();
         List<String> args = new ArrayList<>(Arrays.asList("-p", programmer));
         if (chip != null) {
             args.add("-c");

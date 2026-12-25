@@ -198,8 +198,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvTabEditorLabel;
     private android.widget.ImageView ivTabEditorIcon;
     private android.widget.CheckBox cbVerifyWrite, cbVerifyRead;
-    private boolean loadingDummy;
-    private boolean dummyNeedsImage = true;
+    private volatile boolean loadingDummy;
+    private volatile boolean dummyNeedsImage = true;
     private EditText etCommand;
     private TextView tvPrompt;
     private LinearLayout layoutControls;
@@ -318,6 +318,7 @@ public class MainActivity extends AppCompatActivity {
             });
 
     private int selectedDummyChipIndex = 0;
+    private static final String DUMMY_ACTIVE_PREFIX = "dummy-active";
 
     // API para importar (Cargar uno o varios archivos de cualquier carpeta)
     private final ActivityResultLauncher<Intent> fileOpenLauncher = registerForActivityResult(
@@ -790,7 +791,7 @@ public class MainActivity extends AppCompatActivity {
                             }
                         }
                     }
-                    if (!outputs.isEmpty() && !base.equals(quickTestDir())) {
+                    if (!outputs.isEmpty()) {
                         File outFile = outputs.get(outputs.size() - 1);
                         String relative = toWorkspaceRelative(outFile);
                         String active = (relative != null && !relative.isEmpty())
@@ -798,6 +799,7 @@ public class MainActivity extends AppCompatActivity {
                         hasReadData = true;
                         hasUnexportedRead = true;
                         lastReadFile = active;
+                        dummyNeedsImage = true;
                         SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
                         editor.putString(KEY_BIOS_SOURCE, "Leído del chip (" + selectedProgrammer + ")");
                         editor.putString(KEY_LAST_READ_FILE, active);
@@ -3475,30 +3477,26 @@ public class MainActivity extends AppCompatActivity {
         executeDummyOperation(action, file);
     }
 
-    private File quickTestDir() {
-        return new File(getNoBackupFilesDir(), "quick-tests");
-    }
-
     /** El programador seleccionado parte del archivo real activo y conserva los cambios en una copia. */
     private void executeDummyOperation(String action, File file) {
         if (!isDummyProgrammer() || isUnifiedNonFlashromMode() || loadingDummy) return;
         FlashromDummy chip = FlashromDummy.VARIABLE;
-        File dir = getNoBackupFilesDir();
+        File dir = getFilesDir();
         File source = requireActiveWorkspaceFile();
         if (source == null) return;
         if (!chip.accepts(source.length())) {
             log(getString(R.string.dummy_invalid_size));
             return;
         }
-        boolean initialize = dummyNeedsImage || !chip.image(dir).isFile();
-        long size = initialize ? source.length() : chip.size(dir);
+        boolean initialize = dummyNeedsImage || !chip.image(dir, DUMMY_ACTIVE_PREFIX).isFile();
+        long size = initialize ? source.length() : chip.size(dir, DUMMY_ACTIVE_PREFIX);
         if (file != null && !"-r".equals(action) && file.length() != size) {
             log(getString(R.string.str_log_warn_dummy_size_mismatch, file.length(), size));
             return;
         }
         prepareDummy(() -> {
-            if (initialize) chip.load(dir, source);
-            return chip.arguments(dir, action, file);
+            if (initialize) chip.load(dir, DUMMY_ACTIVE_PREFIX, source);
+            return chip.arguments(dir, DUMMY_ACTIVE_PREFIX, action, file);
         }, args -> {
             if (!isDummyProgrammer() || isUnifiedNonFlashromMode() || !source.equals(resolveWorkspaceFile(lastReadFile))) return;
             dummyNeedsImage = false;
@@ -3506,14 +3504,14 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    /** Las pruebas del menú no cambian programador, selección, archivo activo ni descriptor USB. */
+    /** Las pruebas del menú no dependen del programador seleccionado, USB ni archivo activo. */
     private void runQuickTest(String action) {
         FlashromDummy chip = dummyChip();
-        File dir = quickTestDir();
+        File dir = getFilesDir();
         prepareDummy(() -> {
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException(dir.getName());
             File file = null;
-            if ("-r".equals(action)) file = new File(dir, "read_test.bin");
+            if ("-r".equals(action)) file = nextReadFile("read_test.bin");
             if ("-w".equals(action) || "-v".equals(action)) file = chip.sample(dir);
             return chip.arguments(dir, action, file);
         }, args -> executeCustomFlashromArgs(args, dir, true));
@@ -3552,7 +3550,7 @@ public class MainActivity extends AppCompatActivity {
                 getString(R.string.dummy_verify_pattern), getString(R.string.str_dummy_opt_erase),
                 getString(R.string.str_dummy_opt_info)};
         new MaterialAlertDialogBuilder(this)
-                .setTitle(getString(R.string.str_dummy_test_mode) + " · " + dummyChip().label(quickTestDir()))
+                .setTitle(getString(R.string.str_dummy_test_mode) + " · " + dummyChip().label(getFilesDir()))
                 .setItems(options, (dialog, which) -> {
                     if (isUnifiedNonFlashromMode()) return;
                     switch (which) {
@@ -3572,7 +3570,7 @@ public class MainActivity extends AppCompatActivity {
     private void showDummyChipSelector() {
         FlashromDummy[] chips = FlashromDummy.values();
         String[] labels = new String[chips.length];
-        for (int i = 0; i < chips.length; i++) labels[i] = chips[i].label(quickTestDir());
+        for (int i = 0; i < chips.length; i++) labels[i] = chips[i].label(getFilesDir());
         new MaterialAlertDialogBuilder(this).setTitle(R.string.str_dummy_chip_emulate)
                 .setSingleChoiceItems(labels, selectedDummyChipIndex, (dialog, which) -> {
                     selectedDummyChipIndex = which;
