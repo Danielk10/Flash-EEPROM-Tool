@@ -1,6 +1,6 @@
 package com.diamon.curso;
 
-import android.content.Context;
+import android.os.SystemClock;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -105,38 +105,31 @@ public class ExampleInstrumentedTest {
                 assertTrue("El log debe indicar verificación correcta", logText.contains("VERIFIED") || logText.contains("done"));
             });
 
-            // 5. Ejecutar Comando Personalizado Completo en Consola
-            scenario.onActivity(activity -> {
-                EditText etCustom = activity.findViewById(R.id.etCustomCommand);
-                etCustom.setText("flashrom --version");
-                activity.findViewById(R.id.btnRunCustomCommand).performClick();
-            });
-
-            scenario.onActivity(activity -> {
-                try {
-                    waitForFlashrom(activity);
-                } catch (Exception e) {
-                    fail("Fallo esperando comando personalizado: " + e.getMessage());
-                }
-
-                TextView tvLog = activity.findViewById(R.id.tvLog);
-                String logText = tvLog.getText().toString();
-                assertTrue("El log debe mostrar la versión de flashrom", logText.contains("flashrom v"));
-            });
-
-            // 6. Ejecutar Comando Personalizado SIN prefijo 'flashrom' para verificar el error
-            scenario.onActivity(activity -> {
-                EditText etCustom = activity.findViewById(R.id.etCustomCommand);
-                etCustom.setText("-p dummy -r read_test.bin");
-                activity.findViewById(R.id.btnRunCustomCommand).performClick();
-            });
-
-            scenario.onActivity(activity -> {
-                TextView tvLog = activity.findViewById(R.id.tvLog);
-                String logText = tvLog.getText().toString();
-                String expectedError = activity.getString(R.string.str_err_missing_flashrom_prefix);
-                assertTrue("El log debe mostrar el error de prefijo faltante", logText.contains(expectedError));
-            });
+            // La terminal actual ejecuta los comandos de forma asíncrona.
+            checkTerminalCommand(scenario, "flashrom --version", "flashrom v");
+            checkTerminalCommand(scenario, "-p dummy -r read_test.bin", "not found");
         }
+    }
+
+    private static void checkTerminalCommand(ActivityScenario<MainActivity> scenario,
+                                             String command, String expected) {
+        scenario.onActivity(activity -> {
+            activity.findViewById(R.id.btnTerminalClear).performClick();
+            EditText input = activity.findViewById(R.id.etCommand);
+            input.setText(command);
+            activity.findViewById(R.id.btnSend).performClick();
+        });
+
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        String[] output = new String[1];
+        do {
+            scenario.onActivity(activity -> {
+                TextView log = activity.findViewById(R.id.tvLog);
+                output[0] = log.getText().toString();
+            });
+            if (output[0].contains(expected)) return;
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        fail("Se esperaba «" + expected + "» al ejecutar " + command + ". Salida: " + output[0]);
     }
 }

@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.2.4)
+# Plan de trabajo de la interfaz y los motores (v2.2.5)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -37,6 +37,18 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 - Pruebas unitarias `testDebugUnitTest` y `testReleaseUnitTest` y Lint (`lintDebug` y `lintVitalRelease`) en verde.
 - `tools/ndk/check_elf.py` validó 27 bibliotecas por ABI con alineación de 16 KiB en el APK/AAB de 5 ABI y en el AAB de 4 ABI para Google Play.
 - Google Play producción publicó la versión 134 (4 ABI) con notas en 28 idiomas; GitHub distribuye APK y AAB de 5 ABI de la versión 2.2.4.
+
+## Contraste de los diálogos en la versión 2.2.5
+
+- [x] Usar el turquesa de la app para las acciones de confirmación, cancelación y las opciones adicionales en las pantallas principal y secundarias.
+- [x] Compartir el tema entre los modos de día y de noche del sistema y conservar los estados de los botones de Material.
+- [x] Agradecer a Mohsen su aviso en «Acerca de / Licencias» y en el README.
+
+`DialogContrastTest` abre un diálogo de Material en los tres temas de la app. Comprueba que cada acción activa tenga una relación de contraste de al menos 4,5:1 con el fondo y que su color cambie al desactivarla. Para repetir la prueba en un dispositivo o emulador conectado, ejecuta
+
+```bash
+./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.diamon.curso.DialogContrastTest
+```
 
 ## Comprobaciones registradas en la versión 2.2.2
 
