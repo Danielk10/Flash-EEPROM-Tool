@@ -1,0 +1,75 @@
+--- a/erasure_layout.c
++++ b/erasure_layout.c
+@@ -278,6 +278,25 @@
+ 						region_start, region_end);
+ 	}
+ 
++	/* A single full-chip NOR pass has a complete erase plan here. Use the
++	 * blocks actually selected, including any merged blocks. Leave global
++	 * progress for split layouts and implicit erase devices unchanged. */
++	const bool full_chip_progress =
++		(flashctx->progress_callback || flashctx->deprecated_progress_callback) &&
++		!region_start && region_end + 1 == flashctx->chip->total_size * KiB &&
++		!(flashctx->chip->feature_bits & FEATURE_NO_ERASE);
++	if (full_chip_progress) {
++		size_t total = 0;
++		for (size_t i = 0; i < erasefn_count; i++) {
++			for (size_t j = 0; j < erase_layout[i].block_count; j++) {
++				const struct eraseblock_data *block = &erase_layout[i].layout_list[j];
++				if (block->selected)
++					total += block->end_addr - block->start_addr + 1;
++			}
++		}
++		flashctx->stage_progress[FLASHROM_PROGRESS_ERASE].total = total;
++	}
++
+ 	// erase
+ 	for (size_t i = 0; i < erasefn_count; i++) {
+ 		for (size_t j = 0; j < erase_layout[i].block_count; j++) {
+@@ -316,6 +335,19 @@
+ 
+ 	// write
+ 	unsigned int start_here = 0, len_here = 0, erase_len = region_end - region_start + 1;
++	/* Erasure changes which pages need programming. Count the same runs
++	 * as the write loop, now that curcontents reflects those erases. */
++	if (full_chip_progress) {
++		size_t total = 0;
++		unsigned int offset = 0, len;
++		while ((len = get_next_write(curcontents + offset, newcontents + offset,
++					     erase_len - offset, &offset, flashctx->chip->gran))) {
++			total += len;
++			offset += len;
++		}
++		flashctx->stage_progress[FLASHROM_PROGRESS_WRITE].total = total;
++	}
++
+ 	while ((len_here = get_next_write(curcontents + region_start + start_here,
+ 					newcontents + region_start + start_here,
+ 					erase_len - start_here, &start_here,
+--- a/platform/serial_posix.c
++++ b/platform/serial_posix.c
+@@ -14,6 +14,7 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <sys/ioctl.h>
++#include <sys/stat.h>
+ #include <sys/types.h>
+ #include <termios.h>
+ #include <unistd.h>
+@@ -262,11 +263,14 @@
+ 
+ void serialport_flush_incoming(serialport_fdtype fd)
+ {
+-	if (!tcflush(fd, TCIFLUSH))
++	/* Use the existing nonblocking drain directly for serprog TCP. */
++	struct stat st;
++	const bool socket_fd = fstat(fd, &st) == 0 && S_ISSOCK(st.st_mode);
++	if (!socket_fd && !tcflush(fd, TCIFLUSH))
+ 		return;
+ 
+-	if (errno == ENOTTY) { // TCP socket case: fd is not a terminal descriptor - tcflush is not supported
++	if (socket_fd || errno == ENOTTY) {
+ 		unsigned char c;
+ 		int ret;
+ 
+ 		do {

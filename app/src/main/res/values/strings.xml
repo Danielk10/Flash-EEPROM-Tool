@@ -121,9 +121,10 @@
     <string name="str_pinout_lpc_desc_frame">LFRAME# = LPC cycle start active low</string>
     <string name="str_pinout_lpc_desc_clk">LCLK    = Clock typically 33 MHz</string>
     <string name="str_err_flashrom_running">A flashrom operation is already running. Please abort or wait for it to finish.</string>
-    <string name="str_log_starting_pty">Starting PTY↔USB bridge for %1$s...</string>
+    <string name="str_log_starting_pty">Starting USB bridge for %1$s...</string>
     <string name="str_log_forwarding_active">Forwarding threads active.</string>
-    <string name="str_log_pty_bridge_ready">PTY↔USB bridge active — bridge ready.</string>
+    <string name="str_log_bridge_purge_skipped">The bridge is active. Skipping buffer flush.</string>
+    <string name="str_log_pty_bridge_ready">Bridge ready · %1$s</string>
     <string name="str_log_pty_jni_read_error">Thread A: JNI READ ERROR.</string>
     <string name="str_log_usb_write_error">Thread A: USB WRITE ERROR: %1$s</string>
     <string name="str_log_thread_a_finish">Thread A finished — PTY reads: %1$d, USB writes: %2$d</string>
@@ -137,7 +138,7 @@
     <string name="str_log_thread_b_finish">Thread B finished — USB received: %1$d, PTY writes: %2$d</string>
     <string name="str_err_critical_flashrom_missing">Critical failure: \'flashrom\' binary not found. (%1$s)</string>
     <string name="str_err_logical_usb_lost">Logical error: USB FD lost.</string>
-    <string name="str_log_verify_disabled">Verification disabled: Skipping verification step (-n)</string>
+    <string name="str_log_verify_disabled">Write verification is off (-n). Use Verify ROM after writing to compare the chip with the file.</string>
     <string name="str_verificar_escritura">Verify write</string>
     <string name="str_export_dir_saved">Working folder configured and saved.</string>
     <string name="str_export_dir_limited">Folder configured (no extended persistence).</string>

@@ -1,0 +1,5 @@
+# Conservar el formato Intel HEX (CRLF) que genera Arduino CLI.
+serprog_arduino_uno_ch340g.hex -text whitespace=cr-at-eol
+app/src/main/assets/serprog_arduino.hex -text whitespace=cr-at-eol
+# Las líneas de contexto de un parche unificado empiezan por un espacio.
+tools/ndk/flashrom-serprog-progress.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab

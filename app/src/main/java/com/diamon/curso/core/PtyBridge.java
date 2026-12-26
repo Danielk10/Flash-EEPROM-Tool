@@ -598,6 +598,12 @@ public class PtyBridge {
         return socketMode && socketPort > 0;
     }
 
+    /** Transporte realmente iniciado, incluidos los modos de compatibilidad. */
+    public String getTransportLabel() {
+        if (isSocketMode()) return "TCP ↔ USB (C++)";
+        return nativeHandle != 0 ? "PTY ↔ USB (C++)" : "PTY ↔ USB (Java)";
+    }
+
     public int getSocketPort() {
         return socketPort;
     }
@@ -782,7 +788,7 @@ public class PtyBridge {
         // Evitar carreras con los hilos de forwarding: drenar aquí mientras Thread A/B
         // están activos puede duplicar/perder bytes y romper SYNC de serprog.
         if (running) {
-            bridgeLog("Purge omitido: forwarding activo (evita carrera USB↔PTY)");
+            bridgeLog(getString(R.string.str_log_bridge_purge_skipped));
             return;
         }
         // Drenar buffer USB con reintentos (el bootloader puede seguir enviando)
@@ -924,7 +930,7 @@ public class PtyBridge {
             diagUsbWriteErrors = 0;
             masterToUsbReady = true;
             boolean firstWriteLogged = false;
-            bridgeLog(getString(R.string.str_log_pty_bridge_ready) + " (JNI Native Read) — masterFd=" + masterFd);
+            bridgeLog(getString(R.string.str_log_pty_bridge_ready, getTransportLabel()) + " (JNI Native Read) — masterFd=" + masterFd);
             
             byte[] buf = new byte[BUFFER_SIZE];
             while (running && !Thread.currentThread().isInterrupted()) {

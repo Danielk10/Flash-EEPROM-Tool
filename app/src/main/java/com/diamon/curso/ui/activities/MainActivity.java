@@ -1564,7 +1564,7 @@ public class MainActivity extends AppCompatActivity {
                         }
                         log(getString(R.string.str_log_forwarding_active));
                     }
-                    log(getString(R.string.str_log_pty_bridge_ready));
+                    log(getString(R.string.str_log_pty_bridge_ready, currentBridge.getTransportLabel()));
                     action.run();
                 });
             });
@@ -1794,6 +1794,7 @@ public class MainActivity extends AppCompatActivity {
                 log(getString(R.string.str_log_forwarding_active));
             }
 
+            log(getString(R.string.str_log_pty_bridge_ready, ptyBridge.getTransportLabel()));
             final String bareProgName = detectedSerialProg;
             List<String> argList = new ArrayList<>();
             for (int i = 0; i < args.length; i++) {

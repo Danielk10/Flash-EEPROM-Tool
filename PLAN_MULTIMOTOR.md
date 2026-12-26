@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.2.5)
+# Plan de trabajo de la interfaz y los motores (v2.2.6)
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -10,6 +10,13 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 | Arquitecturas | Instalar el SDK. Recompilar limpiamente ARM32 y ARM64 junto a x86, x86_64 y RISC-V 64 con NDK r30, 100 % alineación 16 KiB y paridad exacta (incluidos DataStore y Crashlytics NDK para `riscv64`). Documentar en [la guía del NDK](GUIA_ARQUITECTURAS_NDK.md). | Terminado |
 | Validación y entrega | Pruebas unitarias (debug y release), Android Lint, ELF/16 KiB/paridad estricta, QEMU en las cuatro ABI emuladas, publicación de 4 ABI en Google Play (28 idiomas) y lanzamiento de 5 ABI en GitHub. | Terminado |
 | Python 3.14, `pyftdi1`/`libftdipp1` y editor terminal | Compilar CPython 3.14.11 (`libffi 3.5.2` + OpenSSL 3.5.10 estáticos), SWIG `pyftdi1` y `libftdipp1` en las cinco ABI (16 KiB); integrar `python3` con `ANDROID_USB_FD`, editor compacto de scripts estilo C-PIC, importación desde el teléfono y mini `nano` en la terminal. | Terminado |
+
+## Serprog y progreso de flashrom en la versión 2.2.6
+
+- [x] Contar los bloques de borrado y las páginas pendientes tras el borrado al escribir la flash completa.
+- [x] Usar lectura no bloqueante en el socket TCP y mantener la purga del PTY.
+- [x] Identificar el transporte nativo o el modo de compatibilidad Java en el registro.
+- [x] Reproducir la grabación del W25Q128.V por ambos transportes en el [emulador](emulador_flashrom/README.md) y documentar [el diagnóstico y la verificación](GUIA_TECNICA_PARCHE_PTY_USB.md#serprog-en-la-versión-226).
 
 ## Espacio de trabajo en la versión 2.2.3
 

@@ -1,8 +1,8 @@
-# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v1.9.39
+# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v2.2.6
 
-Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v1.9.39** (versionCode 125).
+Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v2.2.6** (versionCode 136).
 
-El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, o **Macronix MX25L128** de 16 MB con `--mx25l128`) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H** y una **EEPROM I2C 24Cxx** virtual (24C01 a 24C1024, por defecto 24C1024) para validar **`ch341eeprom`**.
+El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, **Macronix MX25L128** con `--mx25l128` o **Winbond W25Q128.V** con `--w25q128`, ambos de 16 MiB) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H** y una **EEPROM I2C 24Cxx** virtual (24C01 a 24C1024, por defecto 24C1024) para validar **`ch341eeprom`**.
 
 ---
 
@@ -10,20 +10,21 @@ El emulador permite simular dispositivos programadores reales contra una memoria
 
 El emulador es un **simulador de hardware en software** que cumple dos funciones principales para probar la aplicación Android localmente sin necesidad de conectar ningún programador o chip físico:
 
-### Función 1: Simulación del Chip de Memoria SPI (GD25Q80 por defecto / MX25L128 opcional)
+### Función 1: Simulación del Chip de Memoria SPI (GD25Q80, MX25L128 y W25Q128.V)
 
 El chip virtual se simula dentro de la clase `SpiFlashChip` usando una máquina de estados C++ configurable:
 
 *   **Chip por defecto**: GigaDevice `GD25Q80` (también conocido como GD25080PCP, 1 Megabyte, JEDEC `C8 40 14`).
+*   **Chip de la prueba de Serprog**. `--w25q128` selecciona el Winbond W25Q128.V de 16 MiB con JEDEC `EF 40 18`.
 *   **Chip del issue #101**: con `--mx25l128`, Macronix `MX25L128` (16 MB, JEDEC `C2 20 18`), que hace que `flashrom` encuentre cinco definiciones compatibles.
 *   **Memoria Virtual**: Mantiene un buffer en RAM de 1,048,576 bytes (1 MB) o 16,777,216 bytes (16 MB), inicializado a `0xFF` (estado erased).
 *   **Instrucciones SPI soportadas**: Interpreta y ejecuta los comandos estándar de memorias Flash NOR:
 
 | Código | Comando | Descripción |
 |--------|---------|-------------|
-| `0x9F` | Read JEDEC ID (RDID) | Devuelve `C8 40 14` (GD25Q80) o `C2 20 18` (MX25L128 con `--mx25l128`) para que `flashrom` reconozca el modelo. |
-| `0x90` | Read Electronic Manufacturer/Device ID (REMS) | Devuelve `C8 13` (GD25Q80) o `C2 18` (MX25L128). |
-| `0xAB` | Release Power-down / Device ID (RES) | Devuelve Device ID `13` (GD25Q80) o `18` (MX25L128). |
+| `0x9F` | Read JEDEC ID (RDID) | Devuelve `C8 40 14` (GD25Q80), `C2 20 18` (MX25L128) o `EF 40 18` (W25Q128.V) para que `flashrom` reconozca el modelo. |
+| `0x90` | Read Electronic Manufacturer/Device ID (REMS) | Devuelve `C8 13` (GD25Q80), `C2 18` (MX25L128) o `EF 17` (W25Q128.V). |
+| `0xAB` | Release Power-down / Device ID (RES) | Devuelve Device ID `13` (GD25Q80), `18` (MX25L128) o `17` (W25Q128.V). |
 | `0x03` | Read Data | Lee datos secuenciales de la memoria virtual a partir de la dirección de 24 bits indicada. |
 | `0x0B` | Fast Read | Igual que Read Data pero con un byte dummy adicional antes de los datos de salida. |
 | `0x06` | Write Enable (WREN) | Habilita el flag interno `write_enable`, requerido antes de cualquier operación de borrado o escritura. |
@@ -133,7 +134,7 @@ Para no ensuciar las bibliotecas del sistema principal, toda la instalación loc
    ```
 
 2. **Compilar `flashrom` contra la biblioteca parchada**:
-   El script descarga la última versión de `flashrom`, la enlaza dinámicamente contra la `libusb` local y la instala en `local_root/sbin`:
+   El script descarga la revisión de `flashrom` usada en Android, comprueba su SHA-256, aplica el parche de progreso y Serprog y la enlaza con las bibliotecas locales. Se necesita `libssl-dev` para RPMC.
    ```bash
    bash build_flashrom_local.sh
    ```
@@ -198,7 +199,10 @@ El controlador de CH341A se comunica mediante transferencias USB. Nuestro `libus
 
 ---
 
-### B. Emulación de Serprog (Puente Serial PTY)
+### B. Emulación de Serprog por PTY y TCP
+
+En `emulador_flashrom/`, ejecuta `python3 test_serprog_progress.py` para [probar el caso del W25Q128.V](emulador_flashrom/README.md#prueba-de-progreso-de-serprog) en ambos transportes. Para trabajar manualmente con el PTY sigue estos pasos.
+
 Serprog es un protocolo serie para programadores AVR/Arduino. El emulador crea un pseudo-terminal PTY virtual que actúa como puerto serie físico.
 
 *   **¿Cómo funciona?**

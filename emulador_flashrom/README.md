@@ -1,6 +1,6 @@
-# Emulador de Flashrom (GD25Q80 / MX25L128) — Flash SPI Tool v2.0.0
+# Emulador de Flashrom (GD25Q80 / MX25L128 / W25Q128.V) — Flash SPI Tool v2.2.6
 
-Entorno de simulación de hardware y silicio para desarrollo, pruebas unitarias y validación local de **Flash SPI Tool v2.0.0** sin necesidad de conectar programadores físicos o chips reales.
+Entorno de simulación de hardware y silicio para desarrollo, pruebas unitarias y validación local de **Flash SPI Tool v2.2.6** sin necesidad de conectar programadores físicos o chips reales.
 
 El emulador implementa un modelo de silicio en C++ configurable: por defecto simula el chip **GigaDevice GD25Q80** (1 Megabyte / 1024 KB) y, con la opción `--mx25l128`, el **Macronix MX25L128** (16 MB, JEDEC `C2 20 18`) del issue #101. Además emula una **EEPROM I2C 24Cxx** (24C01 a 24C1024; por defecto 24C1024 de 128 KB) para validar `ch341eeprom` sobre el mismo programador CH341A virtual. Incluye la emulación de protocolo para los cinco tipos de programadores compatibles con la aplicación.
 
@@ -99,6 +99,22 @@ kill %1
 ```
 
 ---
+
+## Prueba del firmware Serprog
+
+Ejecuta `make test-firmware` en esta carpeta. Se compila el [sketch del UNO](../serprog_arduino_uno_ch340g.ino) con g++ y un puerto serie y bus SPI simulados. Se prueban 42 interrupciones de una orden, las respuestas y las transferencias completas. Consulta la [guía de actualización y compilación para AVR](../GUIA_TECNICA_PARCHE_PTY_USB.md#firmware-serprog-3-para-arduino-uno-con-ch340g).
+
+## Prueba de progreso de Serprog
+
+La opción `--w25q128` simula un Winbond W25Q128.V de 16 MiB con JEDEC `EF 40 18` y registros de estado sin protección. Usa el binario local incluido o vuelve a compilarlo con `bash build_flashrom_local.sh`. La compilación usa la misma revisión y el mismo [parche](../tools/ndk/flashrom-serprog-progress.patch) que Android.
+
+```bash
+python3 test_serprog_progress.py
+```
+
+La prueba crea una imagen sintética, usa el PTY directamente y luego conecta flashrom a un puente TCP en `127.0.0.1`. Comprueba que las dos etapas avanzan hasta el 100 %, que `-n` omite la verificación y que `-v` y la lectura de los 16 MiB concuerdan. Por último cambia el último byte del archivo de comparación y exige que `-v` detecte el error en `0x00ffffff`.
+
+Para una sola ruta usa `--transport pty` o `--transport tcp`. La opción `--flashrom /ruta/al/ejecutable` permite probar otro ejecutable o un lanzador de QEMU que reenvíe los argumentos. Los datos y los enlaces temporales se eliminan al terminar. El [informe técnico](../GUIA_TECNICA_PARCHE_PTY_USB.md#serprog-en-la-versión-226) explica el caso del 20 %.
 
 ## 🧪 Reproducción del issue #101 (MX25L128 de 16 MB)
 

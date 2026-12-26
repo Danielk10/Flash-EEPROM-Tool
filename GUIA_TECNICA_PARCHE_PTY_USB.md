@@ -1,12 +1,69 @@
 # Guía Técnica: Arquitectura del Parche PTY USB y Puente Serie Nativo
 
 > **Proyecto:** Flash SPI Tool  
-> **Versión vigente:** `v1.9.39` (Código de Versión `125`)
+> **Versión vigente** · `v2.2.6` (código `136`)
 > **Parche introducido en:** `v1.9.2` (Código de Versión `88`)  
 > **Área:** Capa de Transporte de Bajo Nivel (JNI C++ / Kernel Linux / Android USB Host)  
 > **Dispositivos Afectados:** Programadores basados en interfaz serie USB (**Serprog / Arduino**, **Bus Pirate**, **SPIDriver**, microcontroladores FTDI/CH340/CP2102/PL2303).
 
 ---
+
+## Serprog en la versión 2.2.6
+
+### Qué ocurrió con el indicador del 20 %
+
+Al escribir una imagen completa en una Winbond W25Q128.V de 16 MiB con un Arduino, el registro podía terminar así
+
+```text
+Current progress value 4096 exceeds total value 0 for stage [2]. Increasing total to 4096.
+[ERASE: 100%][WRITE: 20%]...Erase/write done from 0 to ffffff
+```
+
+La etapa `[2]` corresponde al borrado. El cálculo inicial examinaba repetidamente la primera página, que podía estar intacta. El total quedaba en cero y flashrom lo aumentaba con cada bloque borrado. Además, la estimación de escritura contaba las diferencias antes del borrado. Las páginas que ya quedaron en `0xFF` y deben permanecer así no necesitan programación.
+
+El [parche de flashrom](tools/ndk/flashrom-serprog-progress.patch) suma el tamaño de los bloques seleccionados y, tras borrarlos, recorre en memoria las páginas que aún necesitan programación con la misma función que usa la escritura. Se aplica a operaciones que abarcan el chip completo en una sola pasada con borrado explícito. Conserva el cálculo global de las operaciones por regiones. Los errores de comunicación y verificación siguen visibles.
+
+En la [prueba reproducible](emulador_flashrom/test_serprog_progress.py) cambian diez sectores de 4 KiB y un bloque de 32 KiB. Son 73 728 bytes o 288 páginas de 256 bytes. Solo 58 de esas páginas necesitan programación tras el borrado. El cálculo anterior daba 58/288, un 20 % redondeado hacia abajo. Con la corrección se cuentan 58/58 páginas y se llega al 100 %.
+
+### Cómo comprobar la grabación
+
+- `Reading old flash chip contents` indica que flashrom lee el chip en RAM para planificar la operación. Para conservar una copia anterior, usa **Leer** y exporta el archivo antes de escribir. La instantánea automática de entrada de la bóveda conserva el archivo elegido para grabar.
+- `Erase/write done from 0 to ffffff` identifica el rango procesado. Espera a que la operación termine sin errores. Con **Verificar escritura** activado, espera también a `VERIFIED.` antes de desconectar.
+- Si la escritura usó `-n` o hubo una desconexión, vuelve a conectar el programador, selecciona la misma imagen y pulsa **Verificar ROM**. Esta operación compara los datos mediante `-v` sin volver a escribir. Si falla, conserva el registro y los respaldos para investigar las diferencias.
+
+### TCP local, PTY y compatibilidad con Java
+
+[UsbController](app/src/main/java/com/diamon/curso/core/UsbController.java) usa por defecto `serprog:ip=127.0.0.1:PUERTO`. El socket local no admite la llamada de terminal `tcflush`. El intento podía provocar `Could not flush serial port incoming buffer: Inappropriate ioctl for device`. Ahora flashrom identifica el socket y vacía los datos pendientes con la lectura no bloqueante que ya usaba como alternativa. Los PTY conservan `tcflush`.
+
+[PtyBridge](app/src/main/java/com/diamon/curso/core/PtyBridge.java) muestra en cada sesión la ruta activa. TCP local y PTY usan el [motor C++](app/src/main/cpp/usb_bridge.cpp). Si falla el inicio de TCP, se intenta PTY nativo. Si tampoco inicia el motor nativo, se usan hilos Java sobre PTY. Al elegir PTY directamente se omite TCP. Para aplicar un cambio de transporte, vuelve a conectar el programador.
+
+### Firmware Serprog 3 para Arduino UNO con CH340G
+
+El firmware anterior activaba la selección del chip (CS) al recibir las longitudes de la operación SPI. Si el puerto serie se interrumpía durante un comando de programación de página, el Arduino ya podía haber transmitido parte de los datos. Al vencer el plazo de espera, subía CS y respondía con un rechazo (NAK). En la simulación de una orden de tres bytes interrumpida tras el primero, la memoria pasó de `FF FF FF` a `A5 FF FF`.
+
+La versión 3 del firmware recibe la solicitud completa en RAM antes de activar CS. Si faltan bytes, devuelve NAK sin iniciar esa transacción. Al escribir, sube CS antes de enviar la confirmación (ACK). La misma prueba conserva `FF FF FF`. El saludo `HELLO` anuncia la versión `0x03`. Se mantienen los límites anunciados de 32 bytes de datos por escritura y 64 por lectura. El búfer admite hasta 261 bytes de salida SPI, incluida la orden y su dirección.
+
+Esta protección cubre una orden incompleta mientras el Arduino sigue alimentado. Un corte de alimentación o la interrupción de una grabación de varias páginas puede dejar datos parciales en el chip. El indicador del 20 % tenía otra causa en flashrom. Actualizar la app corrige el indicador. Para recibir la protección del firmware, actualiza también el Arduino.
+
+| Archivo | Raíz del repositorio | Copia que exporta la app |
+| --- | --- | --- |
+| Código fuente | [serprog_arduino_uno_ch340g.ino](serprog_arduino_uno_ch340g.ino) | [serprog_arduino.ino](app/src/main/assets/serprog_arduino.ino) |
+| Imagen compilada | [serprog_arduino_uno_ch340g.hex](serprog_arduino_uno_ch340g.hex) | [serprog_arduino.hex](app/src/main/assets/serprog_arduino.hex) |
+
+1. Termina cualquier lectura o escritura en curso. Exporta los archivos Serprog desde Ajustes o descárgalos del repositorio.
+2. Con el chip externo desconectado, abre el archivo `.ino` en Arduino IDE, elige **Arduino Uno**, selecciona el puerto de la placa y pulsa **Subir**. También puedes cargar el `.hex` ya compilado en el UNO con una herramienta compatible con su bootloader. Basta una de las dos opciones. El HEX es para el microcontrolador del UNO y la ROM de la BIOS va en la memoria externa.
+3. Vuelve a conectar el programador a la app y comprueba la detección de Serprog. Usa **Verificar ROM** para comparar el chip con el archivo esperado.
+
+Para regenerar las dos copias del firmware usa Arduino CLI con el núcleo `arduino:avr` (probado con 1.8.8). Desde la raíz ejecuta
+
+```bash
+bash compile-serprog-firmware.sh
+cmp serprog_arduino_uno_ch340g.ino app/src/main/assets/serprog_arduino.ino
+cmp serprog_arduino_uno_ch340g.hex app/src/main/assets/serprog_arduino.hex
+make -C emulador_flashrom test-firmware
+```
+
+La [prueba de firmware](emulador_flashrom/test_serprog_firmware.cpp) ejecuta el sketch con UART y SPI simulados. Interrumpe una orden de escritura en cada uno de los 42 puntos posibles y comprueba que CS permanece inactivo. También comprueba el saludo, la sincronización, los límites, una orden completa y la respuesta de lectura de 64 bytes.
 
 ## 1. Introducción y Contexto
 
@@ -98,7 +155,7 @@ Se implementaron los comandos de consulta de capacidades:
 - **`S_CMD_Q_WRNMAXLEN` (`0x08`)**: Limita la ráfaga de escritura a 32 bytes.
 - **`S_CMD_Q_RDNMAXLEN` (`0x11`)**: Limita la ráfaga de lectura a 64 bytes.
 
-Al reportar estos límites, `flashrom` fragmenta automáticamente las lecturas en bloques seguros de 64 bytes, asegurando que el chip CH340G nunca sature su búfer FIFO.
+Al reportar estos límites, `flashrom` fragmenta automáticamente las lecturas en bloques seguros de 64 bytes, para reducir el riesgo de saturación del búfer FIFO del CH340G.
 
 ---
 

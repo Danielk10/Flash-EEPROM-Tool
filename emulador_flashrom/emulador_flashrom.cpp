@@ -16,10 +16,12 @@
 #include <cstdint>
 #include <cstdlib>
 
-// Op-codes del protocolo SPI para memorias Flash NOR (GD25Q80 / MX25L128)
+// Op-codes del protocolo SPI para memorias Flash NOR.
 #define CMD_WREN         0x06
 #define CMD_WRDI         0x04
 #define CMD_RDSR         0x05
+#define CMD_RDSR2        0x35
+#define CMD_RDSR3        0x15
 #define CMD_WRSR         0x01
 #define CMD_READ         0x03
 #define CMD_FAST_READ    0x0B
@@ -158,7 +160,8 @@ public:
                            cmd == CMD_SE || cmd == CMD_BE32 || cmd == CMD_BE64 ||
                            cmd == CMD_REMS || cmd == CMD_RES) {
                     state = SPI_ADDR1;
-                } else if (cmd == CMD_RDSR) {
+                } else if (cmd == CMD_RDSR ||
+                           (jedec_manufacturer == 0xEF && (cmd == CMD_RDSR2 || cmd == CMD_RDSR3))) {
                     state = SPI_DATA_OUT;
                 } else if (cmd == CMD_WRSR) {
                     state = SPI_DATA_IN;
@@ -240,8 +243,6 @@ public:
 
             case SPI_DATA_OUT:
                 if (cmd == CMD_RDID) {
-                    // JEDEC ID configurable: GD25Q80 = C8 40 14,
-                    // MX25L128 = C2 20 18 (16 MB).
                     if (byte_count == 0) miso = jedec_manufacturer;
                     else if (byte_count == 1) miso = jedec_memory_type;
                     else if (byte_count == 2) miso = jedec_capacity;
@@ -252,6 +253,9 @@ public:
                     addr = (addr + 1) % memory.size();
                 } else if (cmd == CMD_RDSR) {
                     miso = status_reg | (write_enable ? 0x02 : 0x00);
+                } else if (cmd == CMD_RDSR2 || cmd == CMD_RDSR3) {
+                    // Winbond de prueba sin protección de bloques ni modo quad.
+                    miso = 0;
                 } else if (cmd == CMD_REMS) {
                     if (byte_count % 2 == 0) miso = jedec_manufacturer;
                     else miso = rems_device_id;
@@ -534,7 +538,7 @@ void serprog_thread(SpiFlashChip* flash, const std::string& symlink) {
                         for (uint32_t i = 0; i < rlen; i++) {
                             rbuf[i] = flash->transfer(0x00);
                         }
-                        write(master_fd, rbuf.data(), rlen);
+                        write_all(master_fd, rbuf.data(), rlen);
                     }
 
                     flash->csDeassert();
@@ -1180,6 +1184,7 @@ int main(int argc, char* argv[]) {
     bool run_spidriver = false;
     bool run_all = false;
     bool run_mx25l128 = false;
+    bool run_w25q128 = false;
     std::string flash_file = "";
     std::string save_file = "";
     std::string fill_pattern = "";
@@ -1197,6 +1202,7 @@ int main(int argc, char* argv[]) {
         else if (arg == "--spidriver") run_spidriver = true;
         else if (arg == "--all") run_all = true;
         else if (arg == "--mx25l128") run_mx25l128 = true;
+        else if (arg == "--w25q128") run_w25q128 = true;
         else if (arg == "--flash" && i + 1 < argc) flash_file = argv[++i];
         else if (arg == "--save" && i + 1 < argc) save_file = argv[++i];
         else if (arg == "--fill" && i + 1 < argc) fill_pattern = argv[++i];
@@ -1220,6 +1226,7 @@ int main(int argc, char* argv[]) {
                       << "  --spidriver      Emula SPIDriver SPI via PTY\n"
                       << "  --all            Ejecuta todos los emuladores simultáneamente (por defecto)\n"
                       << "  --mx25l128       Emula Macronix MX25L128 de 16 MB (JEDEC C2 20 18)\n"
+                      << "  --w25q128        Emula Winbond W25Q128.V de 16 MiB (JEDEC EF 40 18)\n"
                       << "  --flash ARCHIVO  Carga contenido de flash desde ARCHIVO al inicio\n"
                       << "  --save ARCHIVO   Guarda contenido de flash en ARCHIVO al salir\n"
                       << "  --fill PATRON    Rellena flash: empty (0xFF), count (0..255), random\n"
@@ -1237,14 +1244,22 @@ int main(int argc, char* argv[]) {
         run_all = true;
     }
 
-    // Chip virtual: por defecto GD25Q80 (1 MB); --mx25l128 simula el
-    // Macronix MX25L128 de 16 MB con JEDEC C2 20 18 (issue #101).
+    if (run_mx25l128 && run_w25q128) {
+        std::cerr << "Selecciona solo un modelo de flash." << std::endl;
+        return 1;
+    }
+    // Chip virtual por defecto GD25Q80 (1 MiB).
     size_t flash_size = 1024 * 1024;
     uint8_t flash_manufacturer = 0xC8;
     uint8_t flash_memory_type = 0x40;
     uint8_t flash_capacity = 0x14;
     uint8_t flash_device_id = 0x13;
-    if (run_mx25l128) {
+    if (run_w25q128) {
+        flash_size = 16 * 1024 * 1024;
+        flash_manufacturer = 0xEF;
+        flash_capacity = 0x18;
+        flash_device_id = 0x17;
+    } else if (run_mx25l128) {
         flash_size = 16 * 1024 * 1024;
         flash_manufacturer = 0xC2;
         flash_memory_type = 0x20;
@@ -1255,7 +1270,10 @@ int main(int argc, char* argv[]) {
     SpiFlashChip flash(flash_size, flash_manufacturer, flash_memory_type,
                        flash_capacity, flash_device_id);
 
-    if (run_mx25l128) {
+    if (run_w25q128) {
+        std::cout << "[FLASH] Chip emulado: Winbond W25Q128.V (16384 kB, JEDEC EF 40 18)"
+                  << std::endl;
+    } else if (run_mx25l128) {
         std::cout << "[FLASH] Chip emulado: Macronix MX25L128 (16384 kB, JEDEC C2 20 18)"
                   << std::endl;
     } else {

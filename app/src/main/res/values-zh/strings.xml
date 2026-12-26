@@ -142,9 +142,10 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_pinout_lpc_desc_frame">LFRAME# = LPC 周期开始 (低电平有效)</string>
     <string name="str_pinout_lpc_desc_clk">LCLK    = 时钟信号 (通常为 33 MHz)</string>
     <string name="str_err_flashrom_running">正在运行 flashrom 操作。请中止或等待其完成。</string>
-    <string name="str_log_starting_pty">正在为 %1$s 启动 PTY↔USB 桥接...</string>
+    <string name="str_log_starting_pty">正在为 %1$s 启动 USB 桥接...</string>
     <string name="str_log_forwarding_active">转发线程已激活。</string>
-    <string name="str_log_pty_bridge_ready">PTY↔USB 桥接已激活 — 桥接就绪。</string>
+    <string name="str_log_bridge_purge_skipped">桥接已启动，跳过清空缓冲区。</string>
+    <string name="str_log_pty_bridge_ready">桥接已就绪 · %1$s</string>
     <string name="str_log_pty_jni_read_error">线程 A：JNI 读取错误。</string>
     <string name="str_log_usb_write_error">线程 A：USB 写入错误：%1$s</string>
     <string name="str_log_thread_a_finish">线程 A 结束 — PTY 读取：%1$d，USB 写入：%2$d</string>
@@ -158,7 +159,7 @@ flashrom -p dummy:emulate=VARIABLE_SIZE,size=16777216,image=bios_test.bin -r rea
     <string name="str_log_thread_b_finish">线程 B 结束 — USB 接收：%1$d，PTY 写入：%2$d</string>
     <string name="str_err_critical_flashrom_missing">严重故障：未找到 \'flashrom\' 二进制文件。(%1$s)</string>
     <string name="str_err_logical_usb_lost">逻辑错误：USB 文件描述符已失效。</string>
-    <string name="str_log_verify_disabled">校验已禁用：跳过校验步骤 (-n)</string>
+    <string name="str_log_verify_disabled">已关闭写入校验 (-n)。写入后可校验 ROM，比较芯片与文件的内容。</string>
     <string name="str_verificar_escritura">校验写入</string>
     <string name="str_export_dir_saved">工作文件夹已配置并保存。</string>
     <string name="str_export_dir_limited">文件夹已配置（无持久扩展授权）。</string>

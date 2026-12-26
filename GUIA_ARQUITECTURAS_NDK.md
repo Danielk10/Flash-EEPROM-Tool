@@ -39,6 +39,16 @@ Mientras Google Play restrinja `riscv64` a WearOS (`403: riscv64 architecture is
 python3 tools/ndk/check_elf.py --without-riscv /tmp/flashrom/outputs/bundle/release/app-release.aab
 ```
 
+## Recompilar solo flashrom
+
+La versión 2.2.6 incorpora el [parche de progreso y Serprog](tools/ndk/flashrom-serprog-progress.patch) en el ejecutable y la biblioteca de cada ABI. Con el SDK y el NDK ya instalados, este comando conserva el resto de los motores y sus bibliotecas en `jniLibs`.
+
+```bash
+bash build_extra_abis.sh --flashrom-only armeabi-v7a arm64-v8a x86 x86_64 riscv64
+```
+
+El script verifica las descargas, aplica el parche a la revisión `430e63871e330b4e1be9f381c15d9e8c1f50c1ca` y comprueba la arquitectura, alineación ELF y rutas de enlazado. Guarda los dos paquetes de GitHub antes de generar el AAB de Play porque Gradle reutiliza la ruta del AAB.
+
 ## Recompilar los motores y dependencias nativas
 
 Se necesitan Bash, Git, curl, tar, Perl, Python 3.9 o posterior, SWIG 4.2+, Meson, Ninja, Make, pkg-config, patch, binutils, patchelf, Flex, Bison y M4. La primera compilación descarga las fuentes y comprueba sus sumas SHA-256. MiniPro usa la revisión `3e2f491` de su repositorio Git.

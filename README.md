@@ -1,10 +1,10 @@
 <div align="center">
 
-# Flash SPI Tool v2.2.5
+# Flash SPI Tool v2.2.6
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.2.5%20(Build%20135)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.5)
+[![Release](https://img.shields.io/badge/Release-v2.2.6%20(Build%20136)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.6)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
@@ -38,18 +38,19 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.2.5`
-> - **Código de Versión (`versionCode`):** `135`
-> - **Novedades** · [La versión 2.2.5](./RELEASE_NOTES_v2.2.5.md) mejora el contraste de los botones de los diálogos de confirmación. Ahora «Aceptar», «Cancelar» y «Eliminar» se ven en turquesa sobre el fondo oscuro.
+> - **Versión de la App:** `v2.2.6`
+> - **Código de Versión (`versionCode`):** `136`
+> - **Novedades** · [La versión 2.2.6](./RELEASE_NOTES_v2.2.6.md) corrige el progreso de borrado y escritura de la flash completa y el aviso de puerto serie de Serprog por TCP. El registro identifica el transporte y el motor activos. [Qué significaba el 20 % y cómo comprobar la ROM](./GUIA_TECNICA_PARCHE_PTY_USB.md#serprog-en-la-versión-226).
+> - **Arduino UNO con CH340G** · El [firmware Serprog 3](./serprog_arduino_uno_ch340g.ino) recibe la orden completa antes de activar el chip. Descarga el [HEX](./serprog_arduino_uno_ch340g.hex) o exporta los archivos desde Ajustes. Para aplicar esta protección debes [actualizar el Arduino](./GUIA_TECNICA_PARCHE_PTY_USB.md#firmware-serprog-3-para-arduino-uno-con-ch340g) por separado.
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitecturas** · Google Play incluye `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`. El [APK y el AAB de GitHub](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.5) añaden `riscv64` experimental desde la API 36 ([guía del NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 27 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
+> - **Arquitecturas** · Google Play incluye `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`. El [APK y el AAB de GitHub](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.6) añaden `riscv64` experimental desde la API 36 ([guía del NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 27 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
 
 ## Plan de trabajo y arquitecturas
 
-El [plan de trabajo de v2.2.5](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
+El [plan de trabajo de v2.2.6](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -108,9 +109,9 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.2.5
+### Qué programadores y motores incluye v2.2.6
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.5 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.6 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
 | **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
@@ -407,12 +408,15 @@ El repositorio incluye un **emulador local de silicio y hardware multiprotocolo*
 3. **Ejecutar las pruebas**. Para la prueba del CH341A, [prepara primero `ch341eeprom` para Linux](./emulador_flashrom/README.md#preparar-ch341eeprom-para-linux).
    ```bash
    ./test_all_devices.sh
+   python3 test_serprog_progress.py
    ./test_multifile_regions.sh
    ./test_issue_101.sh
    ./test_ch341eeprom.sh
    python3 test_eeprom24_cli.py
    ```
    `test_eeprom24_cli.py` comprueba los 11 perfiles en la CLI común de CH347T y FT232H con un archivo de memoria temporal.
+
+   `test_serprog_progress.py` reproduce la escritura parcial de páginas en una Winbond W25Q128.V de 16 MiB por TCP y PTY. Comprueba el progreso, la lectura completa y la detección de un byte diferente.
 
    `test_all_devices.sh` comprueba automáticamente los cinco modos. `test_multifile_regions.sh` valida las operaciones con archivo de layout y múltiples regiones (`-r`, `-w`, `-v` y `-x`) sobre un chip virtual de 1 MB. `test_ch341eeprom.sh` valida `ch341eeprom` sobre la EEPROM I2C 24Cxx virtual (escritura, verificación correcta/fallida, lectura y borrado en los 11 modelos). `flashrom_local.sh` ya carga la `libusb` parcheada y `libftdi1` desde `local_root/lib`; **no requiere `LD_LIBRARY_PATH` externo**.
 
@@ -455,7 +459,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
 | [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
-| [**Notas de lanzamiento v2.2.5**](./RELEASE_NOTES_v2.2.5.md) | Mejor contraste de las acciones de los diálogos en el tema oscuro. | Resumen bilingüe de cambios de la versión vigente. |
+| [**Notas de lanzamiento v2.2.6**](./RELEASE_NOTES_v2.2.6.md) | Progreso de flashrom y conexión Serprog por TCP y PTY. | Resumen bilingüe de cambios de la versión vigente. |
 
 ---
 

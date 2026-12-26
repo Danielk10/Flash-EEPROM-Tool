@@ -10,9 +10,16 @@ export APP_PREFIX=/data/data/com.diamon.curso/files/usr
 tools="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 source "$root/tools/ndk/abi.sh"
 jobs=${JOBS:-4}
+flashrom_only=0
+if [[ ${1:-} == --flashrom-only ]]; then
+    flashrom_only=1
+    shift
+fi
 cache="$NATIVE_BUILD_DIR/sources"
 mkdir -p "$cache"
-for tool in "$tools/clang" git meson ninja pkg-config patchelf flex bison m4 make patch perl; do
+required_tools=("$tools/clang" meson ninja pkg-config patchelf make patch perl)
+if (( ! flashrom_only )); then required_tools+=(git flex bison m4); fi
+for tool in "${required_tools[@]}"; do
     command -v "$tool" >/dev/null || { echo "Falta $tool" >&2; exit 1; }
 done
 
@@ -32,16 +39,18 @@ fetch jay https://gitlab.zapb.de/libjaylink/libjaylink/-/archive/0.5.0/libjaylin
 fetch flash "$github/flashrom/flashrom/tar.gz/430e63871e330b4e1be9f381c15d9e8c1f50c1ca" 94307bb779e34558d1d8325ed3c05c8468723129035d98a30dcb0cc943db9707
 fetch openssl "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz" 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 fetch pci "$github/pciutils/pciutils/tar.gz/refs/tags/v3.15.0" 06f467642057599acf396bc17340452fac3308f1e08be19e0c32587e42d7017b
-fetch ch341 "$github/command-tab/ch341eeprom/tar.gz/d32916e1c5622c378d8985ef9a46426ca6119f13" 3047dac4f58804211669e2e05dd3102db9fb6f7fa7da03386fc92ac46047ca0f
-fetch ch347 "$github/minkione/ch347eeprom/tar.gz/69070ca5c905258ce9c7b270cb9c7ee6869ff626" 97714f59c7d41394a21d89a62a2eb592269f9814d85594041e408ee90f770edd
-fetch avr "$github/avrdudes/avrdude/tar.gz/refs/tags/v8.3" 6c6fe3606f2ef331e502fb9c1d418ba09eb9705e811efbe18259025a9787ee3d
-fetch esp "$github/espressif/esp-serial-flasher/tar.gz/refs/tags/v2.2.0" a09913c27a6b2e3ff96026d64b1e96ed78065ddc81a240a3ee43280ddaebd38d
-mini=${MINIPRO_SRC:-$HOME/minipro_native}
-rev=3e2f4911fa86f72a57ae0ace777342e75da5e7cc
-if ! git -C "$mini" cat-file -e "$rev^{commit}" 2>/dev/null; then
-    mini="$cache/minipro"
-    git init -q "$mini"
-    git -C "$mini" fetch --depth 1 https://gitlab.com/DavidGriffith/minipro.git "$rev"
+if (( ! flashrom_only )); then
+    fetch ch341 "$github/command-tab/ch341eeprom/tar.gz/d32916e1c5622c378d8985ef9a46426ca6119f13" 3047dac4f58804211669e2e05dd3102db9fb6f7fa7da03386fc92ac46047ca0f
+    fetch ch347 "$github/minkione/ch347eeprom/tar.gz/69070ca5c905258ce9c7b270cb9c7ee6869ff626" 97714f59c7d41394a21d89a62a2eb592269f9814d85594041e408ee90f770edd
+    fetch avr "$github/avrdudes/avrdude/tar.gz/refs/tags/v8.3" 6c6fe3606f2ef331e502fb9c1d418ba09eb9705e811efbe18259025a9787ee3d
+    fetch esp "$github/espressif/esp-serial-flasher/tar.gz/refs/tags/v2.2.0" a09913c27a6b2e3ff96026d64b1e96ed78065ddc81a240a3ee43280ddaebd38d
+    mini=${MINIPRO_SRC:-$HOME/minipro_native}
+    rev=3e2f4911fa86f72a57ae0ace777342e75da5e7cc
+    if ! git -C "$mini" cat-file -e "$rev^{commit}" 2>/dev/null; then
+        mini="$cache/minipro"
+        git init -q "$mini"
+        git -C "$mini" fetch --depth 1 https://gitlab.com/DavidGriffith/minipro.git "$rev"
+    fi
 fi
 
 pc_file() {
@@ -67,7 +76,9 @@ build_abi() (
         mkdir "$work/$dep"
         tar xf "$cache/$dep.tgz" --strip-components=1 -C "$work/$dep"
     done
-    git -C "$mini" archive "$rev" | tar xf - -C "$work/mini"
+    if (( ! flashrom_only )); then
+        git -C "$mini" archive "$rev" | tar xf - -C "$work/mini"
+    fi
     cc="$tools/$target-clang"
     cflags="-Oz -fPIC -fstack-protector-strong -D_FORTIFY_SOURCE=2 -ffile-prefix-map=$work=. -I$inc -I$inc/libusb-1.0 -I$inc/libftdi1"
     ldflags="-L$lib -Wl,-z,max-page-size=16384,-z,relro,-z,now -Wl,--build-id=sha1"
@@ -156,6 +167,7 @@ EOF
         meson install -C build
         cp "$lib/libjaylink.so" "$out/libjaylink.so"
         cd "$work/flash"
+        patch --batch --fuzz=0 -p1 < "$root/tools/ndk/flashrom-serprog-progress.patch"
         python3 "$root/tools/ndk/patch_flashrom.py"
         python3 "$root/patch_flashrom_legacy.py" "$PWD"
         meson setup build --cross-file "$work/android.ini" --prefix="$APP_PREFIX" --libdir=lib \
@@ -163,11 +175,18 @@ EOF
         meson compile -j "$jobs" -C build
         cp build/flashrom "$out/libflashrom_bin.so"
         cp build/libflashrom.so "$out/libflashrom_1.so"
+        if (( flashrom_only )); then exit 0; fi
         cd "$work/mini"
         make -j"$jobs" minipro PREFIX="$APP_PREFIX" DESTDIR= CC="$cc" GIT_HASH="$rev"
         cp minipro "$out/libminipro_bin.so"
     )
-    if [[ "$abi" == riscv64 ]]; then
+    if (( flashrom_only )); then
+        # Las dependencias se usan para enlazar. Conserva las ya empaquetadas y
+        # todos los demás motores aun cuando el destino sea el directorio JNI.
+        mkdir -p "$work/flashrom-only"
+        mv "$out/libflashrom_bin.so" "$out/libflashrom_1.so" "$work/flashrom-only/"
+        out="$work/flashrom-only"
+    elif [[ "$abi" == riscv64 ]]; then
         cmake_bin="${CMAKE_BIN:-${ANDROID_SDK_ROOT:-/tmp/android-sdk}/cmake/4.1.2/bin/cmake}"
         "$cmake_bin" -S app/src/main/cpp -B "$work/jni" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
@@ -179,22 +198,24 @@ EOF
         "$tools/llvm-strip" --strip-unneeded "$binary"
         patchelf --remove-rpath "$binary"
     done
-    for adapter in ch341 ch347 ft232h; do
-        ANDROID_ABI="$abi" DESTDIR="$destdir" CC="$cc" CXX="$tools/$target-clang++" ELF_MACHINE="$machine" \
-            EEPROM_SOURCE_ARCHIVE="$cache/$adapter.tgz" bash tools/eeprom24/build.sh "${adapter}eeprom"
-        cp "$destdir$APP_PREFIX/bin/${adapter}eeprom" "$out/lib${adapter}eeprom.so"
-    done
-    bash tools/memtool/build.sh
-    ESPFLASHER_SOURCE_ARCHIVE="$cache/esp.tgz" bash tools/espflasher/build.sh
-    AVRDUDE_SOURCE_ARCHIVE="$cache/avr.tgz" bash tools/avrdude/build.sh
+    if (( ! flashrom_only )); then
+        for adapter in ch341 ch347 ft232h; do
+            ANDROID_ABI="$abi" DESTDIR="$destdir" CC="$cc" CXX="$tools/$target-clang++" ELF_MACHINE="$machine" \
+                EEPROM_SOURCE_ARCHIVE="$cache/$adapter.tgz" bash tools/eeprom24/build.sh "${adapter}eeprom"
+            cp "$destdir$APP_PREFIX/bin/${adapter}eeprom" "$out/lib${adapter}eeprom.so"
+        done
+        bash tools/memtool/build.sh
+        ESPFLASHER_SOURCE_ARCHIVE="$cache/esp.tgz" bash tools/espflasher/build.sh
+        AVRDUDE_SOURCE_ARCHIVE="$cache/avr.tgz" bash tools/avrdude/build.sh
+    fi
     for binary in "$out"/*.so; do
         readelf -h "$binary" | grep -E "Machine:.*$machine$"
         readelf -lW "$binary" | awk '$1 == "LOAD" {n++; if ($NF != "0x4000") bad=1} END {exit !n || bad}'
         if readelf -d "$binary" | grep -E 'RPATH|RUNPATH'; then exit 1; fi
     done
-    if [[ "$abi" == riscv64 ]]; then python3 tools/ndk/check_elf.py "$out"; fi
+    if [[ "$abi" == riscv64 && $flashrom_only == 0 ]]; then python3 tools/ndk/check_elf.py "$out"; fi
     mkdir -p "$jni"
-    if [[ "$abi" != riscv64 ]]; then
+    if [[ "$abi" != riscv64 && $flashrom_only == 0 ]]; then
         rm -f "$jni"/*.so
     fi
     install -m 0755 "$out"/*.so "$jni/"
@@ -206,15 +227,17 @@ for arch in "$@"; do
     case "$arch" in
         armeabi-v7a|arm64-v8a|x86|x86_64) build_abi "$arch" ;;
         riscv64)
-            JNI_OUTPUT="$NATIVE_BUILD_DIR/experimental" build_abi "$arch"
+            staging="$NATIVE_BUILD_DIR/experimental"
+            if (( flashrom_only )); then staging="$NATIVE_BUILD_DIR/flashrom-only"; fi
+            JNI_OUTPUT="$staging" build_abi "$arch"
             # Gradle reconstruye las dos bibliotecas JNI del proyecto.
             abiDir="${JNI_OUTPUT:-$root/app/src/main/jniLibs}/riscv64"
             mkdir -p "$abiDir"
-            for binary in "$NATIVE_BUILD_DIR/experimental/riscv64/"*.so; do
+            for binary in "$staging/riscv64/"*.so; do
                 case "${binary##*/}" in libcurso.so|libdatastore_shared_counter.so) continue ;; esac
                 install -m 0755 "$binary" "$abiDir/"
             done
             ;;
-        *) echo 'Uso: bash build_extra_abis.sh [armeabi-v7a arm64-v8a x86 x86_64 riscv64]' >&2; exit 2 ;;
+        *) echo 'Uso: bash build_extra_abis.sh [--flashrom-only] [armeabi-v7a arm64-v8a x86 x86_64 riscv64]' >&2; exit 2 ;;
     esac
 done

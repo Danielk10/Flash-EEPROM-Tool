@@ -13,7 +13,7 @@
 // Handshake solicitado por la app (>= 1.9.10).
 // Respuesta: ACK 'S' 'P' 'R' 'G' version caps xor
 #define CMD_HELLO 0xF0
-#define FW_VERSION 0x02
+#define FW_VERSION 0x03
 #define FW_CAP_SPI 0x01
 #define FW_CAP_STARTUP_BEACON 0x02
 #define FW_CAP_NO_RUNTIME_BEACON 0x04
@@ -28,6 +28,12 @@
 
 byte debugCmdBuffer[DEBUG_BUF_SIZE];
 uint8_t debugCmdIndex = 0;
+
+// Q_WRNMAXLEN indica los datos de cada escritura, sin opcode ni dirección.
+// Admitir también operaciones directas de hasta una página y 4 bytes de dirección.
+const uint8_t MAX_WRITE_DATA = 32;
+const uint8_t MAX_READ_DATA = 64;
+byte spiRequest[1 + 4 + 256];
 
 void handle_spi_op();
 uint32_t read_fixed_size(int n);
@@ -143,14 +149,14 @@ void loop() {
     // el Arduino lo enviaría continuo, y si el host (Android) tarda unos ms en leer
     // el USB, el CH340 se desbordaría y tiraría los bytes, corrompiendo la comunicación.
     case 0x08: { // Query Maximum Write Length
-      uint8_t resp[4] = {S_ACK, 32, 0x00, 0x00}; // Límite de 32 bytes
+      uint8_t resp[4] = {S_ACK, MAX_WRITE_DATA, 0x00, 0x00}; // Límite de 32 bytes
       Serial.write(resp, 4);
       Serial.flush();
       break;
     }
 
     case 0x11: { // Query Maximum Read Length
-      uint8_t resp[4] = {S_ACK, 64, 0x00, 0x00}; // Límite de 64 bytes
+      uint8_t resp[4] = {S_ACK, MAX_READ_DATA, 0x00, 0x00}; // Límite de 64 bytes
       Serial.write(resp, 4);
       Serial.flush();
       break;
@@ -168,7 +174,7 @@ void loop() {
       break;
 
     case 0x12: { // Set bus type
-      byte bt = (byte)read_fixed_size(1);
+      uint32_t bt = read_fixed_size(1);
       if (bt == 0x08) {
         Serial.write(S_ACK); // SPI soportado
       } else {
@@ -200,80 +206,59 @@ void loop() {
   digitalWrite(LED_BUILTIN, LOW);
 }
 
-void handle_spi_op() {
-  uint32_t slen = read_fixed_size(3);
-  uint32_t rlen = read_fixed_size(3);
+void reject_spi_op() {
+  // Una trama incompleta no debe activar CS ni dejar datos para otra orden.
+  flush_serial_input();
+  Serial.write(S_NAK);
+  Serial.flush();
+}
 
-  if (slen == 0xFFFFFFFF || rlen == 0xFFFFFFFF) {
-    // Sin beacon en runtime: cualquier byte extra se mezclaría con la
-    // respuesta serprog que flashrom está leyendo.
-    Serial.write(S_NAK);
-    Serial.flush();
-    flush_serial_input();
+void handle_spi_op() {
+  const uint32_t slen = read_fixed_size(3);
+  if (slen == 0xFFFFFFFF) {
+    reject_spi_op();
+    return;
+  }
+  const uint32_t rlen = read_fixed_size(3);
+  if (slen > sizeof(spiRequest) || rlen == 0xFFFFFFFF) {
+    reject_spi_op();
     return;
   }
 
+  // Con CS bajo, un corte a mitad de Page Program podría grabar solo el
+  // prefijo recibido al subir CS. Recibir primero toda la trama en RAM.
+  for (uint16_t i = 0; i < slen; ++i) {
+    uint32_t value = read_fixed_size(1);
+    if (value == 0xFFFFFFFF) {
+      reject_spi_op();
+      return;
+    }
+    spiRequest[i] = (byte)value;
+  }
+
   digitalWrite(SPI_CS_PIN, LOW);
-
-  while (slen--) {
-    unsigned long start = millis();
-    while (Serial.available() == 0) {
-      if (millis() - start > 1000) {
-        digitalWrite(SPI_CS_PIN, HIGH);
-        // Sin beacon en runtime: solo NAK para que flashrom aborte la
-        // operación de forma limpia.
-        Serial.write(S_NAK);
-        Serial.flush();
-        flush_serial_input();
-        return;
-      }
-    }
-    SPI.transfer((uint8_t)Serial.read());
+  for (uint16_t i = 0; i < slen; ++i) {
+    SPI.transfer(spiRequest[i]);
   }
 
-  // El protocolo serprog exige:
-  //   -> ACK (1 byte)
-  //   -> rlen bytes de datos SPI leídos
-  // Deben enviarse como flujo continuo. El ACK DEBE ir en el MISMO
-  // bloque USB que los primeros bytes de datos para que flashrom no
-  // lea un paquete USB vacío/parcial y pierda la sincronización.
-
-  if (rlen == 0) {
-    // Sin datos de lectura: sólo ACK
-    Serial.write(S_ACK);
-    Serial.flush();
-  } else {
-    // Leer del SPI y enviar ACK + datos en bloques de 32 bytes.
-    // Usar bloques de 32 (no 64) para dejar margen en el buffer
-    // hardware del ATmega328P (doble buffer de 1 byte) y evitar
-    // que los retardos de vaciado del TX compitan con recepción.
-    byte buffer[32];
-    bool ackSent = false;
-    while (rlen > 0) {
-      uint32_t chunk;
-      if (!ackSent) {
-        // Primer bloque: ACK va como primer byte del buffer
-        chunk = (rlen > 31) ? 31 : rlen;
-        buffer[0] = S_ACK;
-        for (uint32_t i = 0; i < chunk; i++) {
-          buffer[i + 1] = SPI.transfer(0x00);
-        }
-        Serial.write(buffer, chunk + 1);
-        Serial.flush();
-        ackSent = true;
-      } else {
-        chunk = (rlen > 32) ? 32 : rlen;
-        for (uint32_t i = 0; i < chunk; i++) {
-          buffer[i] = SPI.transfer(0x00);
-        }
-        Serial.write(buffer, chunk);
-        Serial.flush();
-      }
-      rlen -= chunk;
+  // El ACK precede a los datos. Reutilizar el búfer para la respuesta
+  // y cerrar la transacción antes de confirmar una escritura al host.
+  uint32_t remaining = rlen;
+  uint8_t used = 1;
+  spiRequest[0] = S_ACK;
+  while (remaining > 0) {
+    spiRequest[used++] = SPI.transfer(0x00);
+    --remaining;
+    // Conservar bloques de 32 bytes para el enlace CH340.
+    if (used == 32 && remaining > 0) {
+      Serial.write(spiRequest, used);
+      Serial.flush();
+      used = 0;
     }
   }
-
   digitalWrite(SPI_CS_PIN, HIGH);
+  Serial.write(spiRequest, used);
+  Serial.flush();
 }
 
 uint32_t read_fixed_size(int n) {
