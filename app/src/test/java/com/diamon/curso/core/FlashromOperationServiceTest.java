@@ -90,6 +90,38 @@ public class FlashromOperationServiceTest {
     }
 
     @Test
+    public void rapidRestartSurvivesDestructionOfPreviousInstance() {
+        FlashromOperationService.LifecycleState state = new FlashromOperationService.LifecycleState();
+        state.requestStart("Probe");
+        assertFalse(state.onStartCommandCompleted(true, false));
+        assertEquals(FlashromOperationService.LifecycleState.StopAction.STOP_SERVICE, state.requestStop());
+
+        assertEquals(FlashromOperationService.LifecycleState.StartAction.LAUNCH_FOREGROUND_SERVICE,
+                state.requestStart("Read"));
+        state.onDestroyed();
+        assertEquals(1, state.getPendingStartCount());
+        assertFalse(state.requestUpdate("Read 10%"));
+        assertEquals("Read 10%", state.consumeStartText("Fallback"));
+        assertEquals(FlashromOperationService.LifecycleState.StopAction.WAIT_FOR_START_COMMAND,
+                state.requestStop());
+        assertTrue(state.onStartCommandCompleted(true, false));
+    }
+
+    @Test
+    public void progressAfterFailedLaunchCannotCreatePhantomStart() {
+        FlashromOperationService.LifecycleState state = new FlashromOperationService.LifecycleState();
+        state.requestStart("Read");
+        state.onLaunchFailed();
+        assertFalse(state.requestUpdate("Read 10%"));
+        assertFalse(state.shouldKeepRunning());
+        assertEquals(0, state.getPendingStartCount());
+        assertEquals(FlashromOperationService.LifecycleState.StartAction.LAUNCH_FOREGROUND_SERVICE,
+                state.requestStart("Retry"));
+        assertFalse(state.onStartCommandCompleted(true, false));
+        assertTrue(state.requestUpdate("Read 20%"));
+    }
+
+    @Test
     public void foregroundFailureTriggersImmediateStop() {
         FlashromOperationService.LifecycleState state = new FlashromOperationService.LifecycleState();
 
@@ -98,6 +130,7 @@ public class FlashromOperationServiceTest {
                 state.requestStart("Read"));
         assertTrue(state.onStartCommandCompleted(false, false));
         assertFalse(state.isInForeground());
+        assertFalse(state.shouldKeepRunning());
         assertEquals(0, state.getPendingStartCount());
     }
 }

@@ -8,7 +8,9 @@ La app compila de forma uniforme los ocho motores nativos con **Android NDK r30*
 | `arm64-v8a` | `aarch64-linux-android24` | 24 | Google Play (AAB 4 ABI) y GitHub (APK/AAB 5 ABI) |
 | `x86` | `i686-linux-android24` | 24 | Google Play (AAB 4 ABI) y GitHub (APK/AAB 5 ABI) |
 | `x86_64` | `x86_64-linux-android24` | 24 | Google Play (AAB 4 ABI) y GitHub (APK/AAB 5 ABI) |
-| `riscv64` | `riscv64-linux-android36` | 36 | GitHub (APK/AAB 5 ABI); Google Play limita actualmente `riscv64` a apps WearOS |
+| `riscv64` | `riscv64-linux-android37` | 37 | GitHub (APK/AAB 5 ABI); Google Play limita actualmente `riscv64` a apps WearOS |
+
+En la versión 2.2.7, el NDK r30 estable compila el puente JNI y el contador de DataStore para RISC-V a partir de la API 37. Los motores precompilados de esta arquitectura conservan su destino original de API 36.
 
 ## 1. Compilar los paquetes de la aplicación
 
@@ -17,7 +19,7 @@ En Linux x86_64 con JDK 21, los binarios de las cinco ABI ya están en el reposi
 ```bash
 bash setup-sdk.sh
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/tmp/android-sdk}"
-export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/30.0.14904198"
+export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/30.0.16248370"
 ```
 
 ### A) Distribución completa de 5 ABI para GitHub (ARM32, ARM64, x86, x86_64 y RISC-V 64)

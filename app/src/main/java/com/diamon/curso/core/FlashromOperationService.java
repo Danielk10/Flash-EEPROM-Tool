@@ -69,6 +69,8 @@ public final class FlashromOperationService extends Service {
             if (pendingStartCount > 0) {
                 pendingStartCount--;
             }
+            shouldRun = false;
+            latestText = null;
         }
 
         synchronized StopAction requestStop() {
@@ -78,6 +80,9 @@ public final class FlashromOperationService extends Service {
                 return StopAction.WAIT_FOR_START_COMMAND;
             }
             if (inForeground) {
+                // stopService() es asíncrono. Un nuevo start debe solicitar
+                // otro arranque aunque aún no haya llegado onDestroy().
+                inForeground = false;
                 return StopAction.STOP_SERVICE;
             }
             return StopAction.NONE;
@@ -100,12 +105,26 @@ public final class FlashromOperationService extends Service {
             }
             boolean stopNow = !shouldRun || forceStop || !foregroundOk;
             inForeground = foregroundOk && !stopNow;
+            if (stopNow) {
+                shouldRun = false;
+                latestText = null;
+            }
             return stopNow;
         }
 
         synchronized void onDestroyed() {
             inForeground = false;
-            pendingStartCount = 0;
+            // El arranque pendiente pertenece a la siguiente instancia.
+            if (pendingStartCount == 0) {
+                shouldRun = false;
+                latestText = null;
+            }
+        }
+
+        synchronized boolean requestUpdate(String text) {
+            if (!shouldRun) return false;
+            latestText = text;
+            return inForeground;
         }
 
         synchronized boolean isInForeground() {
@@ -122,8 +141,9 @@ public final class FlashromOperationService extends Service {
     }
 
     private static final LifecycleState STATE = new LifecycleState();
+    private String initialForegroundText;
 
-    public static void start(Context context, String text) {
+    public static synchronized void start(Context context, String text) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         if (appContext == null) {
@@ -150,7 +170,7 @@ public final class FlashromOperationService extends Service {
         }
     }
 
-    public static void update(Context context, String text) {
+    public static synchronized void update(Context context, String text) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         if (appContext == null) {
@@ -158,17 +178,12 @@ public final class FlashromOperationService extends Service {
         }
         String safeText = (text == null || text.trim().isEmpty())
                 ? appContext.getString(R.string.flashrom_notification_running) : text;
-        if (!STATE.shouldKeepRunning()) {
-            return;
-        }
-        if (STATE.isInForeground()) {
+        if (STATE.requestUpdate(safeText)) {
             notifyStatic(appContext, safeText);
-            return;
         }
-        STATE.requestStart(safeText);
     }
 
-    public static void stop(Context context) {
+    public static synchronized void stop(Context context) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         if (appContext == null) {
@@ -181,13 +196,13 @@ public final class FlashromOperationService extends Service {
             return;
         }
         try {
+            if (action == LifecycleState.StopAction.STOP_SERVICE) {
+                appContext.stopService(new Intent(appContext, FlashromOperationService.class));
+            }
             NotificationManager manager =
                     (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager != null) {
                 manager.cancel(NOTIFICATION_ID);
-            }
-            if (action == LifecycleState.StopAction.STOP_SERVICE) {
-                appContext.stopService(new Intent(appContext, FlashromOperationService.class));
             }
         } catch (Exception e) {
             Log.w(TAG, "Error deteniendo el servicio en primer plano", e);
@@ -210,6 +225,12 @@ public final class FlashromOperationService extends Service {
     public void onCreate() {
         super.onCreate();
         createChannel();
+        // Promover en el primer callback disponible, incluso si la operación
+        // ya terminó. onStartCommand decidirá si corresponde detenerla.
+        String text = STATE.consumeStartText(getString(R.string.flashrom_notification_running));
+        if (goForeground(text)) {
+            initialForegroundText = text;
+        }
     }
 
     @Override
@@ -220,10 +241,10 @@ public final class FlashromOperationService extends Service {
             fallbackText = getString(R.string.flashrom_notification_running);
         }
         String text = STATE.consumeStartText(fallbackText);
-        // Llamar siempre a startForeground() antes de decidir detener el servicio
-        // evita ForegroundServiceDidNotStartInTimeException cuando stop() llegó
-        // mientras el intent de startForegroundService() aún estaba en cola.
-        boolean foregroundOk = goForeground(text);
+        // Reintentar si falló onCreate y promover cada arranque posterior.
+        boolean foregroundOk = initialForegroundText != null || goForeground(text);
+        boolean textChanged = initialForegroundText != null && !initialForegroundText.equals(text);
+        initialForegroundText = null;
         boolean stopNow = STATE.onStartCommandCompleted(foregroundOk, ACTION_STOP.equals(action));
         if (stopNow) {
             try {
@@ -238,12 +259,8 @@ public final class FlashromOperationService extends Service {
             stopSelf(startId);
             return START_NOT_STICKY;
         }
-        if (ACTION_UPDATE.equals(action)) {
-            NotificationManager manager =
-                    (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (manager != null) {
-                manager.notify(NOTIFICATION_ID, buildNotification(this, text));
-            }
+        if (textChanged || ACTION_UPDATE.equals(action)) {
+            notifyStatic(this, text);
         }
         return START_NOT_STICKY;
     }

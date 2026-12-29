@@ -27,8 +27,8 @@ android {
         applicationId "com.diamon.curso"
         minSdk 24
         targetSdk 37
-        versionCode 136
-        versionName "2.2.6"
+        versionCode 137
+        versionName "2.2.7"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -70,7 +70,7 @@ android {
         targetCompatibility JavaVersion.VERSION_11
     }
     buildToolsVersion '37.0.0'
-    ndkVersion '30.0.14904198 rc1'
+    ndkVersion '30.0.16248370'
 
     
     buildFeatures {

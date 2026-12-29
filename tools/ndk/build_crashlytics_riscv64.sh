@@ -2,7 +2,7 @@
 # Compila las 4 bibliotecas nativas de firebase-crashlytics-ndk (21.1.1) para riscv64 con NDK r30.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-ndk="${ANDROID_NDK_HOME:-${ANDROID_SDK_ROOT:-/tmp/android-sdk}/ndk/30.0.14904198}"
+ndk="${ANDROID_NDK_HOME:-${ANDROID_SDK_ROOT:-/tmp/android-sdk}/ndk/30.0.16248370}"
 work="${NATIVE_BUILD_DIR:-/tmp/flash-ndk-$UID}/crashlytics-ndk-riscv64"
 jobs="${JOBS:-4}"
 
@@ -50,7 +50,7 @@ PY
     APP_BUILD_SCRIPT="$(pwd)/firebase-crashlytics-ndk/src/main/jni/Android.mk" \
     NDK_APPLICATION_MK="$(pwd)/firebase-crashlytics-ndk/src/main/jni/Application.mk" \
     APP_ABI=riscv64 \
-    APP_PLATFORM=android-36 \
+    APP_PLATFORM=android-37 \
     -j"$jobs"
 
 dest="$root/app/src/main/jniLibs/riscv64"

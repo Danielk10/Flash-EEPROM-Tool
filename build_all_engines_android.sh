@@ -5,7 +5,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-: "${ANDROID_NDK_HOME:?Define ANDROID_NDK_HOME con la ruta del NDK (p. ej. /tmp/android-sdk/ndk/30.0.14904198)}"
+: "${ANDROID_NDK_HOME:?Define ANDROID_NDK_HOME con la ruta del NDK (p. ej. /tmp/android-sdk/ndk/30.0.16248370)}"
 
 echo "=== 1/5 Regenerando perfiles sincronizados Java/C ==="
 python3 tools/catalog/generate_profiles.py

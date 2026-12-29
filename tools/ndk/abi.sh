@@ -7,7 +7,7 @@ select_android_abi() {
         arm64-v8a) bits=64; triple=aarch64-linux-android; cpu=aarch64; machine=AArch64 ;;
         x86) bits=32; triple=i686-linux-android; cpu=x86; machine='Intel 80386' ;;
         x86_64) bits=64; triple=x86_64-linux-android; cpu=x86_64; machine='Advanced Micro Devices X86-64' ;;
-        riscv64) bits=64; triple=riscv64-linux-android; cpu=riscv64; machine=RISC-V; api=36 ;;
+        riscv64) bits=64; triple=riscv64-linux-android; cpu=riscv64; machine=RISC-V; api=37 ;;
         *) echo "ABI desconocida: $abi" >&2; return 1 ;;
     esac
     target="$triple$api"

@@ -2,8 +2,8 @@
 
 Este documento describe cómo instalar el SDK de Android y compilar el proyecto **Flash-SPI-Tool**.
 
-> **Versión vigente:** `v2.2.6` (`versionCode 136`). La nota de lanzamiento activa es
-> [`RELEASE_NOTES_v2.2.6.md`](./RELEASE_NOTES_v2.2.6.md); no deben quedar notas de
+> **Versión vigente:** `v2.2.7` (`versionCode 137`). La nota de lanzamiento activa es
+> [`RELEASE_NOTES_v2.2.7.md`](./RELEASE_NOTES_v2.2.7.md); no deben quedar notas de
 > versiones anteriores en el repositorio.
 
 ## 1. Instalación del SDK
@@ -19,7 +19,7 @@ bash setup-sdk.sh
   - `platforms;android-37.0` y `platforms;android-24` (`compileSdk 37`, `targetSdk 37`, `minSdk 24`).
   - `build-tools;37.0.0`.
   - `cmake;4.1.2`.
-  - `ndk;30.0.14904198` (NDK r30 beta 1).
+  - `ndk;30.0.16248370` (NDK r30 estable).
   - Gradle `9.9.1` con Android Gradle Plugin (AGP) `9.5.1` y JDK 21. El código fuente de la aplicación usa Java 11.
 
 > **Nota:** si ya dispones de un SDK/NDK compatible en otra ruta, no es necesario ejecutar `setup-sdk.sh`; basta con apuntar `sdk.dir` en `local.properties` a esa instalación.
@@ -60,7 +60,7 @@ Siempre que se prepare un lanzamiento o se suba una actualización a **Google Pl
 
 ### Ciclo de vida de las notas de versión
 
-- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.2.6.md`.
+- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.2.7.md`.
 - **Eliminar las notas obsoletas.** Al preparar un nuevo lanzamiento, borra las notas de versiones anteriores (`RELEASE_NOTES_v*.md`) en lugar de acumularlas.
 - **No crear históricos de notas.** El historial completo ya queda en Git, en las releases de GitHub y en Google Play; no hace falta mantener copias antiguas en el árbol de trabajo.
 - **Verificar enlaces antes de borrar.** Comprueba que `README.md` y la documentación no enlacen a la nota que vas a eliminar; actualiza esos enlaces a la nota vigente.
