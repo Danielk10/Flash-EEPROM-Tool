@@ -1,4 +1,4 @@
-# Plan de trabajo de la interfaz y los motores (v2.2.6)
+# Plan de trabajo de la interfaz y los motores
 
 Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del código: `47dc2f3`.
 
@@ -10,6 +10,15 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 | Arquitecturas | Instalar el SDK. Recompilar limpiamente ARM32 y ARM64 junto a x86, x86_64 y RISC-V 64 con NDK r30, 100 % alineación 16 KiB y paridad exacta (incluidos DataStore y Crashlytics NDK para `riscv64`). Documentar en [la guía del NDK](GUIA_ARQUITECTURAS_NDK.md). | Terminado |
 | Validación y entrega | Pruebas unitarias (debug y release), Android Lint, ELF/16 KiB/paridad estricta, QEMU en las cuatro ABI emuladas, publicación de 4 ABI en Google Play (28 idiomas) y lanzamiento de 5 ABI en GitHub. | Terminado |
 | Python 3.14, `pyftdi1`/`libftdipp1` y editor terminal | Compilar CPython 3.14.11 (`libffi 3.5.2` + OpenSSL 3.5.10 estáticos), SWIG `pyftdi1` y `libftdipp1` en las cinco ABI (16 KiB); integrar `python3` con `ANDROID_USB_FD`, editor compacto de scripts estilo C-PIC, importación desde el teléfono y mini `nano` en la terminal. | Terminado |
+
+## Servicio de flashrom en la versión 2.2.7
+
+- [x] Solicitar la notificación de `FlashromOperationService` al crear el servicio (`onCreate()`), incluso si la operación termina enseguida.
+- [x] Conservar una nueva solicitud de operación cuando Android todavía está cerrando la instancia anterior del servicio.
+- [x] Ignorar avisos de progreso tardíos y evitar que un fallo de lanzamiento deje una solicitud fantasma.
+- [x] Cubrir el ciclo de vida con `FlashromOperationServiceTest` (arranque rápido, solicitudes duplicadas, reinicio durante el cierre y fallo de lanzamiento).
+- [x] Validar `testDebugUnitTest` y `testReleaseUnitTest`: **239 pruebas en cada variante**, sin fallos.
+- Antes de publicar la release se verifica el empaquetado de las 5 ABI de GitHub y las 4 ABI de Google Play (ELF de 16 KiB, ZIP/AAB, firma y versión `2.2.7` / `137`).
 
 ## Serprog y progreso de flashrom en la versión 2.2.6
 

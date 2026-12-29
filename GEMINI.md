@@ -81,3 +81,10 @@ python3 test_serprog_progress.py
 - La suite debe terminar con cinco `✅ [ÉXITO]`: Serprog, Bus Pirate, SPIDriver, CH341A y FTDI FT232H.
 - No mezclar la `libusb` de flashrom con la de minipro (`~/native_test_root`): cada herramienta usa su propio parche.
 
+## 6. Cambios de la versión 2.2.7
+
+- `FlashromOperationService` promueve el servicio a primer plano en `onCreate()` aunque la operación termine de inmediato y conserva la nueva solicitud si Android todavía está cerrando la instancia anterior.
+- `LifecycleState` distingue arranque lanzado, notificación en primer plano y arranque pendiente; `stop()` cancela la notificación después de detener el servicio y `update()` ignora avisos tardíos cuando ya no corresponde ejecutarlo.
+- Pruebas: `testDebugUnitTest` y `testReleaseUnitTest` con **239 pruebas cada una** (sin fallos), incluidas las de `FlashromOperationServiceTest`; los motores ARM/x86 se verifican con `emulador_flashrom/test_android_engines.sh` sobre los binarios extraídos del APK/AAB firmado.
+- La guía técnica del servicio en primer plano está en [README.md](README.md#3-servicio-en-primer-plano-y-notificación-persistente) y el resumen del lanzamiento en [RELEASE_NOTES_v2.2.7.md](./RELEASE_NOTES_v2.2.7.md).
+

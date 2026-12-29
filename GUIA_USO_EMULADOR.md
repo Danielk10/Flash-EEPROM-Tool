@@ -1,6 +1,6 @@
-# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v2.2.6
+# Guía de Uso del Emulador Flashrom (CH341A, Serprog, Bus Pirate, SPIDriver y FTDI FT232H) — Flash SPI Tool v2.2.7
 
-Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v2.2.6** (versionCode 136).
+Esta guía explica en detalle cómo compilar, configurar y usar el **Emulador de Memorias Flash SPI** desarrollado en C++ junto con la versión parchada de **`libusb`** y **`flashrom`** nativo para la validación y pruebas de **Flash SPI Tool v2.2.7** (versionCode 137).
 
 El emulador permite simular dispositivos programadores reales contra una memoria SPI de prueba (**GigaDevice GD25Q80** de 1 MB por defecto, **Macronix MX25L128** con `--mx25l128` o **Winbond W25Q128.V** con `--w25q128`, ambos de 16 MiB) en un entorno local, ideal para desarrollo, validación y depuración rápida sin hardware real. La misma instalación incluye `libftdi1` para validar el programador **FTDI FT232H** y una **EEPROM I2C 24Cxx** virtual (24C01 a 24C1024, por defecto 24C1024) para validar **`ch341eeprom`**.
 

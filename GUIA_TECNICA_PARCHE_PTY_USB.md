@@ -1,7 +1,7 @@
 # Guía Técnica: Arquitectura del Parche PTY USB y Puente Serie Nativo
 
 > **Proyecto:** Flash SPI Tool  
-> **Versión vigente** · `v2.2.6` (código `136`)
+> **Versión vigente** · `v2.2.7` (código `137`)
 > **Parche introducido en:** `v1.9.2` (Código de Versión `88`)  
 > **Área:** Capa de Transporte de Bajo Nivel (JNI C++ / Kernel Linux / Android USB Host)  
 > **Dispositivos Afectados:** Programadores basados en interfaz serie USB (**Serprog / Arduino**, **Bus Pirate**, **SPIDriver**, microcontroladores FTDI/CH340/CP2102/PL2303).
@@ -64,6 +64,10 @@ make -C emulador_flashrom test-firmware
 ```
 
 La [prueba de firmware](emulador_flashrom/test_serprog_firmware.cpp) ejecuta el sketch con UART y SPI simulados. Interrumpe una orden de escritura en cada uno de los 42 puntos posibles y comprueba que CS permanece inactivo. También comprueba el saludo, la sincronización, los límites, una orden completa y la respuesta de lectura de 64 bytes.
+
+## Servicio de flashrom en la versión 2.2.7
+
+Al encadenar operaciones podía perderse la nueva solicitud si Android todavía estaba cerrando el servicio anterior, y el arranque tardío de la notificación podía hacer que el sistema cerrara la app. Desde la versión 2.2.7, `FlashromOperationService` se promueve en `onCreate()` aunque la operación termine enseguida y `LifecycleState` conserva la siguiente solicitud durante el cierre de la instancia anterior. Los avisos de progreso tardíos se ignoran cuando el servicio ya no debe ejecutarse y un fallo de lanzamiento limpia la solicitud pendiente. La prueba unitaria `FlashromOperationServiceTest` cubre arranque rápido, solicitudes duplicadas, reinicio durante el cierre y fallo de lanzamiento.
 
 ## 1. Introducción y Contexto
 

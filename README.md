@@ -9,7 +9,7 @@
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
 [![ABI](https://img.shields.io/badge/ABI-ARM32%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64%20%7C%20RISC--V%2064-0091EA?logo=android&logoColor=white)](https://developer.android.com/ndk/guides/abis)
-[![NDK](https://img.shields.io/badge/NDK-r30--beta1-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
+[![NDK](https://img.shields.io/badge/NDK-r30--estable-4CAF50?logo=android&logoColor=white)](https://developer.android.com/ndk)
 [![AGP](https://img.shields.io/badge/AGP-9.5.1-blue?logo=android)](https://developer.android.com/studio/releases/gradle-plugin)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.1-02303A?logo=gradle&logoColor=white)](https://gradle.org/)
 [![CMake](https://img.shields.io/badge/CMake-4.1.2-orange?logo=cmake&logoColor=white)](https://cmake.org/)
@@ -50,7 +50,7 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 ## Plan de trabajo y arquitecturas
 
-El [plan de trabajo de v2.2.6](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
+El [plan de trabajo de la interfaz y los motores](./PLAN_MULTIMOTOR.md) y la [guía de compilación multiarquitectura](./GUIA_ARQUITECTURAS_NDK.md) documentan la interfaz unificada, la matriz de soporte (**Validado** vs **Experimental**) y el flujo reproducible con NDK r30 para las 5 ABI (GitHub) y 4 ABI (Google Play). La rama estable anterior se conserva intacta en [`v1.9.39-stable`](https://github.com/Danielk10/Flash-EEPROM-Tool/tree/v1.9.39-stable).
 
 ## 🔌 Programadores Compatibles y Conexión de Hardware
 
@@ -255,7 +255,7 @@ Todas las funciones indispensables para el trabajo con chips flash y recuperaci�
 - 🎛️ **Terminal Interactiva Integrada**: Consola real en la parte inferior con comandos tipo shell dentro del espacio de trabajo (`ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `cp`, `mv`, `rm`, `echo`, `clear`, `history`, `help`), herramientas nativas del shell de Android (`grep`, `wc`, `sha256sum`, tuberías y redirecciones), historial de comandos, copiar/pegar, atajos de línea y ejecución directa de cualquier comando de flashrom (`flashrom -p ...`) o de `ch341eeprom`, `ch347eeprom` y `ft232heeprom` más atajos guiados (`read`, `write`, `verify`, `probe`, `erase`, `chip`, `programmer`). Los comandos interactivos/TUI que bloquearían la consola (`vi`, `top`, `less`, shells interactivos o `logcat` continuo) se rechazan con un aviso, la entrada estándar se redirige a `/dev/null` y el botón **Abortar** también detiene comandos del shell.
 - 📂 **Espacio de Trabajo Multi-Archivo**: Importación de una o varias ROMs a la vez, selector visual de ROM activa (`bios.bin` o cualquier otro archivo o subcarpeta), lectura del chip a un archivo con nombre personalizado y gestión de archivos del workspace desde el menú **Archivos del espacio de trabajo**. Los archivos y carpetas internos del sistema quedan ocultos en la terminal y en los selectores.
 - 🗂️ **Operaciones Multiarchivo y por Regiones**: Soporte nativo del archivo de layout (`-l layout.txt`) combinado con múltiples `-i región:archivo` para leer (`-r`), escribir (`-w`), verificar (`-v`) o extraer (`-x`) regiones independientes en una sola pasada, con validación automática en el emulador local.
-- 🛰️ **Servicio en Primer Plano**: Las operaciones de lectura, escritura, verificación, borrado y extracción se ejecutan bajo un servicio en primer plano (`FlashromOperationService`) con notificación persistente, evitando que Android interrumpa el proceso nativo de flashrom.
+- 🛰️ **Servicio en Primer Plano**: Las operaciones de lectura, escritura, verificación, borrado y extracción se ejecutan bajo un servicio en primer plano (`FlashromOperationService`) con notificación persistente. La notificación se solicita al crear el servicio y una operación nueva iniciada mientras Android cierra la anterior no se pierde, evitando que Android interrumpa el proceso nativo de flashrom.
 - 🧪 **Modo Dummy de Pruebas**: Simulación de chips virtuales (ej. `W25Q128FV`, `MX25L6436`, `SST25VF040`) para pruebas de software sin necesidad de conectar hardware real. Las pruebas rápidas del menú funcionan con cualquier programador seleccionado y guardan sus binarios generados en el espacio de trabajo normal; el programador `dummy` seleccionado requiere una ROM real cargada y opera sobre una copia independiente.
 - 📤 **Exportación de Firmware Serprog**: Extracción del firmware `serprog` incluido en los assets para grabarlo en Arduino, ESP32, RP2040 u otros microcontroladores compatibles.
 
@@ -332,6 +332,8 @@ Para garantizar que las librerías dinámicas y binarios nativos resuelvan sus d
 
 ### 3. Servicio en Primer Plano y Notificación Persistente
 Las operaciones que invocan el motor nativo de flashrom se notifican a `FlashromOperationService`, un servicio en primer plano de tipo `dataSync` que mantiene viva la ejecución mientras el usuario cambia de aplicación o apaga la pantalla. El servicio publica una notificación persistente con el estado de la operación (lectura, escritura, verificación, borrado o extracción) y se detiene automáticamente al finalizar, abortar o destruir la actividad principal. Requiere los permisos `FOREGROUND_SERVICE` y `FOREGROUND_SERVICE_DATA_SYNC`, además del permiso de notificaciones ya existente en Android 13+.
+
+Desde la versión 2.2.7 el servicio se promueve en primer plano en `onCreate()`, incluso si la operación termina enseguida, y su máquina de estados (`LifecycleState`) conserva la nueva solicitud cuando Android aún está cerrando la instancia anterior. Los avisos de progreso tardíos ya no reactivan un servicio detenido ni bloquean el siguiente intento; las pruebas `FlashromOperationServiceTest` cubren el arranque rápido, las solicitudes duplicadas, el reinicio durante el cierre y el fallo de lanzamiento.
 
 ---
 
