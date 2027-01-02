@@ -7,12 +7,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.diamon.curso.R;
+import com.diamon.curso.utils.SafeIntentLauncher;
 import com.diamon.curso.utils.WindowInsetsHelper;
 
 import java.io.InputStream;
@@ -99,7 +101,13 @@ public class Sha256Activity extends AppCompatActivity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-            picker.launch(intent);
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("*/*");
+            fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            if (!SafeIntentLauncher.launch(picker::launch, intent, fallback)) {
+                Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
+            }
         });
 
         btnClear.setOnClickListener(v -> {

@@ -971,6 +971,8 @@
 
                     <EditText
                         android:id="@+id/etCommand"
+                        android:saveEnabled="false"
+                        android:freezesText="false"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -1123,6 +1125,8 @@
 
                             <TextView
                                 android:id="@+id/tvEditorLineNumbers"
+                                android:saveEnabled="false"
+                                android:freezesText="false"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
                                 android:background="@color/editor_gutter_bg"
@@ -1152,6 +1156,8 @@
 
                                 <EditText
                                     android:id="@+id/etScriptEditor"
+                                    android:saveEnabled="false"
+                                    android:freezesText="false"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:background="@null"

@@ -23,6 +23,8 @@
 
             <TextView
                 android:id="@+id/tvSha256Verdict"
+                android:saveEnabled="false"
+                android:freezesText="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textSize="14sp"
@@ -71,6 +73,8 @@
 
             <TextView
                 android:id="@+id/tvSha256List"
+                android:saveEnabled="false"
+                android:freezesText="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"

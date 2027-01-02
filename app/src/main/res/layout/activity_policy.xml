@@ -8,6 +8,7 @@
 
     <WebView
         android:id="@+id/webView"
+        android:saveEnabled="false"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:background="@color/surface_dark"

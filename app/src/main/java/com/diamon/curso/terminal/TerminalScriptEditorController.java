@@ -111,6 +111,10 @@ public class TerminalScriptEditorController {
         if (btnNanoExit != null) btnNanoExit.setOnClickListener(v -> requestClose());
 
         if (etEditor != null) {
+            // #115: un script puede ocupar cientos de KiB; nunca debe ir en el
+            // Bundle de estado de instancia (límite de transacción Binder).
+            etEditor.setSaveEnabled(false);
+            etEditor.setFreezesText(false);
             etEditor.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -152,6 +156,11 @@ public class TerminalScriptEditorController {
                 }
                 return false;
             });
+        }
+
+        if (tvLineNumbers != null) {
+            tvLineNumbers.setSaveEnabled(false);
+            tvLineNumbers.setFreezesText(false);
         }
 
         if (scrollEditor != null) {

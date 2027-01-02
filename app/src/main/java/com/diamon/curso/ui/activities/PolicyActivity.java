@@ -25,6 +25,7 @@ public class PolicyActivity extends AppCompatActivity {
         }
 
         webView = findViewById(R.id.webView);
+        webView.setSaveEnabled(false);
         webView.setBackgroundColor(getColor(R.color.surface_dark));
         setupWebView();
     }

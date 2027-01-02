@@ -11,6 +11,8 @@
 
     <TextView
         android:id="@+id/tvDiffSummary"
+        android:saveEnabled="false"
+        android:freezesText="false"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_panel_row"
@@ -55,6 +57,8 @@
 
     <TextView
         android:id="@+id/tvDiffStats"
+        android:saveEnabled="false"
+        android:freezesText="false"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textColor="@color/text_secondary"

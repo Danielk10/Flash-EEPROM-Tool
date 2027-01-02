@@ -10,7 +10,7 @@ La app compila de forma uniforme los ocho motores nativos con **Android NDK r30*
 | `x86_64` | `x86_64-linux-android24` | 24 | Google Play (AAB 4 ABI) y GitHub (APK/AAB 5 ABI) |
 | `riscv64` | `riscv64-linux-android37` | 37 | GitHub (APK/AAB 5 ABI); Google Play limita actualmente `riscv64` a apps WearOS |
 
-En la versión 2.2.7, el NDK r30 estable compila el puente JNI y el contador de DataStore para RISC-V a partir de la API 37. Los motores precompilados de esta arquitectura conservan su destino original de API 36.
+Desde la versión 2.2.7, el NDK r30 estable compila el puente JNI y el contador de DataStore para RISC-V a partir de la API 37. Los motores precompilados de esta arquitectura conservan su destino original de API 36.
 
 ## 1. Compilar los paquetes de la aplicación
 

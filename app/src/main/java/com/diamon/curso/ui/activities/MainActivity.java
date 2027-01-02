@@ -46,6 +46,7 @@ import com.diamon.curso.ui.workbench.ModePicker;
 import com.diamon.curso.ui.workbench.OperationStatus;
 import com.diamon.curso.ui.workbench.RegionPicker;
 import com.diamon.curso.utils.AssetHelper;
+import com.diamon.curso.utils.SafeIntentLauncher;
 import com.diamon.curso.utils.WorkspaceFiles;
 import com.diamon.curso.ui.workbench.WorkspaceBrowser;
 
@@ -522,6 +523,11 @@ public class MainActivity extends AppCompatActivity {
         terminalToolbar = findViewById(R.id.terminalToolbar);
         layoutCommandInput = findViewById(R.id.layoutCommandInput);
         etCommand = findViewById(R.id.etCommand);
+        if (etCommand != null) {
+            // #115: el estado de instancia no debe empaquetar textos grandes.
+            etCommand.setSaveEnabled(false);
+            etCommand.setFreezesText(false);
+        }
         tvPrompt = findViewById(R.id.tvPrompt);
         btnSend = findViewById(R.id.btnSend);
         btnToggleControls = findViewById(R.id.btnToggleControls);
@@ -1098,19 +1104,13 @@ public class MainActivity extends AppCompatActivity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("application/octet-stream");
             intent.putExtra(Intent.EXTRA_TITLE, exportName);
-            try {
-                fileSaveLauncher.launch(intent);
-            } catch (android.content.ActivityNotFoundException e) {
-                // Fallback para ROMs sin gestor de archivos SAF (AOSP puro, Huawei sin GMS, etc.)
-                Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
-                fallback.addCategory(Intent.CATEGORY_OPENABLE);
-                fallback.setType("application/octet-stream");
-                fallback.putExtra(Intent.EXTRA_TITLE, exportName);
-                try {
-                    fileSaveLauncher.launch(fallback);
-                } catch (android.content.ActivityNotFoundException e2) {
-                    Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
-                }
+            // Fallback para ROMs sin gestor de archivos SAF (AOSP puro, Huawei sin GMS, etc.)
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("application/octet-stream");
+            fallback.putExtra(Intent.EXTRA_TITLE, exportName);
+            if (!SafeIntentLauncher.launch(fileSaveLauncher::launch, intent, fallback)) {
+                Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
             }
         });
 
@@ -1127,19 +1127,13 @@ public class MainActivity extends AppCompatActivity {
                 intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(savedDir));
             }
 
-            try {
-                fileOpenLauncher.launch(intent);
-            } catch (android.content.ActivityNotFoundException e) {
-                // Fallback para ROMs sin gestor de archivos SAF (AOSP puro, Huawei sin GMS, etc.)
-                Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
-                fallback.addCategory(Intent.CATEGORY_OPENABLE);
-                fallback.setType("*/*");
-                fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                try {
-                    fileOpenLauncher.launch(fallback);
-                } catch (android.content.ActivityNotFoundException e2) {
-                    Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
-                }
+            // Fallback para ROMs sin gestor de archivos SAF (AOSP puro, Huawei sin GMS, etc.)
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            fallback.setType("*/*");
+            fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            if (!SafeIntentLauncher.launch(fileOpenLauncher::launch, intent, fallback)) {
+                Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
             }
         });
 
@@ -2710,17 +2704,11 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                 "text/*", "application/x-python-code", "application/json", "application/octet-stream"
         });
-        try {
-            scriptOpenLauncher.launch(intent);
-        } catch (android.content.ActivityNotFoundException e) {
-            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
-            fallback.addCategory(Intent.CATEGORY_OPENABLE);
-            fallback.setType("*/*");
-            try {
-                scriptOpenLauncher.launch(fallback);
-            } catch (android.content.ActivityNotFoundException e2) {
-                Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
-            }
+        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+        fallback.setType("*/*");
+        if (!SafeIntentLauncher.launch(scriptOpenLauncher::launch, intent, fallback)) {
+            Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -3103,10 +3091,8 @@ public class MainActivity extends AppCompatActivity {
             return true;
         } else if (id == R.id.action_set_working_dir) {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            try {
-                directoryPickerLauncher.launch(intent);
-            } catch (android.content.ActivityNotFoundException e) {
-                // Fallback: informar al usuario que no hay gestor de archivos SAF disponible
+            if (!SafeIntentLauncher.launch(directoryPickerLauncher::launch, intent, null)) {
+                // No hay gestor de archivos SAF disponible en este dispositivo
                 Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
             }
             return true;
@@ -4528,7 +4514,8 @@ public class MainActivity extends AppCompatActivity {
         share.setType("text/plain");
         share.putExtra(Intent.EXTRA_SUBJECT, "Flash SPI Tool diagnostic log");
         share.putExtra(Intent.EXTRA_TEXT, sanitized);
-        startActivity(Intent.createChooser(share, getString(R.string.v2_menu_share_sanitized_log)));
+        SafeIntentLauncher.startActivity(this,
+                Intent.createChooser(share, getString(R.string.v2_menu_share_sanitized_log)));
     }
 
     @SuppressWarnings("deprecation")

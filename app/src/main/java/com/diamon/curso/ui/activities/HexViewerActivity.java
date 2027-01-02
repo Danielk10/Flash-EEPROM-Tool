@@ -50,6 +50,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.diamon.curso.utils.FileManager;
 import com.diamon.curso.utils.HexEndianUtils;
+import com.diamon.curso.utils.SafeIntentLauncher;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -1136,7 +1137,13 @@ public class HexViewerActivity extends AppCompatActivity {
             exportName += ".bin";
         }
         intent.putExtra(Intent.EXTRA_TITLE, exportName);
-        exportFileLauncher.launch(intent);
+        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+        fallback.setType("application/octet-stream");
+        fallback.putExtra(Intent.EXTRA_TITLE, exportName);
+        if (!SafeIntentLauncher.launch(exportFileLauncher::launch, intent, fallback)) {
+            Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void exportDumpToUri(Uri uri) {

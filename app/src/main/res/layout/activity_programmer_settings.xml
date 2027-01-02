@@ -51,6 +51,8 @@
 
             <EditText
                 android:id="@+id/etProgrammerParam"
+                android:saveEnabled="false"
+                android:freezesText="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textNoSuggestions"

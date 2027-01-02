@@ -67,6 +67,8 @@ public class ProgrammerSettingsActivity extends AppCompatActivity {
         setTitle(R.string.str_configuracin_de);
 
         etProgrammerParam = findViewById(R.id.etProgrammerParam);
+        etProgrammerParam.setSaveEnabled(false);
+        etProgrammerParam.setFreezesText(false);
         btnSaveProgrammer = findViewById(R.id.btnSaveProgrammer);
         spinnerProgrammer = findViewById(R.id.spinnerProgrammer);
         spinnerSpiSpeed = findViewById(R.id.spinnerSpiSpeed);

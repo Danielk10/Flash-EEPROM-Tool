@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.view.LayoutInflater;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -21,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.diamon.curso.binary.IntegrityManager;
 import com.diamon.curso.diff.DiffHeatmapView;
 import com.diamon.curso.diff.MappedDiffDataSource;
+import com.diamon.curso.utils.SafeIntentLauncher;
 import com.diamon.curso.utils.WindowInsetsHelper;
 
 import java.io.ByteArrayOutputStream;
@@ -137,19 +139,20 @@ public class HexDiffActivity extends AppCompatActivity {
             }
         }
 
-        btnLoadFile1.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("*/*");
-            file1Launcher.launch(intent);
-        });
+        btnLoadFile1.setOnClickListener(v -> launchFilePicker(file1Launcher));
+        btnLoadFile2.setOnClickListener(v -> launchFilePicker(file2Launcher));
+    }
 
-        btnLoadFile2.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("*/*");
-            file2Launcher.launch(intent);
-        });
+    private void launchFilePicker(ActivityResultLauncher<Intent> launcher) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+        fallback.addCategory(Intent.CATEGORY_OPENABLE);
+        fallback.setType("*/*");
+        if (!SafeIntentLauncher.launch(launcher::launch, intent, fallback)) {
+            Toast.makeText(this, getString(R.string.str_no_file_manager), Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

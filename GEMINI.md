@@ -2,8 +2,8 @@
 
 Este documento describe cómo instalar el SDK de Android y compilar el proyecto **Flash-SPI-Tool**.
 
-> **Versión vigente:** `v2.2.7` (`versionCode 137`). La nota de lanzamiento activa es
-> [`RELEASE_NOTES_v2.2.7.md`](./RELEASE_NOTES_v2.2.7.md); no deben quedar notas de
+> **Versión vigente:** `v2.2.8` (`versionCode 138`). La nota de lanzamiento activa es
+> [`RELEASE_NOTES_v2.2.8.md`](./RELEASE_NOTES_v2.2.8.md); no deben quedar notas de
 > versiones anteriores en el repositorio.
 
 ## 1. Instalación del SDK
@@ -60,7 +60,7 @@ Siempre que se prepare un lanzamiento o se suba una actualización a **Google Pl
 
 ### Ciclo de vida de las notas de versión
 
-- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.2.7.md`.
+- **Solo se conserva la nota de la última versión.** El repositorio debe contener un único archivo `RELEASE_NOTES_vX.Y.Z.md`, correspondiente a la versión que se está publicando. Para la versión actual es `RELEASE_NOTES_v2.2.8.md`.
 - **Eliminar las notas obsoletas.** Al preparar un nuevo lanzamiento, borra las notas de versiones anteriores (`RELEASE_NOTES_v*.md`) en lugar de acumularlas.
 - **No crear históricos de notas.** El historial completo ya queda en Git, en las releases de GitHub y en Google Play; no hace falta mantener copias antiguas en el árbol de trabajo.
 - **Verificar enlaces antes de borrar.** Comprueba que `README.md` y la documentación no enlacen a la nota que vas a eliminar; actualiza esos enlaces a la nota vigente.
@@ -81,10 +81,10 @@ python3 test_serprog_progress.py
 - La suite debe terminar con cinco `✅ [ÉXITO]`: Serprog, Bus Pirate, SPIDriver, CH341A y FTDI FT232H.
 - No mezclar la `libusb` de flashrom con la de minipro (`~/native_test_root`): cada herramienta usa su propio parche.
 
-## 6. Cambios de la versión 2.2.7
+## 6. Cambios de la versión 2.2.8
 
-- `FlashromOperationService` promueve el servicio a primer plano en `onCreate()` aunque la operación termine de inmediato y conserva la nueva solicitud si Android todavía está cerrando la instancia anterior.
-- `LifecycleState` distingue arranque lanzado, notificación en primer plano y arranque pendiente; `stop()` cancela la notificación después de detener el servicio y `update()` ignora avisos tardíos cuando ya no corresponde ejecutarlo.
-- Pruebas: `testDebugUnitTest` y `testReleaseUnitTest` con **239 pruebas cada una** (sin fallos), incluidas las de `FlashromOperationServiceTest`; los motores ARM/x86 se verifican con `emulador_flashrom/test_android_engines.sh` sobre los binarios extraídos del APK/AAB firmado.
-- La guía técnica del servicio en primer plano está en [README.md](README.md#3-servicio-en-primer-plano-y-notificación-persistente) y el resumen del lanzamiento en [RELEASE_NOTES_v2.2.7.md](./RELEASE_NOTES_v2.2.7.md).
+- El editor de scripts, la línea de comandos, la numeración de líneas y las salidas de texto grandes (`tvLog`, resúmenes hexadecimal, SHA-256 y diferencias, WebView) dejan de guardarse en el estado de instancia (`saveEnabled=false`), evitando el `TransactionTooLargeException` del issue #115 al guardar scripts extensos.
+- `SafeIntentLauncher` centraliza el lanzamiento de intents implícitos con respaldo `ACTION_GET_CONTENT` y aviso localizado; se aplica a exportación, importación, scripts, directorios, visor hexadecimal, SHA-256, comparador y compartición del registro (issue #114).
+- Pruebas: `testDebugUnitTest` y `testReleaseUnitTest` con **243 pruebas cada una** (sin fallos ni omisiones), incluidas las de `SafeIntentLauncherTest`, y `lintDebug`/`lintVitalRelease` en verde; los motores ARM/x86 se verifican con `emulador_flashrom/test_android_engines.sh` sobre los binarios extraídos del APK/AAB firmado.
+- El resumen del lanzamiento está en [RELEASE_NOTES_v2.2.8.md](./RELEASE_NOTES_v2.2.8.md).
 

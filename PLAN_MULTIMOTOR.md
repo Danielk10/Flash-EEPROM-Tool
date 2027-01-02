@@ -11,6 +11,15 @@ Base de comparación de la interfaz: `v1.9.39-stable`. Punto de partida del cód
 | Validación y entrega | Pruebas unitarias (debug y release), Android Lint, ELF/16 KiB/paridad estricta, QEMU en las cuatro ABI emuladas, publicación de 4 ABI en Google Play (28 idiomas) y lanzamiento de 5 ABI en GitHub. | Terminado |
 | Python 3.14, `pyftdi1`/`libftdipp1` y editor terminal | Compilar CPython 3.14.11 (`libffi 3.5.2` + OpenSSL 3.5.10 estáticos), SWIG `pyftdi1` y `libftdipp1` en las cinco ABI (16 KiB); integrar `python3` con `ANDROID_USB_FD`, editor compacto de scripts estilo C-PIC, importación desde el teléfono y mini `nano` en la terminal. | Terminado |
 
+## Estabilidad de estado y selectores en la versión 2.2.8
+
+- [x] Desactivar el guardado de estado de instancia (`saveEnabled=false`) en `etScriptEditor`, `etCommand`, `etProgrammerParam`, numeración de líneas y salidas grandes de texto, evitando el `TransactionTooLargeException` con scripts extensos (issue #115).
+- [x] Centralizar los lanzamientos de intents implícitos en `SafeIntentLauncher`, con respaldo `ACTION_GET_CONTENT` y aviso localizado, en MainActivity, HexViewerActivity, Sha256Activity y HexDiffActivity (issue #114).
+- [x] Añadir `SafeIntentLauncherTest` y validar `testDebugUnitTest` y `testReleaseUnitTest`: **243 pruebas en cada variante**, sin fallos ni omisiones; `lintDebug` y `lintVitalRelease` en verde.
+- [x] Validar el emulador local: `test_all_devices.sh` (cinco dispositivos), `make test-firmware` y `test_serprog_progress.py`.
+- [x] Verificar con `tools/ndk/check_elf.py` las 5 ABI del APK/AAB de GitHub y las 4 ABI del AAB de Google Play (10 motores, JNI y 27 bibliotecas de 16 KiB por ABI).
+- [x] Publicar en Google Play producción la versión `2.2.8` / `138` (AAB de 4 ABI, 28 idiomas de notas) y distribuir en GitHub el APK y el AAB firmados de 5 ABI.
+
 ## Servicio de flashrom en la versión 2.2.7
 
 - [x] Solicitar la notificación de `FlashromOperationService` al crear el servicio (`onCreate()`), incluso si la operación termina enseguida.

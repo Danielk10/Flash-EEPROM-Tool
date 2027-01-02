@@ -1,10 +1,10 @@
 <div align="center">
 
-# Flash SPI Tool v2.2.7
+# Flash SPI Tool v2.2.8
 
 ### Herramienta profesional multimotor para memorias Flash SPI, EEPROM (I²C/SPI/Microwire), DataFlash, SPI NAND, AVR, Espressif y MiniPro vía USB OTG en Android
 
-[![Release](https://img.shields.io/badge/Release-v2.2.7%20(Build%20137)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.7)
+[![Release](https://img.shields.io/badge/Release-v2.2.8%20(Build%20138)-007ACC?logo=github&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.8)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%20a%20API%2037)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![minSdk](https://img.shields.io/badge/minSdk-24%20(Nougat)-brightgreen?logo=android)](https://developer.android.com/)
 [![Architecture](https://img.shields.io/badge/Architecture-Pro%20Suite%20%7C%20Zero--OOM-FF6F00?logo=materialdesignicons&logoColor=white)](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v1.9.39)
@@ -38,12 +38,12 @@ Elige la función y la familia antes de seleccionar el chip. Para una Flash SPI 
 
 > **Información de la Versión Actual:**
 > - **Descarga oficial:** [Google Play Store](https://play.google.com/store/apps/details?id=com.diamon.curso)
-> - **Versión de la App:** `v2.2.7`
-> - **Código de Versión (`versionCode`):** `137`
-> - **Novedades** · [La versión 2.2.7](./RELEASE_NOTES_v2.2.7.md) muestra antes la notificación de flashrom y evita perder el inicio de una operación cuando Android aún está cerrando la anterior.
+> - **Versión de la App:** `v2.2.8`
+> - **Código de Versión (`versionCode`):** `138`
+> - **Novedades** · [La versión 2.2.8](./RELEASE_NOTES_v2.2.8.md) corrige el guardado de estado con scripts extensos y evita fallos al abrir o exportar archivos en dispositivos sin gestor SAF.
 > - **Arduino UNO con CH340G** · El [firmware Serprog 3](./serprog_arduino_uno_ch340g.ino) recibe la orden completa antes de activar el chip. Descarga el [HEX](./serprog_arduino_uno_ch340g.hex) o exporta los archivos desde Ajustes. Para aplicar esta protección debes [actualizar el Arduino](./GUIA_TECNICA_PARCHE_PTY_USB.md#firmware-serprog-3-para-arduino-uno-con-ch340g) por separado.
 > - La app admite instalación desde Android 7.0 (API 24) y apunta a Android 17 (API 37). Consulta los [requisitos de cada herramienta](#-requisitos-del-sistema).
-> - **Arquitecturas** · Google Play incluye `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`. El [APK y el AAB de GitHub](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.7) añaden `riscv64` experimental desde la API 37 ([guía del NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 27 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
+> - **Arquitecturas** · Google Play incluye `armeabi-v7a`, `arm64-v8a`, `x86` y `x86_64`. El [APK y el AAB de GitHub](https://github.com/Danielk10/Flash-EEPROM-Tool/releases/tag/v2.2.8) añaden `riscv64` experimental desde la API 37 ([guía del NDK](GUIA_ARQUITECTURAS_NDK.md)). Las 27 bibliotecas nativas por ABI usan alineación ELF estricta de páginas de 16 KiB, paridad exacta entre ABI y cero `RPATH`/`RUNPATH`.
 > - **Seguridad:** Operación 100% en espacio de usuario mediante Android USB Host API; no requiere root.
 
 ---
@@ -109,9 +109,9 @@ ch341eeprom -s 24c256 -V imagen.bin
 
 Busca `Verified [32768] bytes` en la salida de `-V`. Si ves `failed at offset`, la posición indicada es la primera diferencia. El código de salida puede ser cero incluso ante un fallo. La opción `-e` borra toda la EEPROM, la rellena con `0xFF` y se usa sin archivo.
 
-### Qué programadores y motores incluye v2.2.7
+### Qué programadores y motores incluye v2.2.8
 
-| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.7 |
+| Programador / Motor | Comando en terminal (o selector UI) | Estado en v2.2.8 |
 |---|---|---|
 | **CH341A** (`1a86:5512`) — I²C 24C | `ch341eeprom -s 24c256 -r copia341.bin` | **Validado** ([ch341eeprom](https://github.com/command-tab/ch341eeprom), ARM32/ARM64). |
 | **CH347T / CH347F** (`1a86:55db`, `1a86:55de`) — I²C 24C + `24LC1025` | `ch347eeprom -s 24lc1025 --addr 0x50 -r copia347.bin` | **Experimental** (Modo T interfaz 2 / Modo F interfaz 4, verificado en CLI simulada). |
@@ -461,7 +461,7 @@ Para facilitar la auditoría, mantenimiento y extensión del proyecto, se detall
 | [**Guía de Configuración de Monetización**](./GUIA_CONFIGURACION_PLAY_CONSOLE_MONETIZACION.md) | Pasos de Google Play Console para el producto `remove_ads_pro` (y IDs legacy), AdMob Rewarded Video/Nativo/Banner, consentimiento UMP y persistencia Firestore del Pase Pro de 15 minutos. | Administración y publicación en Play Store. |
 | [**Guía de Optimización para Google Play**](./GUIA_OPTIMIZACION_GOOGLE_PLAY.md) | Buenas prácticas de compilación, ofuscación R8, firma y verificación del AAB/APK antes de publicar. | Preparación de lanzamientos y control de calidad. |
 | [**Guía de Arquitecturas NDK (5 ABI y 16 KiB)**](./GUIA_ARQUITECTURAS_NDK.md) | Compilación cruzada uniforme de las 5 ABI, paridad de bibliotecas, Crashlytics NDK y DataStore para `riscv64`, y validación QEMU/ELF. | Compilación multiarquitectura y auditoría ELF. |
-| [**Notas de lanzamiento v2.2.7**](./RELEASE_NOTES_v2.2.7.md) | Inicio del servicio de flashrom y operaciones consecutivas. | Resumen bilingüe de cambios de la versión vigente. |
+| [**Notas de lanzamiento v2.2.8**](./RELEASE_NOTES_v2.2.8.md) | Estabilidad del estado de instancia y lanzamiento seguro de selectores de archivo. | Resumen bilingüe de cambios de la versión vigente. |
 
 ---
 
